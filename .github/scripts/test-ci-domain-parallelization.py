@@ -52,6 +52,7 @@ DOMAIN_JOBS = (
     "test-measured",
     "test-science",
     "test-utils",
+    "test-testing",
     "test-infra",
     "test-search-messaging",
     "test-kafka-infra",
