@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import reactor.netty.Connection
 import java.lang.reflect.Proxy
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 class NettyTimeoutPolicyTest {
 
@@ -25,6 +26,62 @@ class NettyTimeoutPolicyTest {
 
     @Test
     fun `handler adapter installs read and write timeout handlers`() {
+        val handlers = installHandlers(Duration.ofSeconds(2), Duration.ofSeconds(3))
+
+        handlers.map { it::class.java } shouldBeEqualTo listOf(
+            ReadTimeoutHandler::class.java,
+            WriteTimeoutHandler::class.java,
+        )
+    }
+
+    @Test
+    fun `one nanosecond timeout remains enabled at the handler boundary`() {
+        val handlers = installHandlers(Duration.ofNanos(1), Duration.ofNanos(1))
+
+        (handlers[0] as ReadTimeoutHandler).getReaderIdleTimeInMillis() shouldBeEqualTo 1L
+        (handlers[1] as WriteTimeoutHandler).timeoutNanos() shouldBeEqualTo TimeUnit.MILLISECONDS.toNanos(1)
+    }
+
+    @Test
+    fun `999999 nanosecond timeout remains enabled at the handler boundary`() {
+        val handlers = installHandlers(Duration.ofNanos(999_999), Duration.ofNanos(999_999))
+
+        (handlers[0] as ReadTimeoutHandler).getReaderIdleTimeInMillis() shouldBeEqualTo 1L
+        (handlers[1] as WriteTimeoutHandler).timeoutNanos() shouldBeEqualTo TimeUnit.MILLISECONDS.toNanos(1)
+    }
+
+    @Test
+    fun `millisecond timeout is preserved at the handler boundary`() {
+        val handlers = installHandlers(Duration.ofMillis(1_234), Duration.ofMillis(2_345))
+
+        (handlers[0] as ReadTimeoutHandler).getReaderIdleTimeInMillis() shouldBeEqualTo 1_234L
+        (handlers[1] as WriteTimeoutHandler).timeoutNanos() shouldBeEqualTo TimeUnit.MILLISECONDS.toNanos(2_345)
+    }
+
+    @Test
+    fun `duration larger than netty nanosecond range saturates without disabling timeout`() {
+        val handlers = installHandlers(Duration.ofSeconds(Long.MAX_VALUE), Duration.ofSeconds(Long.MAX_VALUE))
+
+        (handlers[0] as ReadTimeoutHandler).getReaderIdleTimeInMillis() shouldBeEqualTo
+            TimeUnit.NANOSECONDS.toMillis(Long.MAX_VALUE)
+        (handlers[1] as WriteTimeoutHandler).timeoutNanos() shouldBeEqualTo Long.MAX_VALUE
+    }
+
+    @Test
+    fun `zero and negative timeout are rejected`() {
+        assertIllegalArgument { NettyTimeoutPolicy(Duration.ZERO, Duration.ofSeconds(1)) }
+        assertIllegalArgument { NettyTimeoutPolicy(Duration.ofSeconds(1), Duration.ofSeconds(-1)) }
+    }
+
+    private fun assertIllegalArgument(block: () -> Unit) {
+        try {
+            block()
+            throw AssertionError("Expected IllegalArgumentException")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    private fun installHandlers(readTimeout: Duration, writeTimeout: Duration): List<ChannelHandler> {
         val handlers = mutableListOf<ChannelHandler>()
         lateinit var connection: Connection
         connection = Proxy.newProxyInstance(
@@ -41,28 +98,13 @@ class NettyTimeoutPolicyTest {
             }
         } as Connection
 
-        NettyTimeoutHandlers.install(
-            connection,
-            NettyTimeoutPolicy(Duration.ofSeconds(2), Duration.ofSeconds(3)),
-        )
-
-        handlers.map { it::class.java } shouldBeEqualTo listOf(
-            ReadTimeoutHandler::class.java,
-            WriteTimeoutHandler::class.java,
-        )
+        NettyTimeoutHandlers.install(connection, NettyTimeoutPolicy(readTimeout, writeTimeout))
+        return handlers
     }
 
-    @Test
-    fun `zero and negative timeout are rejected`() {
-        assertIllegalArgument { NettyTimeoutPolicy(Duration.ZERO, Duration.ofSeconds(1)) }
-        assertIllegalArgument { NettyTimeoutPolicy(Duration.ofSeconds(1), Duration.ofSeconds(-1)) }
-    }
-
-    private fun assertIllegalArgument(block: () -> Unit) {
-        try {
-            block()
-            throw AssertionError("Expected IllegalArgumentException")
-        } catch (_: IllegalArgumentException) {
-        }
+    private fun WriteTimeoutHandler.timeoutNanos(): Long {
+        val field = javaClass.getDeclaredField("timeoutNanos")
+        field.trySetAccessible()
+        return field.getLong(this)
     }
 }
