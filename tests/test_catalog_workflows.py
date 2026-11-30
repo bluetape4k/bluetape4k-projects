@@ -4436,11 +4436,11 @@ class CatalogWorkflowsTest(unittest.TestCase):
         verifier = (ROOT / "scripts/verify-catalog-workflows.py").read_text()
 
         self.assertIn(
-            "ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1",
+            "ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1",
             verifier,
         )
         self.assertNotIn(
-            "ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1",
+            "ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1",
             verifier,
         )
 
