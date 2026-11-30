@@ -13,7 +13,7 @@ from pathlib import Path
 FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 CATALOG_TAG_RE = re.compile(r"^catalog/\d{4}-\d{2}-\d{2}-\d{2}$")
 PROJECTS_REPOSITORY = "bluetape4k/bluetape4k-projects"
-PROJECTS_CHECKOUT_COUNT = 25
+PROJECTS_CHECKOUT_COUNT = 26
 MERGE_RESULT_JOB = "test-merge-result"
 MERGE_RESULT_UNSAFE_ENV = (
     "BASH_ENV",
@@ -164,6 +164,10 @@ EXPECTED_CI_STATUS_SCRIPT = (
     'echo "IO HTTP changes were detected but the IO HTTP test job was skipped"',
     "exit 1",
     "fi",
+    'if [[ "$TESTING_CHANGED" == "true" && "$TESTING_RESULT" == "skipped" ]]; then',
+    'echo "Testing changes were detected but the Testing test job was skipped"',
+    "exit 1",
+    "fi",
     'if [[ "$TESTCONTAINERS_SPRING_CHANGED" == "true" && "$TESTCONTAINERS_SPRING_RESULT" == "skipped" ]]; then',
     'echo "Testcontainers Spring changes were detected but the bridge test job was skipped"',
     "exit 1",
@@ -227,6 +231,8 @@ EXPECTED_CI_STATUS_ENV = (
     "          IO_RESULT: ${{ needs.test-io.result }}",
     "          IO_HTTP_CHANGED: ${{ needs.changes.outputs['io-http'] }}",
     "          IO_HTTP_RESULT: ${{ needs.test-io-http.result }}",
+    "          TESTING_CHANGED: ${{ needs.changes.outputs.testing }}",
+    "          TESTING_RESULT: ${{ needs.test-testing.result }}",
     "          TESTCONTAINERS_SPRING_CHANGED: ${{ needs.changes.outputs['testcontainers-spring'] }}",
     "          TESTCONTAINERS_SPRING_RESULT: ${{ needs.test-testcontainers-spring.result }}",
     "          KTOR_CHANGED: ${{ needs.changes.outputs.ktor }}",
@@ -2096,7 +2102,7 @@ def validate_workflows(ci_text: str, submission_text: str) -> list[str]:
 
     if projects_checkout_count != PROJECTS_CHECKOUT_COUNT:
         errors.append(
-            "CI must contain exactly 24 first-party Projects head checkouts; "
+            f"CI must contain exactly {PROJECTS_CHECKOUT_COUNT} first-party Projects head checkouts; "
             f"found {projects_checkout_count}"
         )
     if Counter(actual_external) != expected_external:
