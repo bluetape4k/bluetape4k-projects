@@ -3,6 +3,7 @@ package io.bluetape4k.io.digest
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldContain
+import io.bluetape4k.assertions.shouldNotBeEqualTo
 import io.bluetape4k.assertions.shouldNotBeNull
 import org.junit.jupiter.api.Test
 
@@ -15,12 +16,72 @@ class FingerprintEncoderTest {
     }
 
     @Test
+    fun `domain separated sha256 keeps empty values distinct`() {
+        FingerprintEncoder.domainSeparatedSha256Hex("tenant") shouldNotBeEqualTo
+            FingerprintEncoder.domainSeparatedSha256Hex("tenant", "")
+        FingerprintEncoder.domainSeparatedSha256Hex("", "tenant") shouldNotBeEqualTo
+            FingerprintEncoder.domainSeparatedSha256Hex("tenant")
+    }
+
+    @Test
+    fun `domain separated sha256 keeps single and multi field tuples distinct`() {
+        FingerprintEncoder.domainSeparatedSha256Hex("tenant", "reserve:key") shouldNotBeEqualTo
+            FingerprintEncoder.domainSeparatedSha256Hex("tenant", "reserve", "key")
+    }
+
+    @Test
+    fun `domain separated sha256 rejects embedded nul`() {
+        val domainFailure = assertFailsWith<IllegalArgumentException> {
+            FingerprintEncoder.domainSeparatedSha256Hex("tenant\u0000reserve")
+        }
+        domainFailure.message.shouldNotBeNull() shouldContain "NUL"
+
+        val fieldFailure = assertFailsWith<IllegalArgumentException> {
+            FingerprintEncoder.domainSeparatedSha256Hex("tenant", "reserve\u0000key")
+        }
+        fieldFailure.message.shouldNotBeNull() shouldContain "NUL"
+    }
+
+    @Test
     fun `hmac sha256 is url safe and unpadded`() {
         FingerprintEncoder.hmacSha256Base64Url(
             secret = ByteArray(32) { it.toByte() },
             domain = "ticket-v1",
             "raw-key",
         ) shouldBeEqualTo "0DPBde3KI1tberh4fNEYEonZoV4j3isTK-n0EtI_EeU"
+    }
+
+    @Test
+    fun `hmac sha256 keeps empty values distinct`() {
+        val secret = ByteArray(32) { it.toByte() }
+
+        FingerprintEncoder.hmacSha256Base64Url(secret, "tenant") shouldNotBeEqualTo
+            FingerprintEncoder.hmacSha256Base64Url(secret, "tenant", "")
+        FingerprintEncoder.hmacSha256Base64Url(secret, "", "tenant") shouldNotBeEqualTo
+            FingerprintEncoder.hmacSha256Base64Url(secret, "tenant")
+    }
+
+    @Test
+    fun `hmac sha256 keeps single and multi field tuples distinct`() {
+        val secret = ByteArray(32) { it.toByte() }
+
+        FingerprintEncoder.hmacSha256Base64Url(secret, "tenant", "reserve:key") shouldNotBeEqualTo
+            FingerprintEncoder.hmacSha256Base64Url(secret, "tenant", "reserve", "key")
+    }
+
+    @Test
+    fun `hmac sha256 rejects embedded nul`() {
+        val secret = ByteArray(32) { it.toByte() }
+
+        val domainFailure = assertFailsWith<IllegalArgumentException> {
+            FingerprintEncoder.hmacSha256Base64Url(secret, "tenant\u0000reserve")
+        }
+        domainFailure.message.shouldNotBeNull() shouldContain "NUL"
+
+        val fieldFailure = assertFailsWith<IllegalArgumentException> {
+            FingerprintEncoder.hmacSha256Base64Url(secret, "tenant", "reserve\u0000key")
+        }
+        fieldFailure.message.shouldNotBeNull() shouldContain "NUL"
     }
 
     @Test

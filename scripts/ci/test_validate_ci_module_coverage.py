@@ -189,6 +189,29 @@ class CiModuleCoverageContractTest(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("exemption still matches regular CI path lane", result.stderr)
 
+    def test_compile_only_exemption_requires_the_compile_build_but_not_nightly_test(self):
+        with tempfile.TemporaryDirectory() as directory_name:
+            directory = Path(directory_name)
+            ci = (
+                self.fixture_ci()
+                .replace(
+                    "jobs:\n",
+                    "jobs:\n  build:\n    steps:\n      - run: ./gradlew :bluetape4k-avro:compileKotlin\n",
+                    1,
+                )
+                .replace("              - 'io/**'", "              - 'io/other/**'", 1)
+            )
+            root, manifest, ci_path, nightly = self.write_fixture(
+                directory,
+                manifest={
+                    "version": 1,
+                    "modules": {"io/avro": {"exemption": "compile-only", "reason": "fixture compile contract"}},
+                },
+                ci=ci,
+            )
+            result = self.run_validator(root, manifest, ci_path, nightly)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_regular_filter_must_cover_module_source_paths(self):
         with tempfile.TemporaryDirectory() as directory_name:
             directory = Path(directory_name)

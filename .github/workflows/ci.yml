@@ -179,6 +179,7 @@ jobs:
       core: ${{ steps.filter.outputs.core }}
       io: ${{ steps.filter.outputs.io }}
       io-http: ${{ steps.filter.outputs.io-http }}
+      testing: ${{ steps.filter.outputs.testing }}
       utils: ${{ steps.filter.outputs.utils }}
       testcontainers-spring: ${{ steps.filter.outputs.testcontainers-spring }}
       ktor: ${{ steps.filter.outputs.ktor }}
@@ -259,6 +260,9 @@ jobs:
               - 'io/vertx/**'
               - 'testing/mock-web-server/**'
               - 'testing/mock-webflux-server/**'
+            testing:
+              - 'testing/assertions/**'
+              - 'testing/junit5/**'
             testcontainers-spring:
               - 'testing/testcontainers-spring/**'
             ktor:
@@ -1234,6 +1238,72 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # ── 6-b. Testing 유틸리티 테스트 (Assertions·JUnit 5) ────────────────
+  test-testing:
+    name: Test / Testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [changes, catalog-governance]
+    if: ${{ needs.changes.outputs.testing == 'true' || needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.PROJECTS_EXPECTED_SHA }}
+
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+
+      - uses: gradle/actions/setup-gradle@v6.4.1
+        with:
+          gradle-version: wrapper
+          cache-read-only: true
+
+      - name: Test Testing modules
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 60
+          max_attempts: 3
+          shell: bash
+          command: |
+            ./gradlew \
+              :bluetape4k-assertions:test \
+              :bluetape4k-junit5:test \
+              --no-configuration-cache \
+              --parallel
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.daemon=false -Duser.language=en -Duser.country=US"
+          LANG: en_US.UTF-8
+          LC_ALL: en_US.UTF-8
+
+      - name: Generate Kover XML report
+        if: always()
+        run: |
+          ./gradlew \
+            :bluetape4k-assertions:koverXmlReport \
+            :bluetape4k-junit5:koverXmlReport \
+            -x test \
+            --no-configuration-cache \
+            --parallel
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-testing
+          path: '**/build/test-results/test/*.xml'
+          retention-days: 30
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-testing
+          path: '**/build/reports/kover/'
+          if-no-files-found: error
+          retention-days: 30
+
   # ── 7. 핵심 Infra 테스트 (Redis — Testcontainers) ────────────────────────
   test-infra:
     name: Test / Infra (Redis)
@@ -1717,7 +1787,7 @@ jobs:
     name: Coverage Report
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [test-core, test-io, test-io-http, test-testcontainers-spring, test-ktor, test-key-utils, test-measured, test-science, test-utils, test-infra, test-search-messaging, test-kafka-infra, test-telemetry-infra, test-data, test-spring-boot]
+    needs: [test-core, test-io, test-io-http, test-testcontainers-spring, test-ktor, test-key-utils, test-measured, test-science, test-utils, test-testing, test-infra, test-search-messaging, test-kafka-infra, test-telemetry-infra, test-data, test-spring-boot]
     if: always()
     steps:
       - uses: actions/checkout@v7
@@ -1737,6 +1807,7 @@ jobs:
             test-measured=${{ needs.test-measured.result }}
             test-science=${{ needs.test-science.result }}
             test-utils=${{ needs.test-utils.result }}
+            test-testing=${{ needs.test-testing.result }}
             test-infra=${{ needs.test-infra.result }}
             test-search-messaging=${{ needs.test-search-messaging.result }}
             test-kafka-infra=${{ needs.test-kafka-infra.result }}
@@ -1765,6 +1836,12 @@ jobs:
               'utils/geo' \
               'utils/javatimes' \
               'utils/money' \
+              >> coverage-artifacts/expected-modules.manifest
+          fi
+          if grep -q '^test-testing=success$' coverage-artifacts/expected-jobs.manifest; then
+            printf '%s\n' \
+              'testing/assertions' \
+              'testing/junit5' \
               >> coverage-artifacts/expected-modules.manifest
           fi
           if grep -q '^test-search-messaging=success$' coverage-artifacts/expected-jobs.manifest; then
@@ -1833,7 +1910,7 @@ jobs:
     name: CI Status
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [release-policy, manual-contract, jvm-release-contract, codeql-policy, catalog-governance, test-merge-result, gitleaks, validate-wrapper, changes, build, test-core, test-io, test-io-http, test-testcontainers-spring, test-ktor, test-key-utils, test-measured, test-science, test-utils, test-infra, test-search-messaging, test-kafka-infra, test-telemetry-infra, test-data, test-spring-boot, coverage-report]
+    needs: [release-policy, manual-contract, jvm-release-contract, codeql-policy, catalog-governance, test-merge-result, gitleaks, validate-wrapper, changes, build, test-core, test-io, test-io-http, test-testcontainers-spring, test-ktor, test-key-utils, test-measured, test-science, test-utils, test-testing, test-infra, test-search-messaging, test-kafka-infra, test-telemetry-infra, test-data, test-spring-boot, coverage-report]
     if: always()
     steps:
       - name: Check all jobs
@@ -1849,6 +1926,8 @@ jobs:
           IO_RESULT: ${{ needs.test-io.result }}
           IO_HTTP_CHANGED: ${{ needs.changes.outputs['io-http'] }}
           IO_HTTP_RESULT: ${{ needs.test-io-http.result }}
+          TESTING_CHANGED: ${{ needs.changes.outputs.testing }}
+          TESTING_RESULT: ${{ needs.test-testing.result }}
           TESTCONTAINERS_SPRING_CHANGED: ${{ needs.changes.outputs['testcontainers-spring'] }}
           TESTCONTAINERS_SPRING_RESULT: ${{ needs.test-testcontainers-spring.result }}
           KTOR_CHANGED: ${{ needs.changes.outputs.ktor }}
@@ -1901,6 +1980,10 @@ jobs:
           fi
           if [[ "$IO_HTTP_CHANGED" == "true" && "$IO_HTTP_RESULT" == "skipped" ]]; then
             echo "IO HTTP changes were detected but the IO HTTP test job was skipped"
+            exit 1
+          fi
+          if [[ "$TESTING_CHANGED" == "true" && "$TESTING_RESULT" == "skipped" ]]; then
+            echo "Testing changes were detected but the Testing test job was skipped"
             exit 1
           fi
           if [[ "$TESTCONTAINERS_SPRING_CHANGED" == "true" && "$TESTCONTAINERS_SPRING_RESULT" == "skipped" ]]; then

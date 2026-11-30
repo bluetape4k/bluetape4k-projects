@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Iterable
 
 
-EXEMPTIONS = {"nightly-only", "explicit"}
+EXEMPTIONS = {"compile-only", "nightly-only", "explicit"}
 
 
 def _bool_argument(arguments: str, name: str, positional_index: int, default: bool) -> bool:
@@ -271,6 +271,13 @@ def validate_repository(
                 task = f":{discovered[path]}:test"
                 if task not in nightly_workflow:
                     errors.append(f"{path}: nightly-only exemption has no nightly test task {task}")
+            if exemption == "compile-only" and path in discovered:
+                build = _job_block(ci_workflow, "build")
+                task = f":{discovered[path]}:compileKotlin"
+                if build is None:
+                    errors.append(f"{path}: compile-only exemption has no build job")
+                elif task not in build and f":{discovered[path]}:build" not in build:
+                    errors.append(f"{path}: compile-only exemption has no compile/build task {task}")
             exemption_modules[path] = exemption
             continue
 

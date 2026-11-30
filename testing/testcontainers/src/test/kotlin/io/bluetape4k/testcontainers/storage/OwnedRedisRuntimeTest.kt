@@ -1,9 +1,14 @@
 package io.bluetape4k.testcontainers.storage
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 
 class OwnedRedisRuntimeTest {
 
@@ -29,7 +34,7 @@ class OwnedRedisRuntimeTest {
         val handle = RecordingHandle(startFailure = IllegalStateException("readiness failed"))
         val runtime = OwnedRedisRuntime { handle }
 
-        assertThrows<IllegalStateException> { runtime.start() }
+        assertFailsWith<IllegalStateException> { runtime.start() }
 
         handle.starts shouldBeEqualTo 1
         handle.stops shouldBeEqualTo 1
@@ -41,7 +46,7 @@ class OwnedRedisRuntimeTest {
         val handle = RecordingHandle(endpointFailure = IllegalStateException("endpoint unavailable"))
         val runtime = OwnedRedisRuntime { handle }
 
-        assertThrows<IllegalStateException> { runtime.start() }
+        assertFailsWith<IllegalStateException> { runtime.start() }
 
         handle.starts shouldBeEqualTo 1
         handle.stops shouldBeEqualTo 1
@@ -50,15 +55,76 @@ class OwnedRedisRuntimeTest {
 
     @Test
     fun `close restores interrupt status when a handle stop is interrupted`() {
-        val handle = RecordingHandle(stopFailure = InterruptedException("interrupted"))
+        val failure = InterruptedException("interrupted")
+        val handle = RecordingHandle(stopFailures = listOf(failure))
         val runtime = OwnedRedisRuntime { handle }
         runtime.start()
 
         try {
-            assertThrows<InterruptedException> { runtime.close() }
+            val thrown = assertFailsWith<InterruptedException> { runtime.close() }
+            thrown shouldBeSameInstanceAs failure
             Thread.currentThread().isInterrupted.shouldBeTrue()
+            runtime.isClosed.shouldBeFalse()
+            handle.stops shouldBeEqualTo 1
         } finally {
             Thread.interrupted()
+        }
+
+        runtime.close()
+        handle.stops shouldBeEqualTo 2
+        runtime.isClosed.shouldBeTrue()
+    }
+
+    @Test
+    fun `non-interrupt close failure retains the handle for a successful retry`() {
+        val failure = IllegalStateException("stop failed")
+        val handle = RecordingHandle(stopFailures = listOf(failure))
+        val runtime = OwnedRedisRuntime { handle }
+        runtime.start()
+
+        val thrown = assertFailsWith<IllegalStateException> { runtime.close() }
+
+        thrown shouldBeSameInstanceAs failure
+        runtime.isClosed.shouldBeFalse()
+        runtime.isRunning.shouldBeTrue()
+        runtime.start() shouldBeEqualTo handle.endpoint
+        handle.stops shouldBeEqualTo 1
+
+        runtime.close()
+
+        handle.stops shouldBeEqualTo 2
+        runtime.isClosed.shouldBeTrue()
+        runtime.isRunning.shouldBeFalse()
+    }
+
+    @Test
+    fun `concurrent close calls stop once and join the successful close`() {
+        val stopEntered = CountDownLatch(1)
+        val releaseStop = CountDownLatch(1)
+        val handle = RecordingHandle(
+            onStop = {
+                stopEntered.countDown()
+                releaseStop.await(1, TimeUnit.SECONDS).shouldBeTrue()
+            },
+        )
+        val runtime = OwnedRedisRuntime { handle }
+        runtime.start()
+        val executor = Executors.newFixedThreadPool(2)
+
+        try {
+            val first = executor.submit { runtime.close() }
+            stopEntered.await(1, TimeUnit.SECONDS).shouldBeTrue()
+            runtime.isClosed.shouldBeFalse()
+            val second = executor.submit { runtime.close() }
+            releaseStop.countDown()
+
+            first.get(1, TimeUnit.SECONDS)
+            second.get(1, TimeUnit.SECONDS)
+            handle.stops shouldBeEqualTo 1
+            runtime.isClosed.shouldBeTrue()
+        } finally {
+            releaseStop.countDown()
+            executor.shutdownNow()
         }
     }
 
@@ -92,12 +158,14 @@ class OwnedRedisRuntimeTest {
     private class RecordingHandle(
         private val startFailure: Throwable? = null,
         private val endpointFailure: Throwable? = null,
-        private val stopFailure: Throwable? = null,
+        private val stopFailures: List<Throwable> = emptyList(),
+        private val onStop: (() -> Unit)? = null,
     ): RedisContainerHandle {
 
         val endpoint = RedisEndpoint("localhost", 6379, "redis://localhost:6379")
         var starts: Int = 0
         var stops: Int = 0
+        private var nextStopFailure: Int = 0
 
         override fun start() {
             starts++
@@ -106,7 +174,8 @@ class OwnedRedisRuntimeTest {
 
         override fun stop() {
             stops++
-            stopFailure?.let { throw it }
+            onStop?.invoke()
+            stopFailures.getOrNull(nextStopFailure++)?.let { throw it }
         }
 
         override fun endpoint(): RedisEndpoint {
