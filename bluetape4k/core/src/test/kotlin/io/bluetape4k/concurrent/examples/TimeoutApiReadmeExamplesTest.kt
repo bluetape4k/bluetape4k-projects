@@ -1,6 +1,7 @@
 package io.bluetape4k.concurrent.examples
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.concurrent.awaitTermination
 import io.bluetape4k.concurrent.get
 import io.bluetape4k.concurrent.getOrNull
@@ -8,6 +9,7 @@ import io.bluetape4k.concurrent.invokeAll
 import io.bluetape4k.concurrent.invokeAny
 import io.bluetape4k.concurrent.join
 import io.bluetape4k.concurrent.joinOrNull
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
@@ -15,6 +17,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class TimeoutApiReadmeExamplesTest {
+
+    companion object: KLogging()
 
     @Test
     fun `core timeout README examples compile and run`() {
@@ -32,9 +36,9 @@ class TimeoutApiReadmeExamplesTest {
 
             val pending = CompletableFuture<Int>()
             pending.get(100.milliseconds, -1) shouldBeEqualTo -1
-            pending.getOrNull(100.milliseconds) shouldBeEqualTo null
+            pending.getOrNull(100.milliseconds).shouldBeNull()
             pending.join(100.milliseconds, -1) shouldBeEqualTo -1
-            pending.joinOrNull(100.milliseconds) shouldBeEqualTo null
+            pending.joinOrNull(100.milliseconds).shouldBeNull()
         } finally {
             executor.shutdown()
             executor.awaitTermination(5.seconds)

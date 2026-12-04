@@ -8,6 +8,7 @@ import io.bluetape4k.junit5.coroutines.SuspendedJobTester
 import io.bluetape4k.junit5.coroutines.runSuspendDefault
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.trace
+import io.bluetape4k.utils.Runtimex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -106,7 +107,7 @@ class LockSupportTest {
         var counter = 0
 
         MultithreadingTester()
-            .workers(16)
+            .workers(Runtimex.availableProcessors * 2)
             .rounds(2)
             .add {
                 lock.read {
@@ -123,7 +124,7 @@ class LockSupportTest {
             }
             .run()
 
-        counter shouldBeEqualTo 16
+        counter shouldBeEqualTo Runtimex.availableProcessors * 2
     }
 
     @EnabledForJreRange(min = JRE.JAVA_21)
@@ -133,7 +134,7 @@ class LockSupportTest {
         var counter = 0
 
         StructuredTaskScopeTester()
-            .rounds(16)
+            .rounds(Runtimex.availableProcessors * 2)
             .add {
                 lock.read {
                     Thread.sleep(10)
@@ -149,7 +150,7 @@ class LockSupportTest {
             }
             .run()
 
-        counter shouldBeEqualTo 16
+        counter shouldBeEqualTo Runtimex.availableProcessors * 2
     }
 
     @Test
@@ -158,8 +159,7 @@ class LockSupportTest {
         var counter = 0
 
         SuspendedJobTester()
-            .workers(16)
-            .rounds(16)
+            .rounds(Runtimex.availableProcessors * 2)
             .add {
                 lock.read {
                     Thread.sleep(10)
@@ -175,6 +175,6 @@ class LockSupportTest {
             }
             .run()
 
-        counter shouldBeEqualTo 16
+        counter shouldBeEqualTo Runtimex.availableProcessors * 2
     }
 }

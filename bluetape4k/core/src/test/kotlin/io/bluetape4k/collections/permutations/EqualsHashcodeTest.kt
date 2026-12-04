@@ -1,7 +1,7 @@
 package io.bluetape4k.collections.permutations
 
-import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldNotBeEqualTo
 import org.junit.jupiter.api.Test
 
 /**
@@ -14,8 +14,8 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val first = emptyPermutation<Any>()
         val second = emptyPermutation<Any>()
 
-        first.equals(second).shouldBeTrue()
-        (first.hashCode() == second.hashCode()).shouldBeTrue()
+        first shouldBeEqualTo second
+        first.hashCode() shouldBeEqualTo second.hashCode()
     }
 
     @Test
@@ -23,8 +23,8 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val first = permutationOf<Int>()
         val second = permutationOf(1)
 
-        first.equals(second).shouldBeFalse()
-        second.equals(first).shouldBeFalse()
+        first shouldNotBeEqualTo second
+        second shouldNotBeEqualTo first
     }
 
     @Test
@@ -33,9 +33,9 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val second = permutationOf(1)
         val third = permutationOf(2)
 
-        (first == second).shouldBeTrue()
-        (first == third).shouldBeFalse()
-        (second == third).shouldBeFalse()
+        first shouldBeEqualTo second
+        first shouldNotBeEqualTo third
+        second shouldNotBeEqualTo third
     }
 
     @Test
@@ -43,8 +43,8 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val first = permutationOf(1, 2, 3, 4)
         val second = cons(1) { cons(2) { cons(3) { permutationOf(4) } } }
 
-        (first == second).shouldBeTrue()
-        (first.hashCode() == second.hashCode()).shouldBeTrue()
+        first shouldBeEqualTo second
+        first.hashCode() shouldBeEqualTo second.hashCode()
     }
 
     @Test
@@ -52,8 +52,8 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val first = lazy()
         val second = lazy()
 
-        (first == second).shouldBeTrue()
-        (first.hashCode() == second.hashCode()).shouldBeTrue()
+        first shouldBeEqualTo second
+        first.hashCode() shouldBeEqualTo second.hashCode()
     }
 
     @Test
@@ -62,8 +62,8 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val second = primes()
         val third = primes().take(4)
 
-        (first == second).shouldBeFalse()
-        (first == third).shouldBeTrue()
+        first shouldNotBeEqualTo second
+        first shouldBeEqualTo third
     }
 
     @Test
@@ -71,7 +71,7 @@ class EqualsHashcodeTest: AbstractPermutationTest() {
         val first = emptyPermutation<Int>()
         val second = primes()
 
-        first.equals(second).shouldBeFalse()
-        second.equals(first).shouldBeFalse()
+        first shouldNotBeEqualTo second
+        second shouldNotBeEqualTo first
     }
 }

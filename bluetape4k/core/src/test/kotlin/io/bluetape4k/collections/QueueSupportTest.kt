@@ -1,15 +1,19 @@
 package io.bluetape4k.collections
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 class QueueSupportTest {
 
+    companion object: KLogging()
+
     @Test
     fun `arrayBlockingQueueOf initializes`() {
         val queue = arrayBlockingQueueOf(2, collections = listOf(1, 2))
-        queue.size shouldBeEqualTo 2
+        queue shouldHaveSize 2
         queue.remainingCapacity() shouldBeEqualTo 0
         queue.poll() shouldBeEqualTo 1
     }
@@ -17,7 +21,7 @@ class QueueSupportTest {
     @Test
     fun `arrayDequeOf initializes`() {
         val deque = arrayDequeOf<String>(10)
-        deque.isEmpty().shouldBeTrue()
+        deque.shouldBeEmpty()
 
         val deque2 = arrayDequeOf(listOf("a", "b"))
         deque2.removeFirst() shouldBeEqualTo "a"
@@ -37,13 +41,13 @@ class QueueSupportTest {
         deque.remainingCapacity() shouldBeEqualTo 2
 
         val deque2 = linkedBlockingDequeOf(listOf("a", "b"))
-        deque2.size shouldBeEqualTo 2
+        deque2 shouldHaveSize 2
 
         val queue = linkedBlockingQueueOf<String>(3)
         queue.remainingCapacity() shouldBeEqualTo 3
 
         val queue2 = linkedBlockingQueueOf(listOf(1, 2))
-        queue2.size shouldBeEqualTo 2
+        queue2 shouldHaveSize 2
     }
 
     @Test
@@ -65,6 +69,6 @@ class QueueSupportTest {
     fun `synchronousQueue has no capacity`() {
         val queue = synchronousQueueOf<String>()
         queue.remainingCapacity() shouldBeEqualTo 0
-        queue.isEmpty().shouldBeTrue()
+        queue.shouldBeEmpty()
     }
 }

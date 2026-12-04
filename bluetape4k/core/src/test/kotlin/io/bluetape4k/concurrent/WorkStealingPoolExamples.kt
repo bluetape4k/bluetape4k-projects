@@ -2,9 +2,9 @@ package io.bluetape4k.concurrent
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
-import io.bluetape4k.logging.trace
 import org.junit.jupiter.api.Test
 import kotlin.random.Random
 
@@ -37,12 +37,12 @@ class WorkStealingPoolExamples {
         val tasks = List(20) { index ->
             {
                 Thread.sleep(Random.nextLong(100, 200))
-                log.trace { "Current ${Thread.currentThread().name} thread is executing >>> $index" }
+                log.debug { "Current ${Thread.currentThread().name} thread is executing >>> $index" }
                 "callable type thread task: $index"
             }
         }
 
         val result = withWorkStealingPool(4, tasks).join()
-        result.size shouldBeEqualTo 20
+        result shouldHaveSize 20
     }
 }

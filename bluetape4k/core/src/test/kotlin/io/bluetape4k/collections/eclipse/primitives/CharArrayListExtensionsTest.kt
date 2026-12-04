@@ -1,6 +1,7 @@
 package io.bluetape4k.collections.eclipse.primitives
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.collections.eclipse.fastListOf
 import io.bluetape4k.collections.eclipse.unifiedSetOf
@@ -102,7 +103,7 @@ class CharArrayListExtensionsTest: AbstractCollectionTest() {
         list.minOrNull() shouldBeEqualTo 'a'
 
         val emptyList = charArrayListOf()
-        emptyList.maxOrNull() shouldBeEqualTo null
-        emptyList.minOrNull() shouldBeEqualTo null
+        emptyList.maxOrNull().shouldBeNull()
+        emptyList.minOrNull().shouldBeNull()
     }
 }

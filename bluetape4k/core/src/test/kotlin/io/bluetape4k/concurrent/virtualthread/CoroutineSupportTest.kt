@@ -4,15 +4,20 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.trace
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledForJreRange
+import org.junit.jupiter.api.condition.JRE
 import kotlin.system.measureTimeMillis
 
 /**
  * Virtual Thread를 이용하여 Coroutine 작업을 Blocking 방식으로 수행합니다.
  */
+@EnabledForJreRange(min = JRE.JAVA_21)
 class CoroutineSupportTest {
 
     companion object: KLogging() {
@@ -22,7 +27,9 @@ class CoroutineSupportTest {
     @Test
     fun `runVirtualBlocking 을 이용하여 suspend 함수 실행`() {
         val result = runVirtualBlocking {
-            Thread.sleep(1000)
+            withContext(Dispatchers.VT) {
+                Thread.sleep(1000)
+            }
             log.trace { "Job is done" }
             42
         }

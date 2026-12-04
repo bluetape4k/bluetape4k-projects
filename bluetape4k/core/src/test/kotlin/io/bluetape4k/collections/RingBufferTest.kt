@@ -1,12 +1,15 @@
 package io.bluetape4k.collections
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
+import kotlin.concurrent.thread
 
 class RingBufferTest {
 
@@ -22,8 +25,8 @@ class RingBufferTest {
     fun `빈 버퍼 상태 확인`() {
         val ring = RingBuffer<String>(4)
 
-        ring.size shouldBeEqualTo 0
-        ring.isEmpty.shouldBeTrue()
+        ring shouldHaveSize 0
+        ring.shouldBeEmpty()
         ring.iterator().hasNext().shouldBeFalse()
     }
 
@@ -44,8 +47,8 @@ class RingBufferTest {
         val ring = RingBuffer<String>(4)
 
         ring.add("a")
-        ring.isEmpty.shouldBeFalse()
-        ring.size shouldBeEqualTo 1
+        ring.shouldNotBeEmpty()
+        ring shouldHaveSize 1
         ring[0] shouldBeEqualTo "a"
         ring.toList() shouldBeEqualTo listOf("a")
     }
@@ -55,18 +58,18 @@ class RingBufferTest {
         val ring = RingBuffer<String>(4)
 
         ring.addAll(listOf("a", "b", "c"))
-        ring.size shouldBeEqualTo 3
+        ring shouldHaveSize 3
         ring[0] shouldBeEqualTo "a"
         ring[1] shouldBeEqualTo "b"
         ring[2] shouldBeEqualTo "c"
         ring.toList() shouldBeEqualTo listOf("a", "b", "c")
 
         ring.next() shouldBeEqualTo "a"
-        ring.size shouldBeEqualTo 2
+        ring shouldHaveSize 2
         ring.next() shouldBeEqualTo "b"
-        ring.size shouldBeEqualTo 1
+        ring shouldHaveSize 1
         ring.next() shouldBeEqualTo "c"
-        ring.size shouldBeEqualTo 0
+        ring shouldHaveSize 0
     }
 
     @Test
@@ -74,7 +77,7 @@ class RingBufferTest {
         val ring = RingBuffer<String>(4)
 
         ring.addAll(listOf("a", "b", "c", "d", "t", "f"))
-        ring.size shouldBeEqualTo 4
+        ring shouldHaveSize 4
         ring[0] shouldBeEqualTo "c"
         ring[3] shouldBeEqualTo "f"
         ring.toList() shouldBeEqualTo listOf("c", "d", "t", "f")
@@ -97,7 +100,7 @@ class RingBufferTest {
 
         ring.addAll(1, 2, 3, 4, 5)
         ring.drop(2)
-        ring.size shouldBeEqualTo 3
+        ring shouldHaveSize 3
         ring.toList() shouldBeEqualTo listOf(3, 4, 5)
     }
 
@@ -108,7 +111,7 @@ class RingBufferTest {
         ring.addAll(1, 2, 3)
         ring.drop(0)
 
-        ring.size shouldBeEqualTo 3
+        ring shouldHaveSize 3
         ring.toList() shouldBeEqualTo listOf(1, 2, 3)
     }
 
@@ -119,7 +122,7 @@ class RingBufferTest {
         ring.addAll(1, 2, 3)
         assertFailsWith<IllegalArgumentException> { ring.drop(-1) }
 
-        ring.size shouldBeEqualTo 3
+        ring shouldHaveSize 3
         ring.toList() shouldBeEqualTo listOf(1, 2, 3)
     }
 
@@ -129,8 +132,8 @@ class RingBufferTest {
 
         ring.addAll(1, 2, 3)
         ring.drop(5)
-        ring.size shouldBeEqualTo 0
-        ring.isEmpty.shouldBeTrue()
+        ring shouldHaveSize 0
+        ring.shouldBeEmpty()
     }
 
     @Test
@@ -138,11 +141,11 @@ class RingBufferTest {
         val ring = RingBuffer<String>(4)
 
         ring.addAll(listOf("a", "b", "c"))
-        ring.size shouldBeEqualTo 3
+        ring shouldHaveSize 3
 
         ring.clear()
-        ring.size shouldBeEqualTo 0
-        ring.isEmpty.shouldBeTrue()
+        ring shouldHaveSize 0
+        ring.shouldBeEmpty()
     }
 
     @Test
@@ -170,7 +173,7 @@ class RingBufferTest {
 
         ring.addAll(1, 2, 3)
         val arr = ring.toArray<Int>()
-        arr.size shouldBeEqualTo 3
+        arr shouldHaveSize 3
         arr[0] shouldBeEqualTo 1
         arr[1] shouldBeEqualTo 2
         arr[2] shouldBeEqualTo 3
@@ -189,16 +192,15 @@ class RingBufferTest {
     @RepeatedTest(3)
     fun `동시 add 및 next - thread safety 검증`() {
         val ring = RingBuffer<Int>(100)
-        val threads = (1..10).map { threadId ->
-            Thread {
+        val threads = List(10) { threadId ->
+            thread {
                 repeat(100) { i ->
                     ring.add(threadId * 1000 + i)
                     if (i % 3 == 0) runCatching { ring.next() }
                 }
             }
         }
-        threads.forEach { it.start() }
         threads.forEach { it.join() }
         // 예외 없이 완료되면 성공
     }
-}
+                                                                      }

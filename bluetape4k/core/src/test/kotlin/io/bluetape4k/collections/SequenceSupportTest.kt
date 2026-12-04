@@ -2,7 +2,9 @@ package io.bluetape4k.collections
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
@@ -15,7 +17,7 @@ class SequenceSupportTest {
         val sequence = charSequenceOf('a', 'z', 2)
         val array = sequence.toCharArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -26,7 +28,7 @@ class SequenceSupportTest {
         val sequence = byteSequenceOf(1, 100, 2)
         val array = sequence.toByteArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -37,7 +39,7 @@ class SequenceSupportTest {
         val sequence = intSequenceOf(1, 100, 2)
         val array = sequence.toIntArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -48,7 +50,7 @@ class SequenceSupportTest {
         val sequence = longSequenceOf(1L, 100L, 2L)
         val array = sequence.toLongArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -59,7 +61,7 @@ class SequenceSupportTest {
         val sequence = floatSequenceOf(1.0F, 10.0F, 0.5F)
         val array = sequence.toFloatArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -70,7 +72,7 @@ class SequenceSupportTest {
         val sequence = doubleSequenceOf(1.0, 10.0, 0.5)
         val array = sequence.toDoubleArray()
 
-        array.size shouldBeEqualTo sequence.count()
+        array shouldHaveSize sequence.count()
         sequence.forEachIndexed { index, value ->
             array[index] shouldBeEqualTo value
         }
@@ -123,8 +125,8 @@ class SequenceSupportTest {
         emptySequence<Any?>().asByteArray().contentEquals(byteArrayOf()).shouldBeTrue()
 
         val mixed = sequenceOf(1, "a").asArray<String>()
-        mixed.size shouldBeEqualTo 2
-        mixed[0] shouldBeEqualTo null
+        mixed shouldHaveSize 2
+        mixed[0].shouldBeNull()
         mixed[1] shouldBeEqualTo "a"
     }
 

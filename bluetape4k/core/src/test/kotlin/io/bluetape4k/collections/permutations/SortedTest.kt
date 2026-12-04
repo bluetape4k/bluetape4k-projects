@@ -1,7 +1,8 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
@@ -9,9 +10,11 @@ import org.junit.jupiter.api.Test
  */
 class SortedTest: AbstractPermutationTest() {
 
+    companion object: KLogging()
+
     @Test
     fun `빈 순열의 정렬`() {
-        emptyPermutation.sorted().isEmpty().shouldBeTrue()
+        emptyPermutation.sorted().shouldBeEmpty()
     }
 
     @Test

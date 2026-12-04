@@ -1,12 +1,15 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * toString 포맷 테스트
  */
 class ToStringTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `빈 순열의 toString`() {
@@ -25,7 +28,7 @@ class ToStringTest: AbstractPermutationTest() {
         numbers(1).toString() shouldBeEqualTo "[1, ?]"
 
         val nums = numbers(0)
-        nums[4]
+        val fourth = nums[4]
         nums.toString() shouldBeEqualTo "[0, 1, 2, 3, 4, ?]"
     }
 

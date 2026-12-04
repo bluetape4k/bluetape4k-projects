@@ -2,12 +2,15 @@ package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * reduce 연산 테스트
  */
 class ReduceTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     private val sum: (Int, Int) -> Int get() = { a, b -> a + b }
     private val product: (Int, Int) -> Int get() = { a, b -> a * b }

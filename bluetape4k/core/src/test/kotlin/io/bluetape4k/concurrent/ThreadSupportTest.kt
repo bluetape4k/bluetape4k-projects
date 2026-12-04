@@ -3,7 +3,11 @@ package io.bluetape4k.concurrent
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterOrEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.logging.KLogging
+import io.bluetape4k.support.wait
+import kotlinx.atomicfu.locks.withLock
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.locks.ReentrantLock
@@ -14,12 +18,12 @@ class ThreadSupportTest {
 
     @Test
     fun `최소한 1개 이상의 active thread 가 있다`() {
-        getAllThreads().isNotEmpty().shouldBeTrue()
+        getAllThreads().shouldNotBeEmpty()
     }
 
     @Test
     fun `최소 1개 이상의 active thread group 이 있다`() {
-        getAllThreadGroups().isNotEmpty().shouldBeTrue()
+        getAllThreadGroups().shouldNotBeEmpty()
     }
 
     @Test
@@ -63,9 +67,9 @@ class ThreadSupportTest {
 
             findThreads { true }.size shouldBeGreaterOrEqualTo 11
 
-            findThreadByName(t4.name, threadGroup3.name).size shouldBeEqualTo 1
-            findThreadByName(t4.name, threadGroup2.name).size shouldBeEqualTo 0
-            findThreadByName(t11.name, threadGroup7.name).size shouldBeEqualTo 2
+            findThreadByName(t4.name, threadGroup3.name) shouldHaveSize 1
+            findThreadByName(t4.name, threadGroup2.name) shouldHaveSize 0
+            findThreadByName(t11.name, threadGroup7.name) shouldHaveSize 2
         } finally {
             for (thread in threads) {
                 thread.interrupt()

@@ -3,12 +3,15 @@ package io.bluetape4k.collections.permutations
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * head 접근 테스트
  */
 class HeadTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `빈 순열의 head 접근 시 예외 발생`() {

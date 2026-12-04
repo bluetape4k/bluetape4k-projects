@@ -1,7 +1,8 @@
 package io.bluetape4k.collections.eclipse
 
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeEmpty
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.logging.KLogging
 import org.eclipse.collections.impl.set.mutable.UnifiedSet
@@ -15,8 +16,8 @@ class UnifiedSetSupportTest: AbstractCollectionTest() {
     fun `빈 UnifiedSet 생성`() {
         val emptySet = emptyUnifiedSet<String>()
 
-        emptySet.isEmpty.shouldBeTrue()
-        emptySet.size shouldBeEqualTo 0
+        emptySet.shouldBeEmpty()
+        emptySet shouldHaveSize 0
     }
 
     @Test
@@ -28,7 +29,7 @@ class UnifiedSetSupportTest: AbstractCollectionTest() {
     }
 
     private fun verifyUnifiedSet(set: UnifiedSet<Char>) {
-        set.size shouldBeEqualTo 3
+        set shouldHaveSize 3
         set shouldBeEqualTo unifiedSetOf('a', 'b', 'c')
     }
 

@@ -1,15 +1,18 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * take(n) 테스트
  */
 class TakeTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `음수 인자로 take 호출 시 예외 발생`() {
@@ -21,7 +24,7 @@ class TakeTest: AbstractPermutationTest() {
 
     @Test
     fun `빈 순열의 take`() {
-        emptyPermutation.limit(10).isEmpty().shouldBeTrue()
+        emptyPermutation.limit(10).shouldBeEmpty()
     }
 
     @Test

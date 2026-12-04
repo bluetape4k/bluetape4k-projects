@@ -7,6 +7,7 @@ import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.logging.trace
+import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.junit.jupiter.api.Test
@@ -48,7 +49,7 @@ class ConcurrentReducerTest {
         val reducer = concurrentReducerOf<String>(1, 10)
         val taskStarted = CountDownLatch(1)
         val releaseTask = CountDownLatch(1)
-        val invocation = CompletableFuture.supplyAsync {
+        val invocation = futureOf {
             reducer.add {
                 taskStarted.countDown()
                 releaseTask.await()
@@ -62,11 +63,11 @@ class ConcurrentReducerTest {
             invocation.isDone.shouldBeTrue()
 
             promise = invocation.get(1.seconds)
-            promise?.isDone.shouldBeFalse()
+            promise.isDone.shouldBeFalse()
         } finally {
             releaseTask.countDown()
             promise = promise ?: invocation.get(1.seconds)
-            promise?.get(1.seconds)
+            promise.get(1.seconds)
             reducer.close()
         }
     }
@@ -76,7 +77,7 @@ class ConcurrentReducerTest {
         val reducer = concurrentReducerOf<String>(1, 10)
         val promise = reducer.add(job(null))
 
-        await until { promise.isDone }
+        await atMost 3.seconds until { promise.isDone }
         promise.isDone.shouldBeTrue()
         val exception = promise.getException()
         exception shouldBeInstanceOf NullPointerException::class
@@ -88,7 +89,7 @@ class ConcurrentReducerTest {
         val reducer = concurrentReducerOf<String>(1, 10)
         val promise = reducer.add { throw IllegalStateException("Boom!") }
 
-        await until { promise.isDone }
+        await atMost 3.seconds until { promise.isDone }
         promise.isDone.shouldBeTrue()
         promise.getException() shouldBeInstanceOf IllegalStateException::class
         reducer.close()
@@ -101,7 +102,7 @@ class ConcurrentReducerTest {
             failedCompletableFutureOf(IllegalStateException("Boom!"))
         }
 
-        await until { promise.isDone }
+        await atMost 3.seconds until { promise.isDone }
         promise.isDone.shouldBeTrue()
         promise.getException() shouldBeInstanceOf IllegalStateException::class
         reducer.close()
@@ -123,7 +124,9 @@ class ConcurrentReducerTest {
         }
 
         promise3.cancel(false)
-        await until { promise3.isDone && reducer.activeCount == 2 }
+        await atMost 3.seconds until {
+            promise3.isDone && reducer.activeCount == 2
+        }
 
         // 1 and 2 are in progress, 3 is cancelled
         promise1.isDone.shouldBeFalse()
@@ -133,7 +136,9 @@ class ConcurrentReducerTest {
         reducer.queuedCount shouldBeEqualTo 1
 
         request2.complete("2")
-        await until { promise2.isDone && reducer.activeCount == 1 }
+        await atMost 3.seconds until {
+            promise2.isDone && reducer.activeCount == 1
+        }
 
         promise1.isDone.shouldBeFalse()
         promise2.isDone.shouldBeTrue()
@@ -142,7 +147,9 @@ class ConcurrentReducerTest {
         reducer.queuedCount shouldBeEqualTo 0
 
         request1.complete("1")
-        await until { promise1.isDone && reducer.activeCount == 0 }
+        await atMost 3.seconds until {
+            promise1.isDone && reducer.activeCount == 0
+        }
 
         promise1.isDone.shouldBeTrue()
         promise2.isDone.shouldBeTrue()
@@ -160,12 +167,12 @@ class ConcurrentReducerTest {
         try {
             val promise = reducer.add { source }
 
-            await until { reducer.activeCount == 1 }
+            await atMost 3.seconds until { reducer.activeCount == 1 }
             promise.cancel(false).shouldBeTrue()
 
-            await until { source.isCancelled && reducer.activeCount == 0 }
+            await atMost 3.seconds until { source.isCancelled && reducer.activeCount == 0 }
             val next = reducer.add { completableFutureOf("next") }
-            await until { next.isDone }
+            await atMost 3.seconds until { next.isDone }
 
             next.get() shouldBeEqualTo "next"
             reducer.remainingActiveCapacity shouldBeEqualTo 1
@@ -181,7 +188,7 @@ class ConcurrentReducerTest {
         try {
             val promise = reducer.add { source.minimalCompletionStage() }
 
-            await until { reducer.activeCount == 1 }
+            await atMost 3.seconds until { reducer.activeCount == 1 }
             promise.cancel(false).shouldBeTrue()
             val next = reducer.add { completableFutureOf("next") }
 
@@ -190,7 +197,7 @@ class ConcurrentReducerTest {
             next.isDone.shouldBeFalse()
 
             source.complete("ignored")
-            await until { next.isDone }
+            await atMost 3.seconds until { next.isDone }
             next.get() shouldBeEqualTo "next"
             reducer.remainingActiveCapacity shouldBeEqualTo 1
         } finally {
@@ -205,7 +212,7 @@ class ConcurrentReducerTest {
         try {
             val promise = reducer.add { source.minimalCompletionStage() }
 
-            await until { reducer.activeCount == 1 }
+            await atMost 3.seconds until { reducer.activeCount == 1 }
             promise.cancel(false).shouldBeTrue()
             reducer.close()
 
@@ -250,10 +257,14 @@ class ConcurrentReducerTest {
                 firstSource.complete("first")
                 cancellers.forEach { it.join(1_000) }
 
-                await until { taskInvoked.get() || reducer.activeCount == 0 }
+                await atMost 3.seconds until {
+                    taskInvoked.get() || reducer.activeCount == 0
+                }
                 releaseTask.countDown()
 
-                await until { reducer.activeCount == 0 && reducer.queuedCount == 0 }
+                await atMost 3.seconds until {
+                    reducer.activeCount == 0 && reducer.queuedCount == 0
+                }
                 reducer.close()
 
                 reducer.activeCount shouldBeEqualTo 0
@@ -279,7 +290,7 @@ class ConcurrentReducerTest {
 
         request3.complete("3")
 
-        await until { reducer.activeCount == 2 && reducer.queuedCount == 1 }
+        await atMost 3.seconds until { reducer.activeCount == 2 && reducer.queuedCount == 1 }
 
         // 1 and 2 are in progress, 3 is still blocked
         promise1.isDone.shouldBeFalse()
@@ -289,7 +300,7 @@ class ConcurrentReducerTest {
         reducer.queuedCount shouldBeEqualTo 1
 
         request2.complete("2")
-        await until { promise2.isDone && reducer.activeCount == 1 }
+        await atMost 3.seconds until { promise2.isDone && reducer.activeCount == 1 }
 
         promise1.isDone.shouldBeFalse()
         promise2.isDone.shouldBeTrue()
@@ -298,7 +309,7 @@ class ConcurrentReducerTest {
         reducer.queuedCount shouldBeEqualTo 0
 
         request1.complete("1")
-        await until { promise1.isDone && reducer.activeCount == 0 }
+        await atMost 3.seconds until { promise1.isDone && reducer.activeCount == 0 }
 
         promise1.isDone.shouldBeTrue()
         promise2.isDone.shouldBeTrue()
@@ -324,7 +335,9 @@ class ConcurrentReducerTest {
             promises += reducer.add(job)
         }
 
-        await until { reducer.activeCount == maxConcurrency && reducer.queuedCount == queueSize - maxConcurrency }
+        await atMost 3.seconds until {
+            reducer.activeCount == maxConcurrency && reducer.queuedCount == queueSize - maxConcurrency
+        }
 
         jobs.forEachIndexed { index, job ->
             if (index % 2 == 0) {
@@ -334,7 +347,7 @@ class ConcurrentReducerTest {
             }
         }
 
-        await until { reducer.activeCount == 0 }
+        await atMost 3.seconds until { reducer.activeCount == 0 }
 
         promises.all { it.isDone }.shouldBeTrue()
         activeCounter.get() shouldBeEqualTo 0
@@ -355,19 +368,25 @@ class ConcurrentReducerTest {
         repeat(concurrency) {
             reducer.add { future }
         }
-        await until { reducer.activeCount == concurrency && reducer.queuedCount == 0 }
+        await atMost 3.seconds until {
+            reducer.activeCount == concurrency && reducer.queuedCount == 0
+        }
 
         repeat(queueSize) {
             reducer.add { future }
         }
-        await until { reducer.queuedCount == queueSize }
+        await atMost 3.seconds until {
+            reducer.queuedCount == queueSize
+        }
 
         val promise = reducer.add { future }
         promise.isDone.shouldBeTrue()
         promise.getException() shouldBeInstanceOf ConcurrentReducer.CapacityReachedException::class
 
         future.complete("")
-        await until { reducer.activeCount == 0 && reducer.queuedCount == 0 }
+        await atMost 3.seconds until {
+            reducer.activeCount == 0 && reducer.queuedCount == 0
+        }
         reducer.close()
     }
 
@@ -382,13 +401,17 @@ class ConcurrentReducerTest {
             reducer.add { future }
         }
 
-        await until { reducer.activeCount == concurrency && reducer.queuedCount == 0 }
+        await atMost 3.seconds until {
+            reducer.activeCount == concurrency && reducer.queuedCount == 0
+        }
 
         repeat(queueSize) {
             reducer.add { future }
         }
 
-        await until { reducer.queuedCount == queueSize }
+        await atMost 3.seconds until {
+            reducer.queuedCount == queueSize
+        }
         reducer.activeCount shouldBeEqualTo concurrency
         reducer.queuedCount shouldBeEqualTo queueSize
         reducer.remainingActiveCapacity shouldBeEqualTo 0
@@ -400,7 +423,7 @@ class ConcurrentReducerTest {
 
         future.complete("")
 
-        await until { reducer.activeCount == 0 }
+        await atMost 3.seconds until { reducer.activeCount == 0 }
 
         reducer.activeCount shouldBeEqualTo 0
         reducer.queuedCount shouldBeEqualTo 0
@@ -427,7 +450,9 @@ class ConcurrentReducerTest {
             CompletableFuture()
         }
 
-        await until { reducer.activeCount == 1 && reducer.queuedCount == 2 }
+        await atMost 3.seconds until {
+            reducer.activeCount == 1 && reducer.queuedCount == 2
+        }
         reducer.activeCount shouldBeEqualTo 1
         reducer.queuedCount shouldBeEqualTo 2
 
@@ -454,7 +479,7 @@ class ConcurrentReducerTest {
 
         try {
             taskStarted.await(1.seconds).shouldBeTrue()
-            await until { reducer.activeCount == 1 }
+            await atMost 3.seconds until { reducer.activeCount == 1 }
 
             reducer.close()
 
@@ -505,7 +530,7 @@ class ConcurrentReducerTest {
             val promise = addInvocation.get(1.seconds)
             closeInvocation.get(1.seconds)
 
-            await until { promise.isDone }
+            await atMost 3.seconds until { promise.isDone }
             promise.isDone.shouldBeTrue()
             reducer.close()
         }
@@ -515,7 +540,7 @@ class ConcurrentReducerTest {
     fun `close 후 use 패턴으로 안전하게 리소스를 정리할 수 있다`() {
         val result = concurrentReducerOf<String>(2, 10).use { reducer ->
             val promise = reducer.add { completableFutureOf("done") }
-            await until { promise.isDone }
+            await atMost 3.seconds until { promise.isDone }
             promise.get()
         }
         result shouldBeEqualTo "done"

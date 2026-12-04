@@ -1,6 +1,7 @@
 package io.bluetape4k.concurrent
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.math.BigInteger
 import java.util.concurrent.RecursiveTask
@@ -11,6 +12,8 @@ import java.util.concurrent.RecursiveTask
  * 병렬, 분산처리 방식도 있지만, 이렇게 재귀호출의 경우에는 ForkJoin Pool을 사용하는 것이 더 효율적입니다.
  */
 class RecursiveTaskExamples {
+
+    companion object: KLogging()
 
     @Test
     fun `RecursiveTask 를 이용하여 Factorial 계산하기`() {

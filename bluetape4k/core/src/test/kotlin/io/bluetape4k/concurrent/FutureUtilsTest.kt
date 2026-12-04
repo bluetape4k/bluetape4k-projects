@@ -1,9 +1,11 @@
 package io.bluetape4k.concurrent
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import org.junit.jupiter.api.Test
@@ -21,7 +23,7 @@ class FutureUtilsTest {
 
     @Test
     fun `allAsList - 모든 성공 future를 리스트로 반환한다`() {
-        val futures = (1..5).map { completableFutureOf(it) }
+        val futures = List(5) { completableFutureOf(it + 1) }
         val result = FutureUtils.allAsList(futures).get()
         result shouldBeEqualTo listOf(1, 2, 3, 4, 5)
     }
@@ -41,7 +43,7 @@ class FutureUtilsTest {
     @Test
     fun `allAsList - 빈 리스트는 빈 결과를 반환한다`() {
         val result = FutureUtils.allAsList(emptyFutures).get()
-        result shouldBeEqualTo emptyList()
+        result.shouldBeEmpty()
     }
 
     @Test
@@ -57,16 +59,18 @@ class FutureUtilsTest {
 
     @Test
     fun `successfulAsList - 모두 성공하면 전부 반환한다`() {
-        val futures = (1..5).map { completableFutureOf(it) }
+        val futures = List(5) { completableFutureOf(it + 1) }
         val result = FutureUtils.successfulAsList(futures).get()
         result shouldBeEqualTo listOf(1, 2, 3, 4, 5)
     }
 
     @Test
     fun `successfulAsList - 모두 실패하면 빈 리스트를 반환한다`() {
-        val futures = (1..3).map { failedCompletableFutureOf<Int>(RuntimeException("error $it")) }
+        val futures = List(3) {
+            failedCompletableFutureOf<Int>(RuntimeException("error $it"))
+        }
         val result = FutureUtils.successfulAsList(futures).get()
-        result shouldBeEqualTo emptyList()
+        result.shouldBeEmpty()
     }
 
     @Test
@@ -89,7 +93,7 @@ class FutureUtilsTest {
         }
         val result = FutureUtils.firstCompleted(futures)
         result.get() shouldBeEqualTo 0
-        completedTasks.size shouldBeEqualTo 1   // 1개만 완료되어야 하지만, 거의 동시에 완료되는 경우가 있기 때문에
+        completedTasks shouldHaveSize 1   // 1개만 완료되어야 하지만, 거의 동시에 완료되는 경우가 있기 때문에
     }
 
     @Test
@@ -101,7 +105,7 @@ class FutureUtilsTest {
 
         assertFailsWith<ExecutionException> {
             result.get()
-        }.cause shouldBeInstanceOf IllegalStateException::class
+        }.cause.shouldBeInstanceOf<IllegalStateException>()
         pending.isCancelled.shouldBeTrue()
     }
 
@@ -119,13 +123,13 @@ class FutureUtilsTest {
 
     @Test
     fun `fold all success futures`() {
-        val futures = (1..10).map { completableFutureOf(it) }
-        FutureUtils.fold(futures, 0) { acc, i -> acc + i }.get() shouldBeEqualTo (1..10).sum()
+        val futures = List(10) { completableFutureOf(it) }
+        FutureUtils.fold(futures, 0) { acc, i -> acc + i }.get() shouldBeEqualTo (0..9).sum()
     }
 
     @Test
     fun `fold futures contains failed future`() {
-        val futures = (1..10).map { completableFutureOf(it) } + failed
+        val futures = List(10) { completableFutureOf(it) } + failed
 
         assertFailsWith<ExecutionException> {
             FutureUtils.fold(futures, 0) { acc, i -> acc + i }.get()
@@ -134,13 +138,13 @@ class FutureUtilsTest {
 
     @Test
     fun `reduce all success futures`() {
-        val futures = (1..10).map { completableFutureOf(it) }
-        FutureUtils.reduce(futures) { acc, i -> acc + i }.get() shouldBeEqualTo (1..10).sum()
+        val futures = List(10) { completableFutureOf(it) }
+        FutureUtils.reduce(futures) { acc, i -> acc + i }.get() shouldBeEqualTo (0..9).sum()
     }
 
     @Test
     fun `reduce futures contains failed future`() {
-        val futures = (1..10).map { completableFutureOf(it) } + failed
+        val futures = List(10) { completableFutureOf(it) } + failed
         assertFailsWith<ExecutionException> {
             FutureUtils.reduce(futures) { acc, i -> acc + i }.get()
         }.cause shouldBeInstanceOf IllegalArgumentException::class
@@ -155,13 +159,13 @@ class FutureUtilsTest {
 
     @Test
     fun `transform success futures`() {
-        val futures = (1..10).map { completableFutureOf(it) }
+        val futures = List(10) { completableFutureOf(it + 1) }
         FutureUtils.transform(futures) { it + 1 }.get() shouldBeEqualTo (2..11).toList()
     }
 
     @Test
     fun `transform failed futures`() {
-        val futures = (1..10).map { completableFutureOf(it) } + failed
+        val futures = List(10) { completableFutureOf(it) } + failed
         assertFailsWith<ExecutionException> {
             FutureUtils.transform(futures) { it + 1 }.get()
         }.cause shouldBeInstanceOf IllegalArgumentException::class

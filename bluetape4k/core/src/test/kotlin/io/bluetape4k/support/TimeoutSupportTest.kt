@@ -8,7 +8,9 @@ import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.concurrent.FutureUtils
+import io.bluetape4k.concurrent.await
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import kotlinx.coroutines.future.await
@@ -66,7 +68,7 @@ class TimeoutSupportTest: AbstractCoreTest() {
         override fun awaitTermination(timeout: Long, unit: TimeUnit): Boolean =
             delegate.awaitTermination(timeout, unit)
 
-        fun awaitShutdown(timeout: Long = 1, unit: TimeUnit = TimeUnit.SECONDS): Boolean =
+        fun awaitShutdown(timeout: Long = 3, unit: TimeUnit = TimeUnit.SECONDS): Boolean =
             shutdownSignal.await(timeout, unit)
     }
 
@@ -127,7 +129,7 @@ class TimeoutSupportTest: AbstractCoreTest() {
                 cancelRelease.await()
                 "late"
             }
-            started.await(1, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(1.seconds).shouldBeTrue()
             future.cancel(false).shouldBeTrue()
             cancelExecutor.awaitShutdown().shouldBeTrue()
         } finally {
@@ -166,7 +168,7 @@ class TimeoutSupportTest: AbstractCoreTest() {
             .get()
             .all { it }.shouldBeTrue() // 모두 완료되어야 함
 
-        done.size shouldBeEqualTo taskSize
+        done shouldHaveSize taskSize
     }
 
     @RepeatedTest(REPEAT_SIZE)

@@ -80,7 +80,7 @@ class StructuredScopeSupportTest {
 
         @Test
         fun `firstSuccess - 가장 먼저 완료된 작업의 결과를 반환한다`() {
-            val result = structuredTaskScopeFirstSuccess<String> { scope ->
+            val result = structuredTaskScopeFirstSuccess { scope ->
                 scope.fork {
                     Thread.sleep(10)
                     "result1"
@@ -96,7 +96,7 @@ class StructuredScopeSupportTest {
 
         @Test
         fun `firstSuccess - 첫번째 작업 실패 시 두번째 성공 결과를 반환한다`() {
-            val result = structuredTaskScopeFirstSuccess<String> { scope ->
+            val result = structuredTaskScopeFirstSuccess { scope ->
                 scope.fork {
                     Thread.sleep(10)
                     throw RuntimeException("first failed")
@@ -150,6 +150,7 @@ class StructuredScopeSupportTest {
 
                     scope.join().throwIfFailed()
 
+                    @Suppress("KotlinUnreachableCode")
                     listOf(result1.get(), result2.get())
                 }
             }

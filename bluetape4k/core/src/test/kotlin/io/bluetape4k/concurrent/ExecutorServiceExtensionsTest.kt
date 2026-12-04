@@ -4,10 +4,10 @@ import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeInstanceOf
-import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.javatimes.nanos
 import org.junit.jupiter.api.Test
-import java.time.Duration as JavaDuration
 import java.util.concurrent.AbstractExecutorService
 import java.util.concurrent.Callable
 import java.util.concurrent.CompletableFuture
@@ -48,7 +48,7 @@ class ExecutorServiceExtensionsTest {
         val releaseLoser = CountDownLatch(1)
         val tasks: List<() -> Int> = listOf(
             {
-                loserStarted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                loserStarted.await(5.seconds).shouldBeTrue()
                 42
             },
             {
@@ -65,7 +65,7 @@ class ExecutorServiceExtensionsTest {
 
         try {
             executor.invokeAny(tasks, 1.seconds) shouldBeEqualTo 42
-            loserInterrupted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            loserInterrupted.await(5.seconds).shouldBeTrue()
         } finally {
             releaseLoser.countDown()
         }
@@ -78,10 +78,12 @@ class ExecutorServiceExtensionsTest {
             1.seconds,
         )
 
-        assertFailsWith<ExecutionException> { futures[0].get() }
-            .cause?.message shouldBeEqualTo "task failed"
+        assertFailsWith<ExecutionException> {
+            futures[0].get()
+        }.cause?.message shouldBeEqualTo "task failed"
+
         futures[1].get() shouldBeEqualTo 7
-        executor.invokeAll(emptyList<() -> Int>(), 1.seconds).size shouldBeEqualTo 0
+        executor.invokeAll(emptyList<() -> Int>(), 1.seconds) shouldHaveSize 0
     }
 
     @Test
@@ -118,9 +120,9 @@ class ExecutorServiceExtensionsTest {
 
         try {
             val futures = executor.invokeAll(listOf(task), 100.milliseconds)
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
             futures.single().isCancelled.shouldBeTrue()
-            interrupted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            interrupted.await(5.seconds).shouldBeTrue()
             executor.isShutdown.shouldBeFalse()
         } finally {
             release.countDown()
@@ -145,8 +147,8 @@ class ExecutorServiceExtensionsTest {
 
         try {
             assertFailsWith<TimeoutException> { executor.invokeAny(listOf(task), 100.milliseconds) }
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
-            interrupted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
+            interrupted.await(5.seconds).shouldBeTrue()
         } finally {
             release.countDown()
         }
@@ -171,14 +173,14 @@ class ExecutorServiceExtensionsTest {
             all.all { it.isCancelled }.shouldBeTrue()
 
             assertFailsWith<TimeoutException> {
-                executor.invokeAny(listOf({ invoked.incrementAndGet() }), -1.milliseconds)
+                executor.invokeAny(listOf({ invoked.incrementAndGet() }), (-1).milliseconds)
             }
         } finally {
             releaseBlocker.countDown()
         }
 
         executor.shutdown()
-        executor.awaitTermination(5, TimeUnit.SECONDS).shouldBeTrue()
+        executor.awaitTermination(5.seconds).shouldBeTrue()
         invoked.get() shouldBeEqualTo 0
     }
 
@@ -245,7 +247,7 @@ class ExecutorServiceExtensionsTest {
 
         executor.lastTimeout shouldBeEqualTo 1500L
         executor.lastUnit shouldBeEqualTo TimeUnit.NANOSECONDS
-        executor.awaitTermination(JavaDuration.ofNanos(2500)).shouldBeTrue()
+        executor.awaitTermination(2500.nanos()).shouldBeTrue()
         executor.lastTimeout shouldBeEqualTo 2500L
         executor.lastUnit shouldBeEqualTo TimeUnit.NANOSECONDS
     }
@@ -285,13 +287,13 @@ class ExecutorServiceExtensionsTest {
 
             try {
                 waiter.start()
-                entered.await(5, TimeUnit.SECONDS).shouldBeTrue()
-                started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                entered.await(5.seconds).shouldBeTrue()
+                started.await(5.seconds).shouldBeTrue()
                 waiter.interrupt()
-                waiter.join(TimeUnit.SECONDS.toMillis(5))
+                waiter.join(5.seconds)
                 waiter.isAlive.shouldBeFalse()
-                failure.get().shouldNotBeNull().shouldBeInstanceOf(InterruptedException::class)
-                interrupted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                failure.get().shouldBeInstanceOf<InterruptedException>()
+                interrupted.await(5.seconds).shouldBeTrue()
             } finally {
                 release.countDown()
             }
@@ -315,8 +317,10 @@ class ExecutorServiceExtensionsTest {
         }
 
         try {
-            assertFailsWith<RejectedExecutionException> { invoke(executor, firstTask) }
-            executor.firstInterrupted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            assertFailsWith<RejectedExecutionException> {
+                invoke(executor, firstTask)
+            }
+            executor.firstInterrupted.await(5.seconds).shouldBeTrue()
         } finally {
             release.countDown()
             executor.shutdownNow()
@@ -346,7 +350,7 @@ class ExecutorServiceExtensionsTest {
             if (executeCount.incrementAndGet() == 1) {
                 delegate.execute(command)
             } else {
-                firstStarted.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                firstStarted.await(5.seconds).shouldBeTrue()
                 throw RejectedExecutionException("second submission rejected")
             }
         }

@@ -142,5 +142,4 @@ class InstantSupportTest {
 
         calendar.timeZone.hasSameRules(UtcTimeZone).shouldBeTrue()
     }
-
 }

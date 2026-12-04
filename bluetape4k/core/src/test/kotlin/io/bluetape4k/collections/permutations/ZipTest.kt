@@ -1,8 +1,9 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
@@ -10,15 +11,17 @@ import org.junit.jupiter.api.Test
  */
 class ZipTest: AbstractPermutationTest() {
 
+    companion object: KLogging()
+
     @Test
     fun `빈 순열끼리 zip`() {
-        emptyIntPermutation.zip(emptyIntPermutation) { a, b -> a + b }.isEmpty().shouldBeTrue()
+        emptyIntPermutation.zip(emptyIntPermutation) { a, b -> a + b }.shouldBeEmpty()
     }
 
     @Test
     fun `빈 순열과 비어있지 않은 순열 zip`() {
-        emptyIntPermutation.zip(permutationOf(1)) { a, b -> a + b }.isEmpty().shouldBeTrue()
-        permutationOf(1).zip(emptyIntPermutation) { a, b -> a + b }.isEmpty().shouldBeTrue()
+        emptyIntPermutation.zip(permutationOf(1)) { a, b -> a + b }.shouldBeEmpty()
+        permutationOf(1).zip(emptyIntPermutation) { a, b -> a + b }.shouldBeEmpty()
     }
 
     @Test

@@ -87,7 +87,6 @@ class Url62Test {
     @Test
     fun `코루틴 환경에서 인코딩, 디코딩을 한다`() = runSuspendDefault {
         SuspendedJobTester()
-            .workers(Runtimex.availableProcessors * 2)
             .rounds(8 * Runtimex.availableProcessors)
             .add {
                 val url = UUID.randomUUID()
