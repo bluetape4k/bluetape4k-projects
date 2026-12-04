@@ -1,6 +1,7 @@
 package io.bluetape4k.retrofit2
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContain
@@ -101,7 +102,7 @@ class SuspendRetrofitCallSupportTest {
         val response = api.get().suspendExecute()
 
         // 4xx is a valid response (not a network failure) - isSuccessful == false
-        response.isSuccessful shouldBeEqualTo false
+        response.isSuccessful.shouldBeFalse()
         response.code() shouldBeEqualTo 404
     }
 
@@ -111,7 +112,7 @@ class SuspendRetrofitCallSupportTest {
 
         val response = api.get().suspendExecute()
 
-        response.isSuccessful shouldBeEqualTo false
+        response.isSuccessful.shouldBeFalse()
         response.code() shouldBeEqualTo 500
     }
 
