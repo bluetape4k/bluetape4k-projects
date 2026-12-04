@@ -2,6 +2,7 @@ package io.bluetape4k.benchmark.serializer
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeSameInstanceAs
@@ -64,9 +65,9 @@ class SerializerBenchmarkSupportTest {
         fixtures.getValue("jdk").claimEligibleDeserialize.shouldBeTrue()
         fixtures.getValue("kryo").claimEligibleSerialize.shouldBeTrue()
         fixtures.getValue("kryo").claimEligibleDeserialize.shouldBeTrue()
-        fixtures.getValue("fory").claimEligibleSerialize shouldBeEqualTo false
+        fixtures.getValue("fory").claimEligibleSerialize.shouldBeFalse()
         fixtures.getValue("fory").claimEligibleDeserialize.shouldBeTrue()
-        fixtures.getValue("fastjson2").claimEligibleSerialize shouldBeEqualTo false
+        fixtures.getValue("fastjson2").claimEligibleSerialize.shouldBeFalse()
         fixtures.getValue("fastjson2").claimEligibleDeserialize.shouldBeTrue()
     }
 }
