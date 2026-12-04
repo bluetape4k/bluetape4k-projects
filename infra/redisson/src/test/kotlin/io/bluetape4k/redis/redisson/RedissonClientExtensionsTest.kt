@@ -17,7 +17,7 @@ class RedissonClientExtensionsTest: AbstractRedissonTest() {
     }
 
     @RepeatedTest(REPEAT_SIZE)
-    fun `batch operation`() {
+    fun `batch operation`(shouldBeTrue: Any?.() -> Unit) {
         val mapName = randomName()
 
         val value1 = randomName()
@@ -31,7 +31,7 @@ class RedissonClientExtensionsTest: AbstractRedissonTest() {
 
         log.debug { "result=${result.responses}" }
 
-        result.responses[0] shouldBeEqualTo true
+        result.responses[0].shouldBeTrue()
         result.responses[1].shouldBeNull()
         result.responses[2] shouldBeEqualTo mapOf("key1" to value1, "key2" to value2)
 
