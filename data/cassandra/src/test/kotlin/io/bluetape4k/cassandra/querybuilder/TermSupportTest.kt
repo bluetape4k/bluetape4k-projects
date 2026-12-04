@@ -6,6 +6,7 @@ import com.datastax.oss.driver.api.core.type.codec.TypeCodecs
 import com.datastax.oss.driver.api.core.type.codec.registry.CodecRegistry
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cassandra.cql.userDefinedTypeOf
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import org.junit.jupiter.api.Test
@@ -67,10 +68,10 @@ class TermSupportTest {
 
     @Test
     fun `collection terms report idempotence`() {
-        listOf(1.literal(), 2.literal()).tuple().isIdempotent shouldBeEqualTo true
-        ListTerm(listOf(1.literal())).isIdempotent shouldBeEqualTo true
-        SetTerm(listOf(1.literal())).isIdempotent shouldBeEqualTo true
-        MapTerm(mapOf(1.literal() to 2.literal())).isIdempotent shouldBeEqualTo true
+        listOf(1.literal(), 2.literal()).tuple().isIdempotent.shouldBeTrue()
+        ListTerm(listOf(1.literal())).isIdempotent.shouldBeTrue()
+        SetTerm(listOf(1.literal())).isIdempotent.shouldBeTrue()
+        MapTerm(mapOf(1.literal() to 2.literal())).isIdempotent.shouldBeTrue()
     }
 
     @Test
