@@ -101,7 +101,7 @@ class ConnectionPoolSupportTest {
         config.validationDepth shouldBeEqualTo ValidationDepth.REMOTE
         config.validationQuery shouldBeEqualTo "SELECT 1"
         config.poolName shouldBeEqualTo "r2dbc-main"
-        config.registerJmx shouldBeEqualTo true
+        config.registerJmx.shouldBeTrue()
     }
 
     @Test

@@ -98,7 +98,7 @@ class R2dbcConnectionConfigTest {
     }
 
     @Test
-    fun `connectionFactoryOptionsOf - ssl 기본값은 false`() {
+    fun `connectionFactoryOptionsOf - ssl 기본값은 false`(shouldBeFalse: Any.() -> Unit) {
         val options = connectionFactoryOptionsOf {
             driver = "h2"
             protocol = "mem"
@@ -106,7 +106,7 @@ class R2dbcConnectionConfigTest {
         }
         log.debug { "options: $options" }
 
-        options.getRequiredValue(ConnectionFactoryOptions.SSL) shouldBeEqualTo false
+        options.getRequiredValue(ConnectionFactoryOptions.SSL).shouldBeFalse()
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.bluetape4k.r2dbc.core
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterThan
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.junit5.coroutines.runSuspendIO
@@ -167,8 +168,8 @@ class InsertTest: AbstractR2dbcTest() {
                 .fetch()
                 .awaitOne()
 
-        user.description shouldBeEqualTo null
-        user.active shouldBeEqualTo null
+        user.description.shouldBeNull()
+        user.active.shouldBeNull()
     }
 
     @Test

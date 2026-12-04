@@ -2,6 +2,7 @@ package io.bluetape4k.r2dbc.core
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterThan
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.r2dbc.AbstractR2dbcTest
 import io.bluetape4k.r2dbc.model.User
@@ -69,7 +70,7 @@ class R2dbcCoreOverloadCoverageTest: AbstractR2dbcTest() {
                 .fetch()
                 .awaitOne()
         saved.description shouldBeEqualTo "set through nullable overload"
-        saved.active shouldBeEqualTo null
+        saved.active.shouldBeNull()
         saved.createdAt shouldBeEqualTo createdAt
     }
 
