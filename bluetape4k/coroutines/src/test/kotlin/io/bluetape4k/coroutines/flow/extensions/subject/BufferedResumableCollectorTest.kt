@@ -364,7 +364,7 @@ class BufferedResumableCollectorTest {
             }
 
             completedValues shouldBeEqualTo listOf(1)
-            completeResult.exceptionOrNull() shouldBeEqualTo null
+            completeResult.exceptionOrNull().shouldBeNull()
 
             lateinit var nullError: BufferedResumableCollector<Int>
             nullError = BufferedResumableCollector.forTest(

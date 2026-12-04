@@ -3,6 +3,7 @@ package io.bluetape4k.coroutines.support
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.coroutines.CompletableDeferred
@@ -166,8 +167,8 @@ class DeferredSupportTest {
         val pending = CompletableDeferred<Int?>()
         val actualNull = CompletableDeferred<Int?>().apply { complete(null) }
 
-        pending.awaitUntilOrNull(100.milliseconds) shouldBeEqualTo null
-        actualNull.awaitUntilOrNull(1.seconds) shouldBeEqualTo null
+        pending.awaitUntilOrNull(100.milliseconds).shouldBeNull()
+        actualNull.awaitUntilOrNull(1.seconds).shouldBeNull()
         pending.isCancelled.shouldBeFalse()
         pending.complete(42).shouldBeTrue()
     }
@@ -183,7 +184,7 @@ class DeferredSupportTest {
         runCurrent()
 
         assertFailsWith<TimeoutCancellationException> { timedWaiter.await() }
-        nullableWaiter.await() shouldBeEqualTo null
+        nullableWaiter.await().shouldBeNull()
         timed.isCancelled.shouldBeFalse()
         nullableTimed.isCancelled.shouldBeFalse()
     }
@@ -220,8 +221,8 @@ class DeferredSupportTest {
         val source = CompletableDeferred<Int>()
 
         assertFailsWith<TimeoutCancellationException> { source.awaitUntil(Duration.ZERO) }
-        assertFailsWith<TimeoutCancellationException> { source.awaitUntil(-1.milliseconds) }
-        source.awaitUntilOrNull(Duration.ZERO) shouldBeEqualTo null
+        assertFailsWith<TimeoutCancellationException> { source.awaitUntil((-1).milliseconds) }
+        source.awaitUntilOrNull(Duration.ZERO).shouldBeNull()
 
         assertFailsWith<TimeoutCancellationException> {
             withTimeout(100.milliseconds) { source.awaitUntil(Duration.INFINITE) }
@@ -245,7 +246,7 @@ class DeferredSupportTest {
     fun `awaitAllUntilOrNull returns null on timeout without cancelling deferreds`() = runTest {
         val pending = CompletableDeferred<Int>()
 
-        listOf(pending).awaitAllUntilOrNull(Duration.ZERO) shouldBeEqualTo null
+        listOf(pending).awaitAllUntilOrNull(Duration.ZERO).shouldBeNull()
         pending.isCancelled.shouldBeFalse()
         pending.complete(42).shouldBeTrue()
     }

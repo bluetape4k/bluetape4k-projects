@@ -2,9 +2,9 @@ package io.bluetape4k.coroutines.flow.extensions
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.coroutines.assertResultSet
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
-import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -65,13 +65,13 @@ class RepeatTest: AbstractFlowTest() {
             repeat(100) {
                 advanceTimeBy(10.milliseconds)
                 runCurrent()
-                destination.isEmpty().shouldBeTrue()
+                destination.shouldBeEmpty()
             }
 
             internalJob.cancelAndJoin()
             job.cancelAndJoin()
 
-            destination.isEmpty().shouldBeTrue()
+            destination.shouldBeEmpty()
         }
 
         @Test
