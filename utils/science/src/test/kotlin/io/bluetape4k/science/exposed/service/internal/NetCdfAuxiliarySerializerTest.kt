@@ -2,6 +2,7 @@ package io.bluetape4k.science.exposed.service.internal
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.science.exposed.NetCdfException
 import org.junit.jupiter.api.Test
 
@@ -9,7 +10,7 @@ class NetCdfAuxiliarySerializerTest {
 
     @Test
     fun `empty auxiliary map is represented as SQL null`() {
-        serializeAuxiliaryAttributes(emptyMap()) shouldBeEqualTo null
+        serializeAuxiliaryAttributes(emptyMap()).shouldBeNull()
     }
 
     @Test

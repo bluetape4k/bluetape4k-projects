@@ -1,9 +1,11 @@
 package io.bluetape4k.science.shapefile
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEqualTo
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.io.serializer.BinarySerializers
@@ -120,7 +122,7 @@ class ShapeModelsTest {
             bbox = koreaBbox,
             geometry = point,
         )
-        record.attributes.isEmpty().shouldBeTrue()
+        record.attributes.shouldBeEmpty()
     }
 
     @Test
@@ -135,8 +137,8 @@ class ShapeModelsTest {
         )
 
         shape.header shouldBeEqualTo sampleHeader
-        shape.records.size shouldBeEqualTo 1
-        shape.attributes.size shouldBeEqualTo 1
+        shape.records shouldHaveSize 1
+        shape.attributes shouldHaveSize 1
     }
 
     @Test

@@ -2,6 +2,9 @@ package io.bluetape4k.science.exposed.schema
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterThan
+import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeEmpty
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
@@ -82,7 +85,7 @@ class NetCdfTableTest: AbstractPostgisTest() {
             val found = fileRepo.findById(saved.id)
             found.shouldNotBeNull()
             found.filename shouldBeEqualTo "ERA5_2024_01.nc"
-            found.variables.size shouldBeEqualTo 2
+            found.variables shouldHaveSize 2
             found.dimensions["time"] shouldBeEqualTo 24
             found.globalAttrs["Conventions"] shouldBeEqualTo "CF-1.8"
 
@@ -105,9 +108,9 @@ class NetCdfTableTest: AbstractPostgisTest() {
             saved.id shouldBeGreaterThan 0L
             saved.filename shouldBeEqualTo "minimal.nc"
             saved.fileSize shouldBeEqualTo 0L
-            saved.variables.isEmpty() shouldBeEqualTo true
-            saved.dimensions.isEmpty() shouldBeEqualTo true
-            saved.globalAttrs.isEmpty() shouldBeEqualTo true
+            saved.variables.shouldBeEmpty()
+            saved.dimensions.shouldBeEmpty()
+            saved.globalAttrs.shouldBeEmpty()
 
             log.debug { "최소 NetCdfFileRecord 저장 성공: id=${saved.id}" }
 
@@ -126,7 +129,7 @@ class NetCdfTableTest: AbstractPostgisTest() {
             val savedIds = records.map { fileRepo.save(it).id }
 
             val all = fileRepo.findAll()
-            all.size shouldBeEqualTo records.size
+            all shouldHaveSize records.size
 
             log.debug { "전체 NetCdfFileRecord 수: ${all.size}" }
 
