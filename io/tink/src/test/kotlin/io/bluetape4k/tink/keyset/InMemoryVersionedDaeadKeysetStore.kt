@@ -32,7 +32,7 @@ internal class InMemoryVersionedDaeadKeysetStore(
             currentVersion.set(1L)
             return handle
         }
-        return store[ver]!!
+        return store[ver] ?: error("Store not found: $ver")
     }
 
     override fun find(version: Long): VersionedKeysetHandle? = store[version]

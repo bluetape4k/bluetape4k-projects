@@ -63,12 +63,14 @@ class RedisLockCleanupContractTest: AbstractTinkTest() {
         }
 
         val store = LettuceVersionedKeysetStore(
-            connection,
-            "tink:cleanup:lettuce",
-            AesGcmKeyManager.aes256GcmTemplate(),
+            connection = connection,
+            keyringName = "tink:cleanup:lettuce",
+            keyTemplate = AesGcmKeyManager.aes256GcmTemplate(),
         )
 
-        val thrown = assertFailsWith<IllegalStateException> { store.rotate() }
+        val thrown = assertFailsWith<IllegalStateException> {
+            store.rotate()
+        }
 
         thrown shouldBeSameInstanceAs cleanupFailure
     }
@@ -113,9 +115,9 @@ class RedisLockCleanupContractTest: AbstractTinkTest() {
         every { lock.unlock() } throws cleanupFailure
 
         val store = RedissonVersionedKeysetStore(
-            redisson,
-            "tink:cleanup:redisson",
-            AesGcmKeyManager.aes256GcmTemplate(),
+            redisson = redisson,
+            keyringName = "tink:cleanup:redisson",
+            keyTemplate = AesGcmKeyManager.aes256GcmTemplate(),
         )
 
         val thrown = assertFailsWith<IllegalStateException> {
@@ -135,9 +137,9 @@ class RedisLockCleanupContractTest: AbstractTinkTest() {
         every { lock.isHeldByCurrentThread } returns false
 
         val store = RedissonVersionedKeysetStore(
-            redisson,
-            "tink:cleanup:redisson-lost",
-            AesGcmKeyManager.aes256GcmTemplate(),
+            redisson = redisson,
+            keyringName = "tink:cleanup:redisson-lost",
+            keyTemplate = AesGcmKeyManager.aes256GcmTemplate(),
         )
 
         val thrown = assertFailsWith<IllegalStateException> {

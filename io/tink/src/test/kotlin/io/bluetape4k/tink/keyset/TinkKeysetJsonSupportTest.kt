@@ -1,5 +1,6 @@
 package io.bluetape4k.tink.keyset
 
+import io.bluetape4k.assertions.assertFails
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeEmpty
@@ -82,8 +83,8 @@ class TinkKeysetJsonSupportTest: AbstractTinkTest() {
 
     @Test
     fun `빈 문자열로 keysetHandleOf 호출시 예외 발생`() {
-        runCatching {
+        assertFails {
             keysetHandleOf("")
-        }.isFailure.shouldBeTrue()
+        }
     }
 }
