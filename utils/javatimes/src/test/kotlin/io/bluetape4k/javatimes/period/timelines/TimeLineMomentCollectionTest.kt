@@ -291,7 +291,7 @@ class TimeLineMomentCollectionTest: AbstractPeriodTest() {
             collection.add(TimeRange(start, start))
         }
 
-        collection.isEmpty().shouldBeTrue()
+        collection.shouldBeEmpty()
     }
 
     @Test
@@ -302,7 +302,7 @@ class TimeLineMomentCollectionTest: AbstractPeriodTest() {
             collection.add(ReversedPeriod(start, end))
         }
 
-        collection.isEmpty().shouldBeTrue()
+        collection.shouldBeEmpty()
     }
 
     @Test
@@ -313,7 +313,7 @@ class TimeLineMomentCollectionTest: AbstractPeriodTest() {
             collection.addAll(listOf(TimeRange(start, end), TimeRange(end, end)))
         }
 
-        collection.isEmpty().shouldBeTrue()
+        collection.shouldBeEmpty()
     }
 
     @Test
