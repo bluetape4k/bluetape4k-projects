@@ -1,11 +1,13 @@
 package io.bluetape4k.math
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeIn
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContainSame
+import io.bluetape4k.assertions.shouldHaveSize
 import org.junit.jupiter.api.Test
 
 class RandomSupportTest {
@@ -98,14 +100,14 @@ class RandomSupportTest {
         val list = listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
         val result = list.randomDistinct(5)
 
-        result.size shouldBeEqualTo result.distinct().size
+        result shouldHaveSize result.distinct().size
         result.all { it in list }.shouldBeTrue()
     }
 
     @Test
     fun `randomDistinct 빈 리스트는 빈 결과 반환`() {
         val result = emptyList<Int>().randomDistinct(5)
-        result.isEmpty().shouldBeTrue()
+        result.shouldBeEmpty()
     }
 
     @Test
