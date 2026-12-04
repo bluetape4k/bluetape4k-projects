@@ -2,6 +2,7 @@ package io.bluetape4k.okio.coroutines
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.junit5.tempfolder.TempFolder
 import io.bluetape4k.junit5.tempfolder.TempFolderTest
@@ -172,7 +173,7 @@ class SuspendedFileChannelSinkTest: AbstractOkioTest() {
             channel.forceEntered.await()
             job.cancelAndJoin()
 
-            channel.forceInterrupted.get() shouldBeEqualTo true
+            channel.forceInterrupted.get().shouldBeTrue()
         }
     }
 
