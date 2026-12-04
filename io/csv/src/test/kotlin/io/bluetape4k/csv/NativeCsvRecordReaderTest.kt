@@ -1,7 +1,10 @@
 package io.bluetape4k.csv
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
+import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.assertions.shouldNotBeEmpty
@@ -58,9 +61,9 @@ class NativeCsvRecordReaderTest {
 
         records shouldHaveSize 2
         records[0].getValue("score", 0) shouldBeEqualTo 95
-        records[0].getValue("active", false) shouldBeEqualTo true
+        records[0].getValue("active", false).shouldBeTrue()
         records[1].getValue("score", 0) shouldBeEqualTo 80
-        records[1].getValue("active", false) shouldBeEqualTo false
+        records[1].getValue("active", false).shouldBeFalse()
     }
 
     @Test
@@ -70,7 +73,7 @@ class NativeCsvRecordReaderTest {
 
         records shouldHaveSize 2
         records[0].getDoubleOrNull("amount") shouldBeEqualTo 42.5
-        records[1].getDoubleOrNull("amount") shouldBeEqualTo null
+        records[1].getDoubleOrNull("amount").shouldBeNull()
     }
 
     @Test

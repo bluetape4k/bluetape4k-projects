@@ -1,7 +1,9 @@
 package io.bluetape4k.csv.v2
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -53,9 +55,9 @@ class CsvRowTest {
     @Test
     fun `getBoolean`() {
         val r = row("true", "false", "TRUE")
-        r.getBoolean(0) shouldBeEqualTo true
-        r.getBoolean(1) shouldBeEqualTo false
-        r.getBoolean(2) shouldBeEqualTo true
+        r.getBoolean(0).shouldBeTrue()
+        r.getBoolean(1).shouldBeFalse()
+        r.getBoolean(2).shouldBeTrue()
     }
 
     @Test
@@ -148,8 +150,8 @@ class CsvRowTest {
     @Test
     fun `getBoolean with default by name`() {
         val r = row("true", null, "invalid", headers = listOf("a", "b", "c"))
-        r.getBoolean("a", default = false) shouldBeEqualTo true
-        r.getBoolean("b", default = true) shouldBeEqualTo true
-        r.getBoolean("c", default = true) shouldBeEqualTo false
+        r.getBoolean("a", default = false).shouldBeTrue()
+        r.getBoolean("b", default = true).shouldBeTrue()
+        r.getBoolean("c", default = true).shouldBeFalse()
     }
 }
