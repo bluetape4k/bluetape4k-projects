@@ -1,6 +1,7 @@
 package io.bluetape4k.hibernate.mapping.embeddable
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.hibernate.AbstractHibernateTest
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -41,6 +42,6 @@ class EmbeddableTest: AbstractHibernateTest() {
         tem.remove(loaded)
         flushAndClear()
 
-        tem.find(EmbeddablePerson::class.java, person.id) shouldBeEqualTo null
+        tem.find(EmbeddablePerson::class.java, person.id).shouldBeNull()
     }
 }
