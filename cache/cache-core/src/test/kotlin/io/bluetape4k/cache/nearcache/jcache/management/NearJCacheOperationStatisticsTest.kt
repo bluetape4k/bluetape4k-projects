@@ -68,7 +68,7 @@ class NearJCacheOperationStatisticsTest {
         every { fixture.front.get("missing") } returns null
         every { fixture.back.get("missing") } returns null
 
-        fixture.cache.get("missing") shouldBeEqualTo null
+        fixture.cache.get("missing").shouldBeNull()
 
         fixture.statistics.cacheHits shouldBeEqualTo 0L
         fixture.statistics.cacheMisses shouldBeEqualTo 1L

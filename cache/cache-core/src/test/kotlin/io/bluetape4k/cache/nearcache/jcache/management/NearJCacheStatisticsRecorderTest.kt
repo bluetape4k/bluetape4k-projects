@@ -1,7 +1,9 @@
 package io.bluetape4k.cache.nearcache.jcache.management
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.cache.jcache.JCache
 import io.bluetape4k.cache.nearcache.jcache.NearJCache
 import io.bluetape4k.cache.nearcache.jcache.NearJCacheClearAuthority
@@ -106,7 +108,7 @@ class NearJCacheStatisticsRecorderTest {
             workers.awaitTermination(5, TimeUnit.SECONDS).shouldBeTrue()
         }
 
-        failures.isEmpty().shouldBeTrue()
+        failures.shouldBeEmpty()
         recorder.current().cachePuts shouldBeEqualTo 1_000L
     }
 
@@ -143,7 +145,7 @@ class NearJCacheStatisticsRecorderTest {
     @Test
     fun `public constructor descriptor와 synthetic test factory를 유지한다`() {
         val cacheConstructors = NearJCache::class.java.constructors.filterNot { it.isSynthetic }
-        cacheConstructors.size shouldBeEqualTo 2
+        cacheConstructors shouldHaveSize 2
         cacheConstructors.map { it.parameterTypes.toList() }.toSet() shouldBeEqualTo setOf(
             listOf(
                 javax.cache.Cache::class.java,
@@ -162,7 +164,7 @@ class NearJCacheStatisticsRecorderTest {
             .isSynthetic.shouldBeTrue()
 
         val beanConstructors = NearJCacheStatisticsMXBean::class.java.constructors.filterNot { it.isSynthetic }
-        beanConstructors.size shouldBeEqualTo 1
+        beanConstructors shouldHaveSize 1
         beanConstructors.single().parameterCount shouldBeEqualTo 0
         NearJCacheStatisticsMXBean.Companion::class.java.declaredMethods
             .single { it.name.startsWith("fromRecorder") }

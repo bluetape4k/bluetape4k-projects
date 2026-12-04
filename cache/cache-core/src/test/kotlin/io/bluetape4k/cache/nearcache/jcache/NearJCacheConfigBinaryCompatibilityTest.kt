@@ -1,6 +1,7 @@
 package io.bluetape4k.cache.nearcache.jcache
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeBlank
 import org.junit.jupiter.api.Test
 import java.io.File
@@ -139,9 +140,9 @@ class NearJCacheConfigBinaryCompatibilityTest {
         extractObjectField(manifest, "1.12.1", "artifactSha256") shouldBeEqualTo RELEASE_1121_ARTIFACT_SHA
         extractObjectField(manifest, "cache-api", "artifactSha256") shouldBeEqualTo CACHE_API_ARTIFACT_SHA
         extractObjectField(manifest, "compilers", "java") shouldBeEqualTo JAVA_VERSION
-        manifest.contains("copy\$default") shouldBeEqualTo true
+        manifest.contains("copy\$default").shouldBeTrue()
         Path.of("..", "..", ".github", "pull_request_template.md").normalize().toFile().readText()
-            .contains("prior-release ABI(Java/Kotlin) fixture") shouldBeEqualTo true
+            .contains("prior-release ABI(Java/Kotlin) fixture").shouldBeTrue()
         verifyJarEntry(legacyJar, "$FIXTURE_PATH/NearJCacheConfigConsumer1121.class")
         verifyJarEntry(pre1369Jar, "$FIXTURE_PATH/NearJCacheConfigConsumerPre1369.class")
     }
@@ -172,7 +173,7 @@ class NearJCacheConfigBinaryCompatibilityTest {
 
     private fun verifyJarEntry(jar: File, expectedEntry: String) {
         java.util.jar.JarFile(jar).use { file ->
-            (file.getJarEntry(expectedEntry) != null) shouldBeEqualTo true
+            (file.getJarEntry(expectedEntry) != null).shouldBeTrue()
         }
     }
 
