@@ -1,8 +1,11 @@
 package io.bluetape4k.spring.core.io.support
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import org.junit.jupiter.api.Test
 import org.springframework.core.io.support.SpringFactoriesLoader
 import java.util.Collections
@@ -63,7 +66,7 @@ class SpringFactoriesLoaderExtensionsTest {
 
     @Test
     fun `loads no argument factory and accepts explicit null strategies`() {
-        Collections.list(javaClass.classLoader.getResources(TEST_RESOURCE_LOCATION)).size shouldBeEqualTo 1
+        Collections.list(javaClass.classLoader.getResources(TEST_RESOURCE_LOCATION)) shouldHaveSize 1
         loader().load<TestFactory>().single().name shouldBeEqualTo "default"
         loader()
             .load<TestFactory>(argumentResolver = null, failureHandler = null)
@@ -99,7 +102,7 @@ class SpringFactoriesLoaderExtensionsTest {
             if (type == String::class.java) null else null
         }
 
-        loader().load<NullableResolverFactory>(argumentResolver = resolver).single().value shouldBeEqualTo null
+        loader().load<NullableResolverFactory>(argumentResolver = resolver).single().value.shouldBeNull()
     }
 
     @Test
@@ -109,7 +112,7 @@ class SpringFactoriesLoaderExtensionsTest {
         val resolver = SpringFactoriesLoader.ArgumentResolver.from { throw resolverFailure }
         val handler = SpringFactoriesLoader.FailureHandler { _, _, failure -> receivedFailure = failure }
 
-        loader().load<ResolverFactory>(argumentResolver = resolver, failureHandler = handler).isEmpty().shouldBeTrue()
+        loader().load<ResolverFactory>(argumentResolver = resolver, failureHandler = handler).shouldBeEmpty()
         generateSequence(receivedFailure) { it.cause }.any { it === resolverFailure }.shouldBeTrue()
     }
 
@@ -124,7 +127,7 @@ class SpringFactoriesLoaderExtensionsTest {
             receivedFailure = failure
         }
 
-        loader().load<FailingFactory>(failureHandler = handler).isEmpty().shouldBeTrue()
+        loader().load<FailingFactory>(failureHandler = handler).shouldBeEmpty()
         receivedType shouldBeEqualTo FailingFactory::class.java
         receivedName shouldBeEqualTo FailingImplementation::class.java.name
         generateSequence(receivedFailure) { it.cause }.any {
