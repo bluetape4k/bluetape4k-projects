@@ -1,6 +1,9 @@
 package io.bluetape4k.ktor.core.consumer
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.ktor.core.ApplicationResourceClosePhase
 import io.bluetape4k.ktor.core.ApplicationResourceCloseReport
 import io.bluetape4k.ktor.core.ApplicationResourceRegistry
@@ -33,7 +36,7 @@ class ApplicationResourceLifecyclePublicApiTest {
             closed = 2,
             failures = emptyList()
         )
-        ApplicationResourceClosePhase.values().toList().size shouldBeEqualTo 3
+        ApplicationResourceClosePhase.values().toList() shouldHaveSize 3
     }
 
     @Test
@@ -47,10 +50,10 @@ class ApplicationResourceLifecyclePublicApiTest {
     @Test
     fun `implementation seams and token implementations are not public API`() {
         val holder = Class.forName("io.bluetape4k.ktor.core.ApplicationResourceLifecycleHolder")
-        Modifier.isPublic(holder.modifiers) shouldBeEqualTo false
+        Modifier.isPublic(holder.modifiers).shouldBeFalse()
 
         val registration = Class.forName("io.bluetape4k.ktor.core.ApplicationResourceRegistration")
-        registration.isInterface shouldBeEqualTo true
-        registration.declaredConstructors.isEmpty() shouldBeEqualTo true
+        registration.isInterface.shouldBeTrue()
+        registration.declaredConstructors.isEmpty().shouldBeTrue()
     }
 }
