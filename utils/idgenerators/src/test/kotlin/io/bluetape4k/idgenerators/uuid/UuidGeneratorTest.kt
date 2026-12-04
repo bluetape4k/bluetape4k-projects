@@ -2,6 +2,7 @@ package io.bluetape4k.idgenerators.uuid
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.idgenerators.IdGenerator
@@ -68,7 +69,7 @@ class UuidGeneratorTest {
         val gen = UuidGenerator()
         val strs = gen.nextIdsAsString(ID_SIZE).toList()
         strs shouldHaveSize ID_SIZE
-        strs.all { it.isNotBlank() } shouldBeEqualTo true
+        strs.all { it.isNotBlank() }.shouldBeTrue()
     }
 
     @Test
