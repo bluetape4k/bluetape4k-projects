@@ -52,7 +52,7 @@ class ClientMultiThreadedExecution: AbstractHc5Test() {
             httpclient.execute(httpget) { response ->
                 val entity = response.entity
                 if (entity != null) {
-                    val bytes = EntityUtils.toByteArray(entity)
+                    val bytes = EntityUtils.toByteArray(entity, entity.contentLength.toInt())
                     log.debug { "$id - ${bytes.size} bytes read" }
                 }
             }
