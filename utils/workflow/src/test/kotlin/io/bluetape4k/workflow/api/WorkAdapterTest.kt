@@ -153,7 +153,7 @@ class WorkAdapterTest: AbstractWorkflowTest() {
         work.execute(ctx)
 
         val executed: Boolean? = ctx["executed"]
-        executed shouldBeEqualTo true
+        executed.shouldBeTrue()
     }
 
     @Test
@@ -181,7 +181,7 @@ class WorkAdapterTest: AbstractWorkflowTest() {
         runBlocking { sw.execute(ctx) }
 
         val executed: Boolean? = ctx["asyncExecuted"]
-        executed shouldBeEqualTo true
+        executed.shouldBeTrue()
     }
 
     @Test
