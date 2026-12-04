@@ -41,7 +41,7 @@ class NullSafeBindingTest {
     fun `hasVariable로 존재 여부 확인`() {
         val binding = NullSafeBinding(mapOf("x" to 42))
         binding.hasVariable("x").shouldBeTrue()
-        binding.hasVariable("y") shouldBeEqualTo false
+        binding.hasVariable("y").shouldBeFalse()
     }
 
     @Test

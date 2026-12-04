@@ -72,7 +72,7 @@ class RuleSetTest {
         val rule = makeRule("MyRule")
         val ruleSet = ruleSetOf(rule)
         ruleSet.unregister("myrule")
-        ruleSet.isEmpty().shouldBeTrue()
+        ruleSet.shouldBeEmpty()
     }
 
     @Test

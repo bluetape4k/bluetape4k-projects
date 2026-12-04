@@ -1,5 +1,6 @@
 package io.bluetape4k.rule.core
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
@@ -61,7 +62,7 @@ class DefaultRuleEngineListenerTest {
     fun `clearEngineListeners removes all listeners`() {
         val engine = DefaultRuleEngine()
         engine.clearEngineListeners()
-        engine.ruleEngineListeners.isEmpty().shouldBeTrue()
+        engine.ruleEngineListeners.shouldBeEmpty()
     }
 
     @Test
