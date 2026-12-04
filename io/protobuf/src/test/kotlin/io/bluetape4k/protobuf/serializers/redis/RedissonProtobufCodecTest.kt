@@ -7,6 +7,7 @@ import io.bluetape4k.assertions.shouldBe
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.junit5.faker.Fakers
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.protobuf.redis.messages.RedisSimpleMessage
@@ -452,7 +453,7 @@ class RedissonProtobufCodecTest: AbstractRedissonTest() {
                 }
             }
             input.boundedNioCalls shouldBeEqualTo 1
-            fallback.seen shouldBeEqualTo null
+            fallback.seen.shouldBeNull()
         } finally {
             input.release()
         }
@@ -473,7 +474,7 @@ class RedissonProtobufCodecTest: AbstractRedissonTest() {
                 }
                 actual shouldBe failure
             }
-            fallback.seen shouldBeEqualTo null
+            fallback.seen.shouldBeNull()
         } finally {
             input.release()
         }
@@ -519,7 +520,7 @@ class RedissonProtobufCodecTest: AbstractRedissonTest() {
         try {
             releaseOwnedBuffer(owned, operationFailure)
 
-            operationFailure.suppressed.size shouldBeEqualTo 1
+            operationFailure.suppressed shouldHaveSize 1
             operationFailure.suppressed.single() shouldBe cleanupFailure
             owned.refCnt() shouldBeEqualTo 1
         } finally {
