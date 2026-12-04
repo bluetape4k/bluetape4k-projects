@@ -3,6 +3,7 @@ package io.bluetape4k.io.serializer
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -42,7 +43,7 @@ class AbstractBinarySerializerFailurePolicyTest {
     @Test
     fun `null 또는 empty 입력 정책은 유지한다`() {
         serializer.serialize(null).shouldBeEmpty()
-        serializer.deserialize<String>(null) shouldBeEqualTo null
-        serializer.deserialize<String>(byteArrayOf()) shouldBeEqualTo null
+        serializer.deserialize<String>(null).shouldBeNull()
+        serializer.deserialize<String>(byteArrayOf()).shouldBeNull()
     }
 }

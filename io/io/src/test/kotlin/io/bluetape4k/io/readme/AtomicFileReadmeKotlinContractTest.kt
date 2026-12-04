@@ -1,14 +1,14 @@
 package io.bluetape4k.io.readme
 
+import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.io.writeAtomically
+import io.bluetape4k.junit5.coroutines.runSuspendIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -45,18 +45,22 @@ class AtomicFileReadmeKotlinContractTest {
             }
         }
 
-        assertFalse(Files.exists(destination))
+        Files.exists(destination).shouldBeFalse()
     }
 
     @Test
-    fun `coroutine example은 dispatcher와 cancellation 검사를 호출자가 소유한다`() = runBlocking {
+    fun `coroutine example은 dispatcher와 cancellation 검사를 호출자가 소유한다`() = runSuspendIO {
         val source = tempDir.resolve("coroutine-input.bin")
         val destination = tempDir.resolve("coroutine-output.bin")
         val payload = "coroutine-content".toByteArray()
-        Files.write(source, payload)
+        withContext(Dispatchers.IO) {
+            Files.write(source, payload)
+        }
 
-        assertEquals(payload.size.toLong(), copyAtomically(source, destination))
-        assertArrayEquals(payload, Files.readAllBytes(destination))
+        copyAtomically(source, destination) shouldBeEqualTo payload.size.toLong()
+        withContext(Dispatchers.IO) {
+            Files.readAllBytes(destination) shouldContentEqual payload
+        }
     }
 
     private suspend fun copyAtomically(source: Path, destination: Path): Long {

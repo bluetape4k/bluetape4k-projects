@@ -2,6 +2,7 @@ package io.bluetape4k.io.artifact
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldNotContain
@@ -62,7 +63,7 @@ internal class ArtifactPrimitivesTest {
         }
 
         failure.cause shouldBeSameInstanceAs cleanupFailure
-        Files.exists(root.resolve("reports/terminal.json")) shouldBeEqualTo false
+        Files.exists(root.resolve("reports/terminal.json")).shouldBeFalse()
     }
 
     @Test
@@ -83,6 +84,6 @@ internal class ArtifactPrimitivesTest {
 
         failure.cause shouldBeSameInstanceAs primaryFailure
         failure.suppressed.single() shouldBeSameInstanceAs cleanupFailure
-        Files.exists(root.resolve("reports/terminal.json")) shouldBeEqualTo false
+        Files.exists(root.resolve("reports/terminal.json")).shouldBeFalse()
     }
 }

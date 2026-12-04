@@ -1,12 +1,11 @@
 package io.bluetape4k.io
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
@@ -169,11 +168,11 @@ class AtomicFileFailurePolicyTest {
                 }
             }
 
-            assertSame(close, actual)
-            assertSame(cleanup, actual.suppressed.single())
-            assertEquals("old", Files.readString(target))
-            assertEquals(0, operations.moveCalls)
-            assertEquals(1, operations.deleteCalls)
+            actual shouldBeSameInstanceAs close
+            actual.suppressed.single() shouldBeSameInstanceAs cleanup
+            Files.readString(target) shouldBeEqualTo "old"
+            operations.moveCalls shouldBeEqualTo 0
+            operations.deleteCalls shouldBeEqualTo 1
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -192,8 +191,8 @@ class AtomicFileFailurePolicyTest {
                 AtomicFileWriter(operations).write(tempDir.resolve("same-failure.bin")) { throw primary }
             }
 
-            assertSame(primary, actual)
-            assertTrue(actual.suppressed.isEmpty())
+            actual shouldBeSameInstanceAs primary
+            actual.suppressed.shouldBeEmpty()
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -210,8 +209,8 @@ class AtomicFileFailurePolicyTest {
                 AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { throw callback }
             }
 
-            assertSame(callback, actual)
-            assertTrue(actual.suppressed.isEmpty())
+            actual shouldBeSameInstanceAs callback
+            actual.suppressed.shouldBeEmpty()
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -230,8 +229,8 @@ class AtomicFileFailurePolicyTest {
                                 throw primary
                             }
                     }
-                    assertSame(primary, actual)
-                    assertSame(cleanup, actual.suppressed.single())
+                    actual shouldBeSameInstanceAs primary
+                    actual.suppressed.single() shouldBeSameInstanceAs cleanup
                 } finally {
                     operations.lastTemp?.let(Files::deleteIfExists)
                 }
@@ -255,10 +254,10 @@ class AtomicFileFailurePolicyTest {
                 AtomicFileWriter(operations).write(target) { it.write("new".toByteArray()) }
             }
 
-            assertSame(expected, actual)
-            assertEquals("old", Files.readString(target))
-            assertEquals(1, operations.moveCalls)
-            assertEquals(1, operations.deleteCalls)
+            actual shouldBeSameInstanceAs expected
+            Files.readString(target) shouldBeEqualTo "old"
+            operations.moveCalls shouldBeEqualTo 1
+            operations.deleteCalls shouldBeEqualTo 1
         }
     }
 
