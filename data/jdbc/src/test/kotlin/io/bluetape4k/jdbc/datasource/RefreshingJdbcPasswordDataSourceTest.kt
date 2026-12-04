@@ -2,8 +2,10 @@ package io.bluetape4k.jdbc.datasource
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContain
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotContain
 import io.bluetape4k.codec.Base58
 import io.bluetape4k.junit5.concurrency.MultithreadingTester
@@ -163,14 +165,14 @@ class RefreshingJdbcPasswordDataSourceTest {
             dataSource.connection.close()
 
             val captures = driver.captures.toList()
-            captures.size shouldBeEqualTo 2
-            captures.map { it.identityHash }.toSet().size shouldBeEqualTo 2
+            captures shouldHaveSize 2
+            captures.map { it.identityHash }.toSet() shouldHaveSize 2
             captures[0].properties.getProperty("user") shouldBeEqualTo "constructor-user"
             captures[0].properties.getProperty("password") shouldBeEqualTo "provider-password-1"
             captures[0].properties.getProperty("vendorOption") shouldBeEqualTo "vendor-value"
             captures[1].properties.getProperty("user") shouldBeEqualTo "constructor-user"
             captures[1].properties.getProperty("password") shouldBeEqualTo "provider-password-2"
-            captures[1].properties.getProperty("driverMutation") shouldBeEqualTo null
+            captures[1].properties.getProperty("driverMutation").shouldBeNull()
         }
     }
 
@@ -192,8 +194,8 @@ class RefreshingJdbcPasswordDataSourceTest {
 
             val expectedCalls = 32
             calls.get() shouldBeEqualTo expectedCalls
-            driver.captures.size shouldBeEqualTo expectedCalls
-            driver.captures.map { it.identityHash }.toSet().size shouldBeEqualTo expectedCalls
+            driver.captures shouldHaveSize expectedCalls
+            driver.captures.map { it.identityHash }.toSet() shouldHaveSize expectedCalls
         }
     }
 

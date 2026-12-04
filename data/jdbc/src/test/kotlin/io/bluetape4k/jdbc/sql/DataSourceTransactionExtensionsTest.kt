@@ -3,7 +3,9 @@ package io.bluetape4k.jdbc.sql
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterThan
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.jdbc.model.Actor
@@ -135,7 +137,7 @@ class DataSourceTransactionExtensionsTest: AbstractJdbcSqlTest() {
                 }
             }
 
-        actor shouldBeEqualTo null
+        actor.shouldBeNull()
     }
 
     // ─── executeUpdate with params ────────────────────────────────────────────
@@ -270,7 +272,7 @@ class DataSourceTransactionExtensionsTest: AbstractJdbcSqlTest() {
                 paramsList
             )
 
-        results.size shouldBeEqualTo 5
+        results shouldHaveSize 5
         results.all { it >= 0L }.shouldBeTrue()
 
         // 삽입 확인
