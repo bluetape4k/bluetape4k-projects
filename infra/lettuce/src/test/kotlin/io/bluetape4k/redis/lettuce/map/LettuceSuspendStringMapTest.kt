@@ -57,8 +57,8 @@ class LettuceSuspendStringMapTest: AbstractLettuceTest() {
     }
 
     @Test
-    fun `size and isEmpty`(shouldBeEmpty: LettuceSuspendStringMap.() -> Unit) = runSuspendIO {
-        map.shouldBeEmpty()
+    fun `size and isEmpty`() = runSuspendIO {
+        map.isEmpty().shouldBeTrue()
         map.put("a", "1")
         map.put("b", "2")
         map.size() shouldBeEqualTo 2L
