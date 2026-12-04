@@ -1,10 +1,16 @@
 package io.bluetape4k.hibernate.cache.lettuce
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
+import io.bluetape4k.javatimes.hours
+import io.bluetape4k.javatimes.millis
+import io.bluetape4k.javatimes.minutes
+import io.bluetape4k.javatimes.seconds
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import org.junit.jupiter.api.Test
@@ -26,11 +32,11 @@ class LettuceNearCachePropertiesTest {
         props.redisUri shouldBeEqualTo "redis://localhost:6379"
         props.codec shouldBeEqualTo "lz4fory"
         props.localMaxSize shouldBeEqualTo 10_000L
-        props.localExpireAfterWrite shouldBeEqualTo Duration.ofMinutes(30)
-        props.redisTtlDefault shouldBeEqualTo Duration.ofSeconds(120)
-        props.useResp3 shouldBeEqualTo true
-        props.recordLocalStats shouldBeEqualTo false
-        props.regionTtls.isEmpty().shouldBeTrue()
+        props.localExpireAfterWrite shouldBeEqualTo 30.minutes()
+        props.redisTtlDefault shouldBeEqualTo 120.seconds()
+        props.useResp3.shouldBeTrue()
+        props.recordLocalStats.shouldBeFalse()
+        props.regionTtls.shouldBeEmpty()
     }
 
     @Test
@@ -40,7 +46,7 @@ class LettuceNearCachePropertiesTest {
         )
 
         log.debug { "props.redisTtlDefault: ${props.redisTtlDefault}" }
-        props.redisTtlDefault shouldBeEqualTo Duration.ofMillis(500)
+        props.redisTtlDefault shouldBeEqualTo 500.millis()
     }
 
     @Test
@@ -50,7 +56,7 @@ class LettuceNearCachePropertiesTest {
         )
 
         log.debug { "props.redisTtlDefault: ${props.redisTtlDefault}" }
-        props.redisTtlDefault shouldBeEqualTo Duration.ofSeconds(90)
+        props.redisTtlDefault shouldBeEqualTo 90.seconds()
     }
 
     @Test
@@ -60,7 +66,7 @@ class LettuceNearCachePropertiesTest {
         )
 
         log.debug { "props.localExpireAfterWrite: ${props.localExpireAfterWrite}" }
-        props.localExpireAfterWrite shouldBeEqualTo Duration.ofMinutes(15)
+        props.localExpireAfterWrite shouldBeEqualTo 15.minutes()
     }
 
     @Test
@@ -70,7 +76,7 @@ class LettuceNearCachePropertiesTest {
         )
 
         log.debug { "props.localExpireAfterWrite: ${props.localExpireAfterWrite}" }
-        props.localExpireAfterWrite shouldBeEqualTo Duration.ofHours(2)
+        props.localExpireAfterWrite shouldBeEqualTo 2.hours()
     }
 
     @Test
@@ -80,7 +86,7 @@ class LettuceNearCachePropertiesTest {
         )
 
         log.debug { "props.redisTtlDefault: ${props.redisTtlDefault}" }
-        props.redisTtlDefault shouldBeEqualTo Duration.ofSeconds(300)
+        props.redisTtlDefault shouldBeEqualTo 300.seconds()
     }
 
     @Test
@@ -99,8 +105,8 @@ class LettuceNearCachePropertiesTest {
         log.debug { "generalConfig.redisTtl: ${generalConfig.redisTtl}" }
         log.debug { "specialConfig.redisTtl: ${specialConfig.redisTtl}" }
 
-        generalConfig.redisTtl shouldBeEqualTo Duration.ofSeconds(60)
-        specialConfig.redisTtl shouldBeEqualTo Duration.ofSeconds(600)
+        generalConfig.redisTtl shouldBeEqualTo 60.seconds()
+        specialConfig.redisTtl shouldBeEqualTo 600.seconds()
     }
 
     @Test
