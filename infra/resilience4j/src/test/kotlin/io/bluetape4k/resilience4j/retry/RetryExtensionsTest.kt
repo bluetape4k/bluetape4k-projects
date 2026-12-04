@@ -160,7 +160,7 @@ class RetryExtensionsTest {
     fun `checkedRunnable - 성공 시 실행된다`() {
         var executed = false
         retry.checkedRunnable { executed = true }.run()
-        executed shouldBeEqualTo true
+        executed.shouldBeTrue()
     }
 
     @Test

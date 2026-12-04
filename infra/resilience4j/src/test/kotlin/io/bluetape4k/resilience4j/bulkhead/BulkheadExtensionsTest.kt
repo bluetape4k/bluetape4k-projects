@@ -2,6 +2,7 @@ package io.bluetape4k.resilience4j.bulkhead
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.codec.Base58
 import io.bluetape4k.junit5.coroutines.runSuspendTest
 import io.bluetape4k.logging.coroutines.KLoggingChannel
@@ -94,7 +95,7 @@ class BulkheadExtensionsTest {
         val bulkhead = defaultBulkhead()
         var executed = false
         bulkhead.runnable { executed = true }.invoke()
-        executed shouldBeEqualTo true
+        executed.shouldBeTrue()
     }
 
     @Test
@@ -117,7 +118,7 @@ class BulkheadExtensionsTest {
 
         bulkhead.checkedRunnable { executed = true }.run()
 
-        executed shouldBeEqualTo true
+        executed.shouldBeTrue()
     }
 
     @Test

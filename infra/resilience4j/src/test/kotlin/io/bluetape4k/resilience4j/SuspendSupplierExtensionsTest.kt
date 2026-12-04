@@ -2,6 +2,7 @@ package io.bluetape4k.resilience4j
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.coroutines.CancellationException
@@ -29,7 +30,7 @@ class SuspendSupplierExtensionsTest {
         fun `andThen with handler - 성공 시 result에 값이 전달된다`() = runTest {
             val fn: suspend () -> Int = { 42 }
             val mapped = fn.andThen { result, ex ->
-                ex shouldBeEqualTo null
+                ex.shouldBeNull()
                 result.toString()
             }
 
