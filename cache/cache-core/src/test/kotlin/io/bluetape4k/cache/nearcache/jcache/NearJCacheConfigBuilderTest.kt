@@ -1,6 +1,8 @@
 package io.bluetape4k.cache.nearcache.jcache
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -14,7 +16,7 @@ class NearJCacheConfigBuilderTest {
         val config = nearJCacheConfig<String, String> { }
 
         config.cacheName.shouldNotBeBlank()
-        config.isSynchronous shouldBeEqualTo false
+        config.isSynchronous.shouldBeFalse()
         config.syncRemoteTimeout shouldBeEqualTo NearJCacheConfig.DEFAULT_SYNC_REMOTE_TIMEOUT
         config.syncRemoteRetryCount shouldBeEqualTo NearJCacheConfig.DEFAULT_SYNC_REMOTE_RETRY_COUNT
         config.bulkFrontPopulationPolicy shouldBeEqualTo BulkFrontPopulationPolicy.BypassFront
@@ -31,7 +33,7 @@ class NearJCacheConfigBuilderTest {
         }
 
         config.cacheName shouldBeEqualTo "test-cache"
-        config.isSynchronous shouldBeEqualTo true
+        config.isSynchronous.shouldBeTrue()
         config.syncRemoteTimeout shouldBeEqualTo 1000L
         config.syncRemoteRetryCount shouldBeEqualTo 2
         config.bulkFrontPopulationPolicy shouldBeEqualTo BulkFrontPopulationPolicy.PopulateIfAtMost(3)

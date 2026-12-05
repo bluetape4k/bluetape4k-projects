@@ -7,6 +7,7 @@ import io.bluetape4k.concurrent.tryLock
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.support.requireNotBlank
+import io.bluetape4k.support.requireNotNull
 import io.bluetape4k.tink.keyset.VersionedKeysetHandle
 import io.bluetape4k.tink.keyset.VersionedKeysetStore
 import io.bluetape4k.tink.keyset.keysetHandleOf
@@ -46,13 +47,13 @@ class RedissonVersionedKeysetStore(
     override fun current(): VersionedKeysetHandle {
         val activeVersion = activeVersionBucket.get()?.toLongOrNull()
         if (activeVersion != null) {
-            return requireNotNull(find(activeVersion)) { "Missing keyset for activeVersion=$activeVersion" }
+            return find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
         }
 
         return withLock {
             val reloadedVersion = activeVersionBucket.get()?.toLongOrNull()
             if (reloadedVersion != null) {
-                requireNotNull(find(reloadedVersion)) { "Missing keyset for activeVersion=$reloadedVersion" }
+                find(reloadedVersion).requireNotNull { "Missing keyset for activeVersion=$reloadedVersion" }
             } else {
                 val initial = newVersionedKeyset(1L)
                 persist(initial, activate = true)
@@ -87,7 +88,7 @@ class RedissonVersionedKeysetStore(
             // 순차적으로 rotate하는 것을 막아 "한 due window당 한 번"만 회전하게 한다.
             val activeVersion = activeVersionBucket.get()?.toLongOrNull()
             val current = if (activeVersion != null) {
-                requireNotNull(find(activeVersion)) { "Missing keyset for activeVersion=$activeVersion" }
+                find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
             } else {
                 val initial = newVersionedKeyset(1L)
                 persist(initial, activate = true)

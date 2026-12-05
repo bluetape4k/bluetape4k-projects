@@ -2,10 +2,12 @@ package io.bluetape4k.support
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.assertions.shouldNotBeEqualTo
+import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.util.*
@@ -33,8 +35,8 @@ class AnySupportTest {
 
     @Test
     fun `두 값 비교하기`() {
-        null shouldBeEqualTo null
-        "" shouldNotBeEqualTo null
+        null.shouldBeNull()
+        "".shouldNotBeNull()
         "" shouldBeEqualTo ""
         "a" shouldBeEqualTo "a"
         "a" shouldNotBeEqualTo "b"
@@ -109,7 +111,7 @@ class AnySupportTest {
     fun `unwrapOptional 동작 테스트`() {
         "a".unwrapOptional() shouldBeEqualTo "a"
         Optional.of("x").unwrapOptional() shouldBeEqualTo "x"
-        Optional.empty<String>().unwrapOptional() shouldBeEqualTo null
+        Optional.empty<String>().unwrapOptional().shouldBeNull()
     }
 
     @Test

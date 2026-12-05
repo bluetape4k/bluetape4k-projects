@@ -1,7 +1,7 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -13,7 +13,7 @@ class ForEachTest: AbstractPermutationTest() {
     fun `빈 순열의 forEach는 아무것도 하지 않는다`() {
         val collected = mutableListOf<Int>()
         emptyPermutation<Int>().forEach { collected.add(it) }
-        collected.isEmpty().shouldBeTrue()
+        collected.shouldBeEmpty()
     }
 
     @Test

@@ -2,6 +2,7 @@ package io.bluetape4k.cache.nearcache.jcache
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.nearcache.jcache.management.NearJCacheConfigurationMXBean
 import io.bluetape4k.cache.nearcache.jcache.management.NearJCacheTierStatisticsMXBean
@@ -59,7 +60,7 @@ class NearJCacheDocumentationTest {
             statistics.clear()
             nearCache.get("42") shouldBeEqualTo "Ada"
             nearCache.clear()
-            nearCache.get("42") shouldBeEqualTo null
+            nearCache.get("42").shouldBeNull()
         } finally {
             nearCache.close()
             if (!back.isClosed) back.close()

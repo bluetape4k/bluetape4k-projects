@@ -1,8 +1,8 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
@@ -16,7 +16,7 @@ class FlatMapTest: AbstractPermutationTest() {
     @Test
     fun `빈 순열의 flatMap은 빈 순열`() {
         val empty = emptyPermutation<Int>()
-        empty.flatMap { listOf(it, -it) }.isEmpty().shouldBeTrue()
+        empty.flatMap { listOf(it, -it) }.shouldBeEmpty()
     }
 
     @Test
@@ -59,9 +59,9 @@ class FlatMapTest: AbstractPermutationTest() {
     private fun flatMapFunc(i: Int): Iterable<Int> {
         if (i <= 0) return listOf()
         return when (i) {
-            1 -> listOf(2)
-            2 -> listOf(3, 4)
-            3 -> listOf(5, 6, 7)
+            1    -> listOf(2)
+            2    -> listOf(3, 4)
+            3    -> listOf(5, 6, 7)
             else -> listOf(0, 0)
         }
     }

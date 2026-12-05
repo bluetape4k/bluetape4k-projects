@@ -1,7 +1,7 @@
 package io.bluetape4k.kafka.test.conformance
 
+import io.bluetape4k.assertions.assertFailsWith
 import java.time.Duration
-import kotlin.test.assertFailsWith
 import org.junit.jupiter.api.Test
 
 class KafkaRecoveryConformanceFixtureTest {

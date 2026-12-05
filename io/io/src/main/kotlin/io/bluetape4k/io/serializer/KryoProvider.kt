@@ -207,15 +207,7 @@ object KryoProvider: KLogging() {
 
             addDefaultSerializer(Enum::class.java, EnumNameSerializer::class.java)
 
-            register(java.util.Optional::class.java)
-            register(java.time.Instant::class.java)
-            register(java.time.LocalDateTime::class.java)
-            register(java.time.LocalDate::class.java)
-            register(java.time.LocalTime::class.java)
-            register(java.time.OffsetDateTime::class.java)
-            register(java.time.OffsetTime::class.java)
-            register(java.time.ZonedDateTime::class.java)
-            register(java.math.BigDecimal::class.java)
+            registerClasses()
         }
     }
 
@@ -249,16 +241,25 @@ object KryoProvider: KLogging() {
             // enum ordinal 이 아닌 name 으로 직렬화
             addDefaultSerializer(Enum::class.java, EnumNameSerializer::class.java)
 
-            register(java.util.Optional::class.java)
-            register(java.time.Instant::class.java)
-            register(java.time.LocalDateTime::class.java)
-            register(java.time.LocalDate::class.java)
-            register(java.time.LocalTime::class.java)
-            register(java.time.OffsetDateTime::class.java)
-            register(java.time.OffsetTime::class.java)
-            register(java.time.ZonedDateTime::class.java)
-            register(java.math.BigDecimal::class.java)
+            registerClasses()
         }
+    }
+
+    private fun Kryo.registerClasses() {
+        register(java.util.Optional::class.java)
+        register(java.time.Instant::class.java)
+        register(java.time.LocalDateTime::class.java)
+        register(java.time.LocalDate::class.java)
+        register(java.time.LocalTime::class.java)
+        register(java.time.OffsetDateTime::class.java)
+        register(java.time.OffsetTime::class.java)
+        register(java.time.ZonedDateTime::class.java)
+        register(java.math.BigDecimal::class.java)
+        register(java.time.Period::class.java)
+
+        register(kotlin.time.Duration::class.java)
+        register(kotlin.time.Instant::class.java)
+        register(kotlin.time.Clock::class.java)
     }
 }
 

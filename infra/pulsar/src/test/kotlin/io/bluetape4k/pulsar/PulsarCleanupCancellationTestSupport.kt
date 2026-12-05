@@ -1,6 +1,8 @@
 package io.bluetape4k.pulsar
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -21,11 +23,11 @@ internal suspend fun TestScope.assertCleanupWaitsAfterCancellation(
     runCurrent()
 
     try {
-        job.isCompleted shouldBeEqualTo false
+        job.isCompleted.shouldBeFalse()
     } finally {
         closeFuture.complete(null)
     }
 
     job.join()
-    job.isCompleted shouldBeEqualTo true
+    job.isCompleted.shouldBeTrue()
 }

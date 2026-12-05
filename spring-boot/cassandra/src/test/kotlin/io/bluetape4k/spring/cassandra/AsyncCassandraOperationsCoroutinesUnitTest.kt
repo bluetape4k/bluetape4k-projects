@@ -2,6 +2,7 @@ package io.bluetape4k.spring.cassandra
 
 import com.datastax.oss.driver.api.core.cql.AsyncResultSet
 import com.datastax.oss.driver.api.core.cql.SimpleStatement
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
@@ -198,7 +199,7 @@ class AsyncCassandraOperationsCoroutinesUnitTest {
     fun `sliceSuspending returns empty when null`() = runSuspendIO {
         val result = emptyOps.sliceSuspending<TestEntity>(testStatement)
         result.shouldNotBeNull()
-        result.content.isEmpty().shouldBeTrue()
+        result.content.shouldBeEmpty()
     }
 
     @Test
@@ -210,7 +211,7 @@ class AsyncCassandraOperationsCoroutinesUnitTest {
     @Test
     fun `sliceSuspending with Query returns empty when null`() = runSuspendIO {
         val result = emptyOps.sliceSuspending<TestEntity>(Query.empty())
-        result.content.isEmpty().shouldBeTrue()
+        result.content.shouldBeEmpty()
     }
 
     @Test

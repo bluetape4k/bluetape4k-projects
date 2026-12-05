@@ -2,9 +2,7 @@ package io.bluetape4k.collections
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.collections.eclipse.fastList
-import io.bluetape4k.collections.eclipse.stream.toFastList
-import io.bluetape4k.collections.eclipse.toFastList
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -18,7 +16,7 @@ class JavaStreamSupportTest {
     @Test
     fun `Sequence as ParallelStream`() {
         val counter = AtomicInteger(0)
-        (1..1000).asParallelStream().forEach { counter.incrementAndGet() }
+        intRangeOf(1, 1000).asParallelStream().forEach { counter.incrementAndGet() }
         counter.get() shouldBeEqualTo 1000
     }
 
@@ -57,25 +55,25 @@ class JavaStreamSupportTest {
 
     @Test
     fun `IntStream to Iterable and List`() {
-        IntStream.range(0, 100).toFastList().size shouldBeEqualTo 100
+        IntStream.range(0, 100).toList() shouldHaveSize 100
     }
 
     @Test
     fun `IntStream to IntArray`() {
-        IntStream.range(0, 100).toIntArray().size shouldBeEqualTo 100
+        IntStream.range(0, 100).toIntArray() shouldHaveSize 100
     }
 
     @Test
     fun `Stream to Sequence`() {
         var count = 0
         val sequence = Stream.generate { count++ }.asSequence()
-        val result = sequence.take(5).toFastList()
+        val result = sequence.take(5).toList()
 
-        result shouldBeEqualTo fastList(5) { it }
+        result shouldBeEqualTo List(5) { it }
 
-        val values = IntStream.range(0, 100).mapToObj { "value-$it" }.toFastList()
-        values.size shouldBeEqualTo 100
-        values shouldBeEqualTo fastList(100) { "value-$it" }
+        val values = IntStream.range(0, 100).mapToObj { "value-$it" }.toList()
+        values shouldHaveSize 100
+        values shouldBeEqualTo List(100) { "value-$it" }
     }
 
     @Test
@@ -95,10 +93,10 @@ class JavaStreamSupportTest {
 
         // Sequence 는 여러번 호출해도 된다.
         sequence.count() shouldBeEqualTo 10
-        sequence.toFastList() shouldBeEqualTo fastList(10) { it }
+        sequence.toList() shouldBeEqualTo List(10) { it }
 
         // NOTE: Stream은 한번 사용하면 다시 사용할 수 없다!!!
-        stream.toFastList() shouldBeEqualTo fastList(10) { it }
+        stream.toList() shouldBeEqualTo List(10) { it }
 
         assertFailsWith<IllegalStateException> {
             stream.count() shouldBeEqualTo 10
@@ -112,10 +110,10 @@ class JavaStreamSupportTest {
 
         // Sequence 는 여러번 호출해도 된다.
         sequence.count() shouldBeEqualTo 10
-        sequence.toFastList() shouldBeEqualTo fastList(10) { it.toLong() }
+        sequence.toList() shouldBeEqualTo List(10) { it.toLong() }
 
         // NOTE: Stream은 한번 사용하면 다시 사용할 수 없다!!!
-        stream.toFastList() shouldBeEqualTo fastList(10) { it.toLong() }
+        stream.toList() shouldBeEqualTo List(10) { it.toLong() }
 
         assertFailsWith<IllegalStateException> {
             stream.count() shouldBeEqualTo 10
@@ -125,6 +123,6 @@ class JavaStreamSupportTest {
     @Test
     fun `FloatArray to DoubleStream`() {
         val floatArray = floatArrayOf(1.0f, 2.0f, 3.0f)
-        floatArray.toDoubleStream().toFastList() shouldBeEqualTo listOf(1.0, 2.0, 3.0)
+        floatArray.toDoubleStream().toList() shouldBeEqualTo listOf(1.0, 2.0, 3.0)
     }
 }

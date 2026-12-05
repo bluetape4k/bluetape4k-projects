@@ -1,8 +1,8 @@
 package io.bluetape4k.io.serializer
 
+import io.bluetape4k.assertions.fail
 import io.bluetape4k.concurrent.await
 import io.bluetape4k.concurrent.awaitTermination
-import org.junit.jupiter.api.Assertions.fail
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
@@ -43,10 +43,10 @@ internal fun verifySerializerBufferConcurrency(
 
         startBarrier.await(START_TIMEOUT_SECONDS.seconds)
         if (!completion.await(COMPLETION_TIMEOUT_SECONDS.seconds)) {
-            fail<Unit>("Serializer buffer workers timed out; unfinished=${unfinished.sorted().take(MAX_DIAGNOSTICS)}")
+            fail("Serializer buffer workers timed out; unfinished=${unfinished.sorted().take(MAX_DIAGNOSTICS)}")
         }
         if (failures.isNotEmpty()) {
-            fail<Unit>("Serializer buffer worker failures: ${failures.take(MAX_DIAGNOSTICS)}")
+            fail("Serializer buffer worker failures: ${failures.take(MAX_DIAGNOSTICS)}")
         }
     } finally {
         executor.shutdownNow()
@@ -57,7 +57,7 @@ internal fun verifySerializerBufferConcurrency(
                     .map { it.name }
                     .take(MAX_DIAGNOSTICS)
                     .toList()
-            fail<Unit>(
+            fail(
                 "Serializer buffer executor did not terminate; " +
                         "unfinished=${unfinished.sorted().take(MAX_DIAGNOSTICS)}, " +
                         "threads=$threadNames",

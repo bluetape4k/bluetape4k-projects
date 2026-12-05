@@ -1,6 +1,7 @@
 package io.bluetape4k.mockserver.jsonplaceholder
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.mockserver.jsonplaceholder.model.PhotoRecord
 import org.junit.jupiter.api.Order
@@ -125,6 +126,6 @@ class PhotosExtendedContractTest: AbstractJsonplaceholderContractTest() {
 
         val photos = jsonMapper.readValue(result.response.contentAsString, Array<PhotoRecord>::class.java)
         photos.shouldNotBeEmpty()
-        photos.all { it.albumId == 888L } shouldBeEqualTo true
+        photos.all { it.albumId == 888L }.shouldBeTrue()
     }
 }

@@ -132,7 +132,7 @@ fun `31 - CF coordinates stores altitude in attrs and excludes time axis`(@TempD
             .where { NetCdfGridValueTable.fileId eq fileId }
             .mapNotNull { it[NetCdfGridValueTable.attrs] }
     }
-    attrs.all { "altitude" in it && "time" !in it } shouldBeEqualTo true
+    attrs.all { "altitude" in it && "time" !in it }.shouldBeTrue()
 }
 
 @Test

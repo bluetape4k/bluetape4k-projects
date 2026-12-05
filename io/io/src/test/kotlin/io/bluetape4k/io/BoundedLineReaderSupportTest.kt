@@ -24,12 +24,12 @@ class BoundedLineReaderSupportTest {
         bounded.readLine() shouldBeEqualTo ""
         bounded.readLine() shouldBeEqualTo "cr"
         bounded.readLine() shouldBeEqualTo "final"
-        bounded.readLine() shouldBeEqualTo null
+        bounded.readLine().shouldBeNull()
     }
 
     @Test
     fun `empty input and empty lines are distinguished from EOF`() {
-        StringReader("").boundedLineReader(maxLineChars = 0).readLine() shouldBeEqualTo null
+        StringReader("").boundedLineReader(maxLineChars = 0).readLine().shouldBeNull()
 
         val bounded = StringReader("\n\r\n\r")
             .boundedLineReader(maxLineChars = 0, bufferSize = 1)
@@ -37,7 +37,7 @@ class BoundedLineReaderSupportTest {
         bounded.readLine() shouldBeEqualTo ""
         bounded.readLine() shouldBeEqualTo ""
         bounded.readLine() shouldBeEqualTo ""
-        bounded.readLine() shouldBeEqualTo null
+        bounded.readLine().shouldBeNull()
     }
 
     @Test

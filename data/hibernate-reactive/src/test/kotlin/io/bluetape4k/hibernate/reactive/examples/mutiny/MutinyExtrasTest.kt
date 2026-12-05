@@ -5,6 +5,7 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeGreaterOrEqualTo
 import io.bluetape4k.assertions.shouldBeLessOrEqualTo
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.hibernate.reactive.examples.model.Author
@@ -64,7 +65,7 @@ class MutinyExtrasTest: AbstractMutinyTest() {
     @Test
     fun `asMutinySessionFactory 는 유효한 SessionFactory 를 반환한다`() = runSuspendIO {
         sf.shouldNotBeNull()
-        sf.isOpen shouldBeEqualTo true
+        sf.isOpen.shouldBeTrue()
 
         val count = sf.withSessionSuspending { session ->
             session.createSelectionQueryAs<Long>("select count(a) from Author a")

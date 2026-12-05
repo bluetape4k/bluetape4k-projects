@@ -1,6 +1,7 @@
 package io.bluetape4k.coroutines.flow.extensions
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.junit5.coroutines.assertCancellationClearsWaiter
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.coroutines.delay
@@ -66,6 +67,6 @@ class ResumableTest {
         resumable.resume()
         yield()
 
-        reached shouldBeEqualTo true
+        reached.shouldBeTrue()
     }
 }

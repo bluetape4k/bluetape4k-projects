@@ -1,7 +1,9 @@
 package io.bluetape4k.cache.cache2k
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBe
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -20,7 +22,7 @@ class Cache2kSupportExtTest {
     fun `defaultCache2kManager는 동일 인스턴스를 반환한다`() {
         val m1 = defaultCache2kManager
         val m2 = defaultCache2kManager
-        (m1 === m2) shouldBeEqualTo true
+        m1 shouldBe m2
     }
 
     @Test
@@ -46,7 +48,7 @@ class Cache2kSupportExtTest {
     @Test
     fun `getCache2k - 존재하지 않는 캐시는 null 반환`() {
         val result = getCache2k<String, Int>("non-existent-cache-${System.nanoTime()}")
-        result shouldBeEqualTo null
+        result.shouldBeNull()
     }
 
     @Test

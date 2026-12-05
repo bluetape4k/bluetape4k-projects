@@ -5,6 +5,8 @@ import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.http.hc5.AbstractHc5Test
+import io.bluetape4k.http.hc5.entity.httpEntity
+import io.bluetape4k.http.hc5.entity.toByteArrayOrNull
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.support.toUtf8String
@@ -51,7 +53,7 @@ abstract class AbstractHttpCacheStorageTest: AbstractHc5Test() {
         val response = client.execute(host, request) { it }
         response.code shouldBeEqualTo 200
         response.headers.shouldNotBeEmpty()
-        val bodyBytes = EntityUtils.toByteArray(response.entity)
+        val bodyBytes = response.entity.toByteArrayOrNull().shouldNotBeNull()
         log.debug { "body=${bodyBytes.toUtf8String()}" }
 
         val cacheEntry: HttpCacheEntry = cacheStorage.getEntry(key).shouldNotBeNull()
@@ -66,7 +68,7 @@ abstract class AbstractHttpCacheStorageTest: AbstractHc5Test() {
         val response = client.execute(host, request) { it }
         response.code shouldBeEqualTo 200
         response.headers.shouldNotBeEmpty()
-        val bodyBytes = EntityUtils.toByteArray(response.entity)
+        val bodyBytes = response.entity.toByteArrayOrNull().shouldNotBeNull()
         log.debug { "body=${bodyBytes.toUtf8String()}" }
 
         val cacheEntry: HttpCacheEntry = cacheStorage.getEntry(key).shouldNotBeNull()
@@ -126,6 +128,6 @@ abstract class AbstractHttpCacheStorageTest: AbstractHc5Test() {
     }
 
     private fun assertCacheEntry(cacheEntry: HttpCacheEntry) {
-        cacheEntry.getLastHeader("Via").value.shouldContain("(cache)")
+        cacheEntry.getLastHeader("Via").value shouldContain "(cache)"
     }
 }

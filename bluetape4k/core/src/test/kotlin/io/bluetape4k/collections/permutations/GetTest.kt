@@ -2,12 +2,15 @@ package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * 인덱스 접근 테스트
  */
 class GetTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `음수 인덱스로 접근 시 예외 발생`() {

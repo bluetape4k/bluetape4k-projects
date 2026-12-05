@@ -87,7 +87,7 @@ class JCacheSupportExtTest {
         val result = cache.get("write-key")
 
         // delete 후 null 이어야 한다
-        result shouldBeEqualTo null
+        result.shouldBeNull()
 
         cache.close()
     }

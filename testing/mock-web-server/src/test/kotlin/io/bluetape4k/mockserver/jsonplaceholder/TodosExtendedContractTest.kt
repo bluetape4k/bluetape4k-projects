@@ -1,6 +1,7 @@
 package io.bluetape4k.mockserver.jsonplaceholder
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.mockserver.jsonplaceholder.model.TodoRecord
 import org.junit.jupiter.api.Order
@@ -96,6 +97,6 @@ class TodosExtendedContractTest: AbstractJsonplaceholderContractTest() {
 
         val todos = jsonMapper.readValue(result.response.contentAsString, Array<TodoRecord>::class.java)
         todos.shouldNotBeEmpty()
-        todos.all { it.userId == 777L } shouldBeEqualTo true
+        todos.all { it.userId == 777L }.shouldBeTrue()
     }
 }

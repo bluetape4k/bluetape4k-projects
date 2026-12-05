@@ -3,6 +3,7 @@ package io.bluetape4k.javatimes
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeLessThan
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -30,7 +31,7 @@ class NumberExtensionsTest {
         nowLocalDateTimeUtc().toLocalDate() shouldBeEqualTo nowLocalDate(ZoneOffset.UTC)
 
         val diff = Duration.between(nowInstant(ZoneOffset.UTC), nowInstantUtc()).abs()
-        (diff < Duration.ofSeconds(1)).shouldBeTrue()
+        diff shouldBeLessThan 1.seconds()
     }
 
     @Test

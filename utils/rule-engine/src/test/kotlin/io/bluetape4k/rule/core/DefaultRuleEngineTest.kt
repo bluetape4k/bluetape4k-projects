@@ -167,7 +167,7 @@ class DefaultRuleEngineTest {
 
         engine.fire(ruleSetOf(failedOnEvaluateRule), Facts.empty())
 
-        afterEvaluateResult shouldBeEqualTo false
+        afterEvaluateResult.shouldBeFalse()
         beforeExecuteCalled.shouldBeFalse()
         afterRulesCalled.shouldBeTrue()
     }
@@ -209,7 +209,7 @@ class DefaultRuleEngineTest {
         val facts = Facts.empty()
         val result = engine.check(ruleSetOf(rule1, rule2), facts)
         result[rule1].shouldNotBeNull().shouldBeTrue()
-        result[rule2] shouldBeEqualTo false
+        result[rule2].shouldBeFalse()
     }
 
     @Test
@@ -220,7 +220,7 @@ class DefaultRuleEngineTest {
 
         val result = engine.check(ruleSetOf(failedRule, successRule), Facts.empty())
 
-        result[failedRule] shouldBeEqualTo false
+        result[failedRule].shouldBeFalse()
         result[successRule].shouldNotBeNull().shouldBeTrue()
     }
 

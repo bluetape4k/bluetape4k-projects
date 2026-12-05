@@ -3,6 +3,7 @@ package io.bluetape4k.hibernate.cache.lettuce
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.cache.nearcache.LettuceNearCache
@@ -75,7 +76,7 @@ class LettuceNearCacheRegionFactoryTest {
         props.redisUri shouldBeEqualTo "redis://myhost:6380"
         props.codec shouldBeEqualTo "fory"
         props.localMaxSize shouldBeEqualTo 5000L
-        props.useResp3 shouldBeEqualTo false
+        props.useResp3.shouldBeFalse()
         props.regionTtls.containsKey("myRegion").shouldBeTrue()
     }
 
@@ -88,7 +89,7 @@ class LettuceNearCacheRegionFactoryTest {
         val config = props.buildNearCacheConfig(RegionFactory.DEFAULT_UPDATE_TIMESTAMPS_REGION_UNQUALIFIED_NAME)
 
         log.debug { "config: $config" }
-        config.redisTtl shouldBeEqualTo null
+        config.redisTtl.shouldBeNull()
     }
 
     @Test

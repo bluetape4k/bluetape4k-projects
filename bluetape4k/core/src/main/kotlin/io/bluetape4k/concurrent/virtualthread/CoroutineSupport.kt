@@ -48,10 +48,10 @@ fun <T> runVirtualBlocking(
  * @param block [Dispatchers.VT] 위에서 실행할 suspend 블록
  * @return [block]의 실행 결과
  */
-suspend fun <T> withVirtualDispatcher(
+suspend inline fun <T> withVirtualDispatcher(
     context: CoroutineContext = EmptyCoroutineContext,
-    block: suspend CoroutineScope.() -> T,
-): T = withContext(context + Dispatchers.VT, block)
+    crossinline block: suspend CoroutineScope.() -> T,
+): T = withContext(context + Dispatchers.VT) { block() }
 
 /**
  * IO Dispatcher([Dispatchers.IO])에서 코루틴 블록을 실행합니다.
@@ -67,10 +67,10 @@ suspend fun <T> withVirtualDispatcher(
  * @param block [Dispatchers.IO] 위에서 실행할 suspend 블록
  * @return [block]의 실행 결과
  */
-suspend fun <T> withIoDispatcher(
+suspend inline fun <T> withIoDispatcher(
     context: CoroutineContext = EmptyCoroutineContext,
-    block: suspend CoroutineScope.() -> T,
-): T = withContext(context + Dispatchers.IO, block)
+    crossinline block: suspend CoroutineScope.() -> T,
+): T = withContext(context + Dispatchers.IO) { block() }
 
 /**
  * Default Dispatcher([Dispatchers.Default])에서 코루틴 블록을 실행합니다.
@@ -86,10 +86,10 @@ suspend fun <T> withIoDispatcher(
  * @param block [Dispatchers.Default] 위에서 실행할 suspend 블록
  * @return [block]의 실행 결과
  */
-suspend fun <T> withDefaultDispatcher(
+suspend inline fun <T> withDefaultDispatcher(
     context: CoroutineContext = EmptyCoroutineContext,
-    block: suspend CoroutineScope.() -> T,
-): T = withContext(context + Dispatchers.Default, block)
+    crossinline block: suspend CoroutineScope.() -> T,
+): T = withContext(context + Dispatchers.Default) { block() }
 
 /**
  * Virtual threads 를 사용하는 Dispatcher([Dispatchers.VT])를 이용하여 Coroutine 작업을 Non-Blocking 방식으로 수행합니다.
@@ -101,7 +101,7 @@ suspend fun <T> withDefaultDispatcher(
     replaceWith = ReplaceWith("withVirtualDispatcher(context, block)"),
     level = DeprecationLevel.WARNING,
 )
-suspend fun <T> withVirtualContext(
+suspend inline fun <T> withVirtualContext(
     context: CoroutineContext = EmptyCoroutineContext,
-    block: suspend CoroutineScope.() -> T,
+    crossinline block: suspend CoroutineScope.() -> T,
 ): T = withVirtualDispatcher(context, block)

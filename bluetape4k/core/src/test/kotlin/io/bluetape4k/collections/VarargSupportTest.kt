@@ -1,15 +1,19 @@
 package io.bluetape4k.collections
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 class VarargSupportTest {
+
+    companion object: KLogging()
 
     @Test
     fun `toVarargArray converts collection`() {
         val list: Collection<Any> = listOf("a", "b")
         val array = list.toVarargArray()
-        array.size shouldBeEqualTo 2
+        array shouldHaveSize 2
         array[0] shouldBeEqualTo "a"
         array[1] shouldBeEqualTo "b"
     }
@@ -27,7 +31,7 @@ class VarargSupportTest {
         val list = TestList<String>().apply { add("a"); add("b") }
 
         val reverseArray = list.reverseArray()
-        reverseArray.size shouldBeEqualTo 2
+        reverseArray shouldHaveSize 2
         reverseArray[0] shouldBeEqualTo "b"
         reverseArray[1] shouldBeEqualTo "a"
     }

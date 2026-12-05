@@ -52,7 +52,7 @@ fun Any?.asBoolean(defaultValue: Boolean = false): Boolean = asBooleanOrNull() ?
  * "0".asBoolean().shouldBeFalse()
  * "y".asBoolean().shouldBeTrue()
  * "n".asBoolean().shouldBeFalse()
- * "".asBoolean() shouldBeEqualTo null
+ * "".asBoolean().shouldBeNull()
  * ```
  *
  * @return Boolean 변환 결과
@@ -103,7 +103,7 @@ fun Any?.asChar(defaultValue: Char = ZERO_CHAR): Char = asCharOrNull() ?: defaul
  * ```
  * "a".asCharOrNull() shouldBeEqualTo 'a'
  * "1".asCharOrNull() shouldBeEqualTo '1'
- * "".asCharOrNull() shouldBeEqualTo null
+ * "".asCharOrNull().shouldBeNull()
  *
  * 5000.asChar() shouldBeEqualTo 5000.toChar()  // ᎈ
  * ```
@@ -153,7 +153,7 @@ fun Any?.asByte(defaultValue: Byte = ZERO_BYTE): Byte = asByteOrNull() ?: defaul
  * ```
  * "1".asByteOrNull() shouldBeEqualTo 1.toByte()
  * "1.0".asByteOrNull() shouldBeEqualTo 1.toByte()
- * "".asByteOrNull() shouldBeEqualTo null
+ * "".asByteOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asByteOrNull(): Byte? = runCatching {
@@ -187,7 +187,7 @@ fun Any?.asShort(defaultValue: Short = 0): Short = asShortOrNull() ?: defaultVal
  * ```
  * "1".asShortOrNull() shouldBeEqualTo 1.toShort()
  * "1.0".asShortOrNull() shouldBeEqualTo 1.toShort()
- * "".asShortOrNull() shouldBeEqualTo null
+ * "".asShortOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asShortOrNull(): Short? = runCatching {
@@ -221,7 +221,7 @@ fun Any?.asInt(defaultValue: Int = 0): Int = asIntOrNull() ?: defaultValue
  * ```
  * "1".asIntOrNull() shouldBeEqualTo 1
  * "1.0".asIntOrNull() shouldBeEqualTo 1
- * "".asIntOrNull() shouldBeEqualTo null
+ * "".asIntOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asIntOrNull(): Int? = runCatching {
@@ -254,7 +254,7 @@ fun Any?.asLong(defaultValue: Long = 0L): Long = asLongOrNull() ?: defaultValue
  * ```
  * "1".asLongOrNull() shouldBeEqualTo 1L
  * "1.0".asLongOrNull() shouldBeEqualTo 1L
- * "".asLongOrNull() shouldBeEqualTo null
+ * "".asLongOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asLongOrNull(): Long? = runCatching {
@@ -287,7 +287,7 @@ fun Any?.asFloat(defaultValue: Float = 0.0F): Float = asFloatOrNull() ?: default
  * ```
  * "1.0".asFloatOrNull() shouldBeEqualTo 1.0F
  * "1".asFloatOrNull() shouldBeEqualTo 1.0F
- * "".asFloatOrNull() shouldBeEqualTo null
+ * "".asFloatOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asFloatOrNull(): Float? = runCatching {
@@ -320,7 +320,7 @@ inline fun Any?.asDouble(defaultValue: Double = 0.0): Double = asDoubleOrNull() 
  * ```
  * "1.0".asDoubleOrNull() shouldBeEqualTo 1.0
  * "1".asDoubleOrNull() shouldBeEqualTo 1.0
- * "".asDoubleOrNull() shouldBeEqualTo null
+ * "".asDoubleOrNull().shouldBeNull()
  * ```
  */
 fun Any?.asDoubleOrNull(): Double? = runCatching {
@@ -354,7 +354,7 @@ fun Any?.asBigInt(defaultValue: BigInteger = BigInteger.ZERO): BigInteger = asBi
  * ```
  * "1".asBigIntOrNull() shouldBeEqualTo BigInteger.ONE
  * "1.0".asBigIntOrNull() shouldBeEqualTo BigInteger.ONE
- * "".asBigIntOrNull() shouldBeEqualTo null
+ * "".asBigIntOrNull().shouldBeNull()
  * ```
  *
  * @return BigInteger 변환 결과
@@ -390,7 +390,7 @@ fun Any?.asBigDecimal(defaultValue: BigDecimal = BigDecimal.ZERO): BigDecimal = 
  * ```
  * "1.0".asBigDecimalOrNull() shouldBeEqualTo BigDecimal("1.0")
  * "1".asBigDecimalOrNull() shouldBeEqualTo BigDecimal("1")
- * "".asBigDecimalOrNull() shouldBeEqualTo null
+ * "".asBigDecimalOrNull().shouldBeNull()
  * ```
  *
  * @return BigDecimal 변환 결과
@@ -427,7 +427,7 @@ inline fun Any?.asString(defaultValue: String = EMPTY_STRING): String = asString
  * ```
  * 1.asStringOrNull() shouldBeEqualTo "1"
  * 1.0.asStringOrNull() shouldBeEqualTo "1.0"
- * null.asStringOrNull() shouldBeEqualTo null
+ * null.asStringOrNull().shouldBeNull()
  * ```
  *
  * @return String 변환 결과
@@ -454,7 +454,7 @@ fun Any?.asDate(defaultValue: Date = Date(0L)): Date = asDateOrNull() ?: default
  * ```
  * "2021-01-01".asDateOrNull() shouldBeEqualTo Date(1609459200000)
  * 1609459200000.asDateOrNull() shouldBeEqualTo Date(1609459200000)
- * null.asDateOrNull() shouldBeEqualTo null
+ * null.asDateOrNull().shouldBeNull()
  * ```
  *
  * @return String 변환 결과
@@ -491,7 +491,7 @@ fun Any?.asTimestamp(defaultValue: Timestamp = Timestamp(0L)): Timestamp =
  * ```
  * "2021-01-01".asTimestampOrNull() shouldBeEqualTo Timestamp(1609459200000)
  * 1609459200000.asTimestampOrNull() shouldBeEqualTo Timestamp(1609459200000)
- * null.asTimestampOrNull() shouldBeEqualTo null
+ * null.asTimestampOrNull().shouldBeNull()
  * ```
  *
  * @return Timestamp 변환 결과
@@ -530,7 +530,7 @@ fun Any?.asInstant(
  * ```
  * "2021-01-01".asInstantOrNull() shouldBeEqualTo Instant.parse("2021-01-01T00:00:00Z")
  * 1609459200000.asInstantOrNull() shouldBeEqualTo Instant.ofEpochMilli(1609459200000)
- * null.asInstantOrNull() shouldBeEqualTo null
+ * null.asInstantOrNull().shouldBeNull()
  * ```
  *
  * @return Instant 변환 결과
@@ -569,7 +569,7 @@ fun Any?.asLocalDate(
  * ```
  * "2021-01-01".asLocalDateOrNull() shouldBeEqualTo LocalDate.parse("2021-01-01")
  * 1609459200000.asLocalDateOrNull() shouldBeEqualTo LocalDate.of(2021, 1, 1)
- * null.asLocalDateOrNull() shouldBeEqualTo null
+ * null.asLocalDateOrNull().shouldBeNull()
  * ```
  *
  * @return LocalDate 변환 결과
@@ -605,7 +605,7 @@ fun Any?.asLocalTime(defaultValue: LocalTime = LocalTime.MIN): LocalTime = asLoc
  * ```
  * "12:00:00".asLocalTimeOrNull() shouldBeEqualTo LocalTime.parse("12:00:00")
  * 1609459200000.asLocalTimeOrNull() shouldBeEqualTo LocalTime.of(12, 0, 0)
- * null.asLocalTimeOrNull() shouldBeEqualTo null
+ * null.asLocalTimeOrNull().shouldBeNull()
  * ```
  *
  * @return LocalTime 변환 결과
@@ -642,7 +642,7 @@ fun Any?.asLocalDateTime(defaultValue: LocalDateTime = LocalDateTime.MIN): Local
  * ```
  * "2021-01-01T12:00:00".asLocalDateTimeOrNull() shouldBeEqualTo LocalDateTime.parse("2021-01-01T12:00:00")
  * 1609459200000.asLocalDateTimeOrNull() shouldBeEqualTo LocalDateTime.of(2021, 1, 1, 12, 0, 0)
- * null.asLocalDateTimeOrNull() shouldBeEqualTo null
+ * null.asLocalDateTimeOrNull().shouldBeNull()
  * ```
  *
  * @return LocalDateTime 변환 결과
@@ -679,7 +679,7 @@ fun Any?.asOffsetDateTime(defaultValue: OffsetDateTime = OffsetDateTime.MIN): Of
  * ```
  * "2021-01-01T12:00:00Z".asOffsetDateTimeOrNull() shouldBeEqualTo OffsetDateTime.parse("2021-01-01T12:00:00Z")
  * 1609459200000.asOffsetDateTimeOrNull() shouldBeEqualTo OffsetDateTime.ofInstant(Instant.ofEpochMilli(1609459200000),  ZoneOffset.UTC)
- * null.asOffsetDateTimeOrNull() shouldBeEqualTo null
+ * null.asOffsetDateTimeOrNull().shouldBeNull()
  * ```
  *
  * @return OffsetDateTime 변환 결과
@@ -719,7 +719,7 @@ fun Any?.asZonedDateTime(
  * ```
  * "2021-01-01T12:00:00Z".asZonedDateTimeOrNull() shouldBeEqualTo ZonedDateTime.parse("2021-01-01T12:00:00Z")
  * 1609459200000.asZonedDateTimeOrNull() shouldBeEqualTo ZonedDateTime.ofInstant(Instant.ofEpochMilli(1609459200000), ZoneOffset.UTC)
- * null.asZonedDateTimeOrNull() shouldBeEqualTo null
+ * null.asZonedDateTimeOrNull().shouldBeNull()
  * ```
  *
  * @return OffsetDateTime 변환 결과
@@ -753,7 +753,7 @@ fun Any?.asUUID(defaultValue: UUID = ZERO_UUID): UUID = asUUIDOrNull() ?: defaul
  *
  * ```
  * "24738134-9d88-6645-4ec8-d63aa2031015".asUUIDOrNull() shouldBeEqualTo UUID.fromString("24738134-9d88-6645-4ec8-d63aa2031015")
- * null.asUUIDOrNull() shouldBeEqualTo null
+ * null.asUUIDOrNull().shouldBeNull()
  * ```
  *
  * @return UUID 변환 결과
@@ -798,7 +798,7 @@ fun Any?.asByteArray(charset: Charset = Charsets.UTF_8, defaultValue: ByteArray 
  *
  * ```
  * "hello".asByteArrayOrNull() shouldBeEqualTo "hello".toByteArray()
- * null.asByteArrayOrNull() shouldBeEqualTo null
+ * null.asByteArrayOrNull().shouldBeNull()
  * ```
  *
  * @param charset 문자 인코딩 (기본값: UTF-8)
@@ -872,7 +872,7 @@ fun Any?.asFloatFloor(decimalCount: Int = 0, defaultValue: Float = 0.0F): Float 
  * 1.00123456.asFloatFloorOrNull(2) shouldBeEqualTo 1.00
  * 1.00123456.asFloatFloorOrNull(1) shouldBeEqualTo 1.0
  * "13567.6".asFloatFloorOrNull(-2) shouldBeEqualTo 13500.0
- * null.asFloatFloorOrNull() shouldBeEqualTo null
+ * null.asFloatFloorOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)
@@ -905,7 +905,7 @@ fun Any?.asFloatRound(decimalCount: Int = 0, defaultValue: Float = 0.0F): Float 
  * 1.00123456.asFloatRoundOrNull(2) shouldBeEqualTo 1.00
  * 1.00123456.asFloatRoundOrNull(1) shouldBeEqualTo 1.0
  * "13567.6".asFloatRoundOrNull(-2) shouldBeEqualTo 13600.0
- * null.asFloatRoundOrNull() shouldBeEqualTo null
+ * null.asFloatRoundOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)
@@ -938,7 +938,7 @@ fun Any?.asFloatCeil(decimalCount: Int = 0, defaultValue: Float = 0.0F): Float =
  * 1.00123456.asFloatCeilOrNull(2) shouldBeEqualTo 1.01
  * 1.00123456.asFloatCeilOrNull(1) shouldBeEqualTo 1.1
  * "13567.6".asFloatCeilOrNull(-2) shouldBeEqualTo 13600.0
- * null.asFloatCeilOrNull() shouldBeEqualTo null
+ * null.asFloatCeilOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)
@@ -970,7 +970,7 @@ fun Any?.asDoubleFloor(decimalCount: Int = 0, defaultValue: Double = 0.0): Doubl
  * 1.00123456.asDoubleFloorOrNull(2) shouldBeEqualTo 1.00
  * 1.00123456.asDoubleFloorOrNull(1) shouldBeEqualTo 1.0
  * "13567.6".asDoubleFloorOrNull(-2) shouldBeEqualTo 13500.0
- * null.asDoubleFloorOrNull() shouldBeEqualTo null
+ * null.asDoubleFloorOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)
@@ -1002,7 +1002,7 @@ fun Any?.asDoubleRound(decimalCount: Int = 0, defaultValue: Double = 0.0): Doubl
  * 1.00123456.asDoubleRoundOrNull(2) shouldBeEqualTo 1.00
  * 1.00123456.asDoubleRoundOrNull(1) shouldBeEqualTo 1.0
  * "13567.6".asDoubleRoundOrNull(-2) shouldBeEqualTo 13600.0
- * null.asDoubleRoundOrNull() shouldBeEqualTo null
+ * null.asDoubleRoundOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)
@@ -1035,7 +1035,7 @@ fun Any?.asDoubleCeil(decimalCount: Int = 0, defaultValue: Double = 0.0): Double
  * 1.00123456.asDoubleCeilOrNull(2) shouldBeEqualTo 1.01
  * 1.00123456.asDoubleCeilOrNull(1) shouldBeEqualTo 1.1
  * "13567.6".asDoubleCeilOrNull(-2) shouldBeEqualTo 13600.0
- * null.asDoubleCeilOrNull() shouldBeEqualTo null
+ * null.asDoubleCeilOrNull().shouldBeNull()
  * ```
  *
  * @param decimalCount 자릿 수 (기본값: 0)

@@ -400,6 +400,6 @@ class ExceptionsTest {
                 delay(500.milliseconds)
             }
         }
-        ex.message!!.contains("slow operation") shouldBeEqualTo true
+        ex.message!!.contains("slow operation").shouldBeTrue()
     }
 }

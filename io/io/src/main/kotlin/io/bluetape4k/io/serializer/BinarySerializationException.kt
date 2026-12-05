@@ -1,5 +1,7 @@
 package io.bluetape4k.io.serializer
 
+import io.bluetape4k.exceptions.BluetapeException
+
 /**
  * Binary 직렬화/역직렬화 실패를 나타내는 예외입니다.
  *
@@ -20,7 +22,9 @@ package io.bluetape4k.io.serializer
  * @param message 오류 메시지
  * @param cause   원인 예외 (선택)
  */
-class BinarySerializationException(
-    message: String,
-    cause: Throwable? = null,
-): RuntimeException(message, cause)
+class BinarySerializationException: BluetapeException {
+    constructor(): super()
+    constructor(msg: String): super(msg)
+    constructor(msg: String, cause: Throwable?): super(msg, cause)
+    constructor(cause: Throwable?): super(cause)
+}

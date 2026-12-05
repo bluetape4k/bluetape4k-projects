@@ -2611,10 +2611,10 @@ class CallerOwnedByteBufferCompressorBenchmarkTest {
 
     @Test
     fun `eligibility matches backend storage capabilities`() {
-        CallerOwnedCompressionDispatch.eligible("lz4", "heapToDirect") shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.eligible("deflate", "directToHeap") shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.eligible("snappy", "heapToDirect") shouldBeEqualTo false
-        CallerOwnedCompressionDispatch.eligible("zstd", "directToHeap") shouldBeEqualTo false
+        CallerOwnedCompressionDispatch.eligible("lz4", "heapToDirect").shouldBeTrue()
+        CallerOwnedCompressionDispatch.eligible("deflate", "directToHeap").shouldBeTrue()
+        CallerOwnedCompressionDispatch.eligible("snappy", "heapToDirect").shouldBeFalse()
+        CallerOwnedCompressionDispatch.eligible("zstd", "directToHeap").shouldBeFalse()
     }
 
     @Test

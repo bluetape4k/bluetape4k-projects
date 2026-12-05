@@ -2,7 +2,9 @@ package io.bluetape4k.cache.nearcache.jcache
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
+import io.bluetape4k.assertions.shouldNotContain
 import io.bluetape4k.cache.nearcache.jcache.management.NearJCacheConfigurationMXBean
 import io.bluetape4k.cache.nearcache.jcache.management.NearJCacheManagementMXBean
 import io.bluetape4k.cache.nearcache.jcache.management.NearJCacheStatisticsMXBean
@@ -25,7 +27,7 @@ class NearJCacheConfigCompatibilityTest {
     @Test
     fun `NearJCache와 management bean의 public constructor ABI를 유지한다`() {
         val publicConstructors = NearJCache::class.java.constructors.filterNot { it.isSynthetic }
-        publicConstructors.size shouldBeEqualTo 2
+        publicConstructors shouldHaveSize 2
         publicConstructors.map { it.parameterTypes.toList() }.toSet() shouldBeEqualTo setOf(
             listOf(Cache::class.java, Cache::class.java, NearJCacheConfig::class.java),
             listOf(
@@ -480,10 +482,10 @@ class NearJCacheConfigCompatibilityTest {
                 deserializeAsCurrent(serialize(original))
             }
             val message = error.message.orEmpty()
-            message.contains("cache-name") shouldBeEqualTo false
-            message.contains("key") shouldBeEqualTo false
-            message.contains("value") shouldBeEqualTo false
-            message.contains("NearJCacheConfig") shouldBeEqualTo false
+            message shouldNotContain "cache-name"
+            message shouldNotContain "key"
+            message shouldNotContain "value"
+            message shouldNotContain "NearJCacheConfig"
         }
     }
 

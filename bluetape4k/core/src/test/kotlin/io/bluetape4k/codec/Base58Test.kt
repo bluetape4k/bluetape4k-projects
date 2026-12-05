@@ -2,6 +2,7 @@ package io.bluetape4k.codec
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.junit5.concurrency.MultithreadingTester
 import io.bluetape4k.junit5.concurrency.StructuredTaskScopeTester
@@ -108,7 +109,7 @@ class Base58Test {
 
     @Test
     fun `Base58 알파벳은 공개 mutable 상태로 노출하지 않는다`() {
-        Base58::class.java.methods.any { it.name == "getALPHABET" } shouldBeEqualTo false
+        Base58::class.java.methods.any { it.name == "getALPHABET" }.shouldBeFalse()
     }
 
     @Test

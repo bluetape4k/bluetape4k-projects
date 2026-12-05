@@ -2,6 +2,8 @@ package io.bluetape4k.coroutines.support
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.junit5.concurrency.MultithreadingTester
 import io.bluetape4k.junit5.coroutines.SuspendedJobTester
 import io.bluetape4k.junit5.coroutines.runSuspendDefault
@@ -103,7 +105,7 @@ class FutureSupportTest {
         job.cancel()
         job.join()
 
-        task.isCancelled shouldBeEqualTo true
+        task.isCancelled.shouldBeTrue()
     }
 
     @Test
@@ -111,8 +113,8 @@ class FutureSupportTest {
         val task = FutureTask { "never" }
         val result = task.awaitUntilOrNull(0.milliseconds)
 
-        result shouldBeEqualTo null
-        task.isCancelled shouldBeEqualTo true
+        result.shouldBeNull()
+        task.isCancelled.shouldBeTrue()
     }
 
     @Test
@@ -123,8 +125,8 @@ class FutureSupportTest {
 
         val result = futures.awaitAllUntilOrNull(0.milliseconds)
 
-        result shouldBeEqualTo null
-        task.isCancelled shouldBeEqualTo true
-        completion.isCancelled shouldBeEqualTo true
+        result.shouldBeNull()
+        task.isCancelled.shouldBeTrue()
+        completion.isCancelled.shouldBeTrue()
     }
 }

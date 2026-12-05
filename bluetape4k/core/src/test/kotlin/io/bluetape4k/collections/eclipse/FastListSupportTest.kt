@@ -1,8 +1,10 @@
 package io.bluetape4k.collections.eclipse
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -17,8 +19,8 @@ class FastListSupportTest: AbstractCollectionTest() {
     fun `빈 FastList 생성`() {
         val emptyList = emptyFastList<String>()
 
-        emptyList.isEmpty.shouldBeTrue()
-        emptyList.size shouldBeEqualTo 0
+        emptyList.shouldBeEmpty()
+        emptyList shouldHaveSize 0
     }
 
     @Test
@@ -31,7 +33,7 @@ class FastListSupportTest: AbstractCollectionTest() {
     @Test
     fun `초기화를 이용하여 FastList 생성하기`() {
         val list = fastList(10) { it }
-        list.size shouldBeEqualTo 10
+        list shouldHaveSize 10
         list shouldBeEqualTo fastListOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
     }
 
@@ -57,10 +59,10 @@ class FastListSupportTest: AbstractCollectionTest() {
     @Test
     fun `FastList에 null 요소 허용 여부 확인`() {
         val list = fastListOf(null, "A", null)
-        list.size shouldBeEqualTo 3
-        list[0] shouldBeEqualTo null
+        list shouldHaveSize 3
+        list[0].shouldBeNull()
         list[1] shouldBeEqualTo "A"
-        list[2] shouldBeEqualTo null
+        list[2].shouldBeNull()
     }
 
     @Test

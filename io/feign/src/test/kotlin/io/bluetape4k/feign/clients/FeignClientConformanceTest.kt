@@ -255,8 +255,8 @@ abstract class FeignAsyncClientConformanceTest<C: Any>: AbstractFeignTest() {
 
         val future = executeAsync(timeoutOptions())
 
-        future.cancel(true) shouldBeEqualTo true
-        future.isCancelled shouldBeEqualTo true
+        future.cancel(true).shouldBeTrue()
+        future.isCancelled.shouldBeTrue()
     }
 
     private fun executeAsync(options: Request.Options): CompletableFuture<Response> =

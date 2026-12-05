@@ -2,6 +2,7 @@ package io.bluetape4k.redis.redisson.codec
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldNotBeInstanceOf
@@ -228,7 +229,7 @@ class Fastjson2CodecTest: AbstractRedissonTest() {
 
         val serializerBytes = serializer.serialize(original)
 
-        codecBytes.contentEquals(serializerBytes) shouldBeEqualTo false
+        codecBytes.contentEquals(serializerBytes).shouldBeFalse()
     }
 
     @Test

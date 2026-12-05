@@ -1,14 +1,18 @@
 package io.bluetape4k.collections
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 class ListSupportTest {
 
+    companion object: KLogging()
+
     @Test
     fun `int list by range`() {
         intRangeOf(1, 10) shouldBeEqualTo List(10) { it + 1 }
-        intRangeOf(1, 0) shouldBeEqualTo emptyList()
+        intRangeOf(1, 0).shouldBeEmpty()
     }
 
     @Test
@@ -20,7 +24,7 @@ class ListSupportTest {
     @Test
     fun `long list by range`() {
         longRangeOf(1, 10) shouldBeEqualTo List(10) { it + 1L }
-        longRangeOf(1, 0) shouldBeEqualTo emptyList()
+        longRangeOf(1, 0).shouldBeEmpty()
     }
 
     @Test

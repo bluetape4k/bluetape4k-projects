@@ -1,6 +1,7 @@
 package io.bluetape4k.collections.eclipse
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.logging.KLogging
@@ -23,8 +24,7 @@ class SortedMapSupportTest: AbstractCollectionTest() {
     fun `빈 Mutable Sorted Map 생성`() {
         val emptyMap = emptyMutableSortedMap<String, Int>()
 
-        emptyMap.isEmpty.shouldBeTrue()
-        emptyMap.size shouldBeEqualTo 0
+        emptyMap.keys shouldHaveSize 0
     }
 
     @Test
@@ -57,7 +57,7 @@ class SortedMapSupportTest: AbstractCollectionTest() {
     }
 
     private fun MutableSortedMap<Int, Char>.verify() {
-        this.size shouldBeEqualTo 3
+        this.keys shouldHaveSize 3
         this[1] shouldBeEqualTo 'a'
         this[2] shouldBeEqualTo 'b'
         this[3] shouldBeEqualTo 'c'

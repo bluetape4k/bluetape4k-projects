@@ -1,5 +1,6 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
@@ -18,13 +19,13 @@ class FilterTest: AbstractPermutationTest() {
     @Test
     fun `조건에 맞는 요소가 없는 고정 순열`() {
         val fixed = permutationOf(-1, -2, -3)
-        fixed.filter { it > 0 }.isEmpty().shouldBeTrue()
+        fixed.filter { it > 0 }.shouldBeEmpty()
     }
 
     @Test
     fun `조건에 맞는 요소가 없는 지연 고정 순열`() {
         val fixed = permutationOf(-1, -2) { permutationOf(-3, -4) }
-        fixed.filter { it > 0 }.isEmpty().shouldBeTrue()
+        fixed.filter { it > 0 }.shouldBeEmpty()
     }
 
     @Test

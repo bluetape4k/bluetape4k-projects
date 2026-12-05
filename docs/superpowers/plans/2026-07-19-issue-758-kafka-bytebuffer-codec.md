@@ -189,11 +189,11 @@ fun `general Exception logs bounded context without payload or header values`() 
     try {
         codec.deserialize("test-topic", headers, "secret-payload".toUtf8Bytes()).shouldBeNull()
         val message = appender.list.single().formattedMessage
-        message.contains("topic=test-topic") shouldBeEqualTo true
-        message.contains("trace-id") shouldBeEqualTo true
-        message.contains("dataSize=14") shouldBeEqualTo true
-        message.contains("secret-header") shouldBeEqualTo false
-        message.contains("secret-payload") shouldBeEqualTo false
+        message.contains("topic=test-topic").shouldBeTrue()
+        message.contains("trace-id").shouldBeTrue()
+        message.contains("dataSize=14").shouldBeTrue()
+        message.contains("secret-header").shouldBeFalse()
+        message.contains("secret-payload").shouldBeFalse()
     } finally {
         logger.detachAppender(appender)
         appender.stop()
@@ -495,10 +495,10 @@ class BinaryKafkaCodecBufferTest {
                 ByteBuffer.allocate(17),
             ).shouldBeNull()
             val message = appender.list.single().formattedMessage
-            message.contains("topic=events") shouldBeEqualTo true
-            message.contains("trace-id") shouldBeEqualTo true
-            message.contains("dataSize=17") shouldBeEqualTo true
-            message.contains("secret-payload") shouldBeEqualTo false
+            message.contains("topic=events").shouldBeTrue()
+            message.contains("trace-id").shouldBeTrue()
+            message.contains("dataSize=17").shouldBeTrue()
+            message.contains("secret-payload").shouldBeFalse()
         } finally {
             logger.detachAppender(appender)
             appender.stop()
@@ -670,7 +670,7 @@ class KafkaCodecBenchmarkSupportTest {
 
         fixture.validate()
 
-        fixture.wireSize > 0 shouldBeEqualTo true
+        fixture.wireSize > 0.shouldBeTrue()
     }
 }
 ```

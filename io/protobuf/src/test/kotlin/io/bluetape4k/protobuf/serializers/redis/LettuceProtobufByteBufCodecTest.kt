@@ -3,6 +3,7 @@ package io.bluetape4k.protobuf.serializers.redis
 import com.google.protobuf.Message
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeEqualTo
@@ -320,7 +321,7 @@ class LettuceProtobufByteBufCodecTest {
     fun `public codec ABI stays open only at the target overload`() {
         val codecClass = LettuceBinaryCodec::class.java
         Modifier.isPublic(codecClass.modifiers).shouldBeTrue()
-        Modifier.isFinal(codecClass.modifiers) shouldBeEqualTo false
+        Modifier.isFinal(codecClass.modifiers).shouldBeFalse()
         codecClass.getDeclaredConstructor(BinarySerializer::class.java)
 
         val targetMethod = codecClass.getMethod(
@@ -328,7 +329,7 @@ class LettuceProtobufByteBufCodecTest {
             Any::class.java,
             ByteBuf::class.java,
         )
-        Modifier.isFinal(targetMethod.modifiers) shouldBeEqualTo false
+        Modifier.isFinal(targetMethod.modifiers).shouldBeFalse()
 
         listOf(
             codecClass.getMethod("encodeKey", String::class.java),
@@ -372,7 +373,7 @@ class LettuceProtobufByteBufCodecTest {
                 "toString" -> "InjectedPackedAnyWriter"
                 "hashCode" -> System.identityHashCode(proxy)
                 "equals" -> proxy === arguments?.singleOrNull()
-                else    -> error("Unexpected writer method: ${method.name}")
+                else -> error("Unexpected writer method: ${method.name}")
             }
         }
         return constructor.newInstance(serializer, writer) as LettuceBinaryCodec<Any>

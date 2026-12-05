@@ -1,14 +1,13 @@
 package io.bluetape4k.io
 
+import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.io.FilterOutputStream
 import java.io.IOException
@@ -36,7 +35,7 @@ class AtomicFileFailurePolicyTest {
             createDirectoriesFailure = expected
         }
 
-        val actual = assertThrows<IOException> {
+        val actual = assertFailsWith<IOException> {
             AtomicFileWriter(operations).write(requested) {}
         }
 
@@ -71,7 +70,7 @@ class AtomicFileFailurePolicyTest {
         val operations = RecordingAtomicFileOperations().apply { createDirectoriesFailure = expected }
         var writerCalled = false
 
-        val actual = assertThrows<IOException> {
+        val actual = assertFailsWith<IOException> {
             AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { writerCalled = true }
         }
 
@@ -88,7 +87,7 @@ class AtomicFileFailurePolicyTest {
         val operations = RecordingAtomicFileOperations().apply { createTempFailure = expected }
         var writerCalled = false
 
-        val actual = assertThrows<IOException> {
+        val actual = assertFailsWith<IOException> {
             AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { writerCalled = true }
         }
 
@@ -105,7 +104,7 @@ class AtomicFileFailurePolicyTest {
         val operations = RecordingAtomicFileOperations().apply { openFailure = expected }
         var writerCalled = false
 
-        val actual = assertThrows<IOException> {
+        val actual = assertFailsWith<IOException> {
             AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { writerCalled = true }
         }
 
@@ -120,7 +119,7 @@ class AtomicFileFailurePolicyTest {
         val expected = AssertionError("open")
         val operations = RecordingAtomicFileOperations().apply { openFailure = expected }
 
-        val actual = assertThrows<AssertionError> {
+        val actual = assertFailsWith<AssertionError> {
             AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) {}
         }
 
@@ -140,7 +139,7 @@ class AtomicFileFailurePolicyTest {
         }
 
         try {
-            val actual = assertThrows<IllegalStateException> {
+            val actual = assertFailsWith<IllegalStateException> {
                 AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { throw callback }
             }
 
@@ -163,17 +162,17 @@ class AtomicFileFailurePolicyTest {
         }
 
         try {
-            val actual = assertThrows<IOException> {
+            val actual = assertFailsWith<IOException> {
                 AtomicFileWriter(operations).write(target) {
                     it.write("complete".toByteArray())
                 }
             }
 
-            assertSame(close, actual)
-            assertSame(cleanup, actual.suppressed.single())
-            assertEquals("old", Files.readString(target))
-            assertEquals(0, operations.moveCalls)
-            assertEquals(1, operations.deleteCalls)
+            actual shouldBeSameInstanceAs close
+            actual.suppressed.single() shouldBeSameInstanceAs cleanup
+            Files.readString(target) shouldBeEqualTo "old"
+            operations.moveCalls shouldBeEqualTo 0
+            operations.deleteCalls shouldBeEqualTo 1
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -188,12 +187,12 @@ class AtomicFileFailurePolicyTest {
         }
 
         try {
-            val actual = assertThrows<IOException> {
+            val actual = assertFailsWith<IOException> {
                 AtomicFileWriter(operations).write(tempDir.resolve("same-failure.bin")) { throw primary }
             }
 
-            assertSame(primary, actual)
-            assertTrue(actual.suppressed.isEmpty())
+            actual shouldBeSameInstanceAs primary
+            actual.suppressed.shouldBeEmpty()
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -206,12 +205,12 @@ class AtomicFileFailurePolicyTest {
         val operations = RecordingAtomicFileOperations().apply { deleteFailure = cleanup }
 
         try {
-            val actual = assertThrows<IllegalStateException> {
+            val actual = assertFailsWith<IllegalStateException> {
                 AtomicFileWriter(operations).write(tempDir.resolve("target.bin")) { throw callback }
             }
 
-            assertSame(callback, actual)
-            assertTrue(actual.suppressed.isEmpty())
+            actual shouldBeSameInstanceAs callback
+            actual.suppressed.shouldBeEmpty()
         } finally {
             operations.lastTemp?.let(Files::deleteIfExists)
         }
@@ -224,14 +223,14 @@ class AtomicFileFailurePolicyTest {
                 val cleanup = IOException("cleanup")
                 val operations = RecordingAtomicFileOperations().apply { deleteFailure = cleanup }
                 try {
-                    val actual = assertThrows<Throwable> {
+                    val actual = assertFailsWith<Throwable> {
                         AtomicFileWriter(operations)
                             .write(tempDir.resolve("${primary.javaClass.simpleName}.bin")) {
                                 throw primary
                             }
                     }
-                    assertSame(primary, actual)
-                    assertSame(cleanup, actual.suppressed.single())
+                    actual shouldBeSameInstanceAs primary
+                    actual.suppressed.single() shouldBeSameInstanceAs cleanup
                 } finally {
                     operations.lastTemp?.let(Files::deleteIfExists)
                 }
@@ -251,14 +250,14 @@ class AtomicFileFailurePolicyTest {
 
         failures.forEach { expected ->
             val operations = RecordingAtomicFileOperations().apply { moveFailure = expected }
-            val actual = assertThrows<Throwable> {
+            val actual = assertFailsWith<Throwable> {
                 AtomicFileWriter(operations).write(target) { it.write("new".toByteArray()) }
             }
 
-            assertSame(expected, actual)
-            assertEquals("old", Files.readString(target))
-            assertEquals(1, operations.moveCalls)
-            assertEquals(1, operations.deleteCalls)
+            actual shouldBeSameInstanceAs expected
+            Files.readString(target) shouldBeEqualTo "old"
+            operations.moveCalls shouldBeEqualTo 1
+            operations.deleteCalls shouldBeEqualTo 1
         }
     }
 

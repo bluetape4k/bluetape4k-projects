@@ -1,5 +1,6 @@
 package io.bluetape4k.spring.mongodb.query
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
@@ -29,7 +30,7 @@ class QueryExtensionsTest {
 
         log.debug { "query=$query" }
         query.shouldNotBeNull()
-        query.queryObject.isEmpty().shouldBeTrue()
+        query.queryObject.shouldBeEmpty()
     }
 
     @Test

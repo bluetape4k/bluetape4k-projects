@@ -2,6 +2,7 @@ package io.bluetape4k.mockserver.httpbin
 
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
@@ -123,7 +124,7 @@ class HttpbinSupportTest {
 
         response.data shouldBeEqualTo "hello world"
         response.form.shouldBeEmpty()
-        response.json shouldBeEqualTo null
+        response.json.shouldBeNull()
     }
 
     @Test
@@ -156,7 +157,7 @@ class HttpbinSupportTest {
 
         val response = request.toHttpbinResponse(body = invalidJson, method = "POST")
 
-        response.json shouldBeEqualTo null
+        response.json.shouldBeNull()
         response.data shouldBeEqualTo "not-valid-json"
     }
 

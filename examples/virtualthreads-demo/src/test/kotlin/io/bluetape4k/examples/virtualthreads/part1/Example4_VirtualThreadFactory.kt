@@ -1,6 +1,7 @@
 package io.bluetape4k.examples.virtualthreads.part1
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.concurrent.await
 import io.bluetape4k.concurrent.virtualthread.VT
@@ -51,7 +52,7 @@ class Example4_VirtualThreadFactory: AbstractVirtualThreadTest() {
             thread.join(1_000)
         }
 
-        thread.isAlive shouldBeEqualTo false
+        thread.isAlive.shouldBeFalse()
         thread.state shouldBeEqualTo Thread.State.TERMINATED
     }
 

@@ -1,14 +1,17 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * drop(n) 테스트
  */
 class DropTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `빈 순열에서 음수 drop 시 예외 발생`() {
@@ -33,14 +36,15 @@ class DropTest: AbstractPermutationTest() {
 
     @Test
     fun `빈 순열 반환`() {
-        emptyPermutation<Any>().drop(0).isEmpty().shouldBeTrue()
-        emptyPermutation<Any>().drop(5).isEmpty().shouldBeTrue()
-        permutationOf(1, 2).drop(2).isEmpty().shouldBeTrue()
+        emptyPermutation<Any>().drop(0).shouldBeEmpty()
+        emptyPermutation<Any>().drop(5).shouldBeEmpty()
+        permutationOf(1, 2).drop(2).shouldBeEmpty()
     }
 
     @Test
     fun `접두사를 제외한 부분 순열 반환`() {
-        permutationOf(1, 2, 3, 4, 5).drop(2) shouldBeEqualTo permutationOf(3, 4, 5)
+        permutationOf(1, 2, 3, 4, 5)
+            .drop(2) shouldBeEqualTo permutationOf(3, 4, 5)
 
         val naturals = numbers(0)
         val fromFive = naturals.drop(5)

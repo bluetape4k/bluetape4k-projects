@@ -1,6 +1,7 @@
 package io.bluetape4k.mockserver.jsonplaceholder
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.mockserver.jsonplaceholder.model.CommentRecord
 import org.junit.jupiter.api.Order
@@ -95,6 +96,6 @@ class CommentsExtendedContractTest: AbstractJsonplaceholderContractTest() {
 
         val comments = jsonMapper.readValue(result.response.contentAsString, Array<CommentRecord>::class.java)
         comments.shouldNotBeEmpty()
-        comments.all { it.postId == 999L } shouldBeEqualTo true
+        comments.all { it.postId == 999L }.shouldBeTrue()
     }
 }

@@ -1,6 +1,7 @@
 package io.bluetape4k.io
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
@@ -46,7 +47,7 @@ class BoundedInputStreamSupportTest {
     @Test
     fun `상한이 0이면 empty만 허용한다`() {
         val empty = TrackingInputStream(byteArrayOf())
-        empty.readAllBytes(maxBytes = 0).isEmpty().shouldBeTrue()
+        empty.readAllBytes(maxBytes = 0).shouldBeEmpty()
         empty.consumedBytes shouldBeEqualTo 0
         empty.closeCalls shouldBeEqualTo 0
 

@@ -2,6 +2,7 @@ package io.bluetape4k.junit5.concurrency
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeLessOrEqualTo
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
@@ -145,7 +146,7 @@ class StructuredTaskScopeTesterTest {
             }
             .run()
 
-        limitExceeded.get() shouldBeEqualTo false
+        limitExceeded.get().shouldBeFalse()
     }
 
     private class CountingTask: () -> Unit {

@@ -3,6 +3,7 @@ package io.bluetape4k.protobuf.serializers
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.io.serializer.BinarySerializer
 import io.bluetape4k.io.serializer.BinarySerializers
@@ -39,7 +40,7 @@ class ProtobufSerializerByteBufferTest {
                 serializer.serializeTo(message, target) shouldBeEqualTo wire.size
                 val actual = ByteArray(wire.size)
                 target.duplicate().apply { position(4); limit(4 + wire.size) }.get(actual)
-                actual.contentEquals(wire) shouldBeEqualTo true
+                actual.contentEquals(wire).shouldBeTrue()
             }
         }
     }

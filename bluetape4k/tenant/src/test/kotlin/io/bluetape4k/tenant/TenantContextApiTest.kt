@@ -3,6 +3,7 @@ package io.bluetape4k.tenant
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import org.junit.jupiter.api.Test
 
 class TenantContextApiTest {
@@ -12,7 +13,7 @@ class TenantContextApiTest {
         val context = CompileOnlyTenantContext()
         val tenantId = TenantId("clinic-a")
 
-        context.currentOrNull() shouldBeEqualTo null
+        context.currentOrNull().shouldBeNull()
         context.withTenant(tenantId) { tenantId } shouldBeEqualTo tenantId
     }
 

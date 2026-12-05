@@ -5,6 +5,7 @@ import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.cache.nearcache.LettuceNearCache
@@ -124,7 +125,7 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
             storageAccess.getFromCache(singleValueKey, session) shouldBeEqualTo "single-value"
             storageAccess.getFromCache(compositeValueKey, session) shouldBeEqualTo "composite-value"
 
-            redisKeys("$cacheName:*").size shouldBeEqualTo 2
+            redisKeys("$cacheName:*") shouldHaveSize 2
         }
     }
 
@@ -140,7 +141,7 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
             storageAccess.getFromCache(scalarKey, session) shouldBeEqualTo "scalar-id"
             storageAccess.getFromCache(arrayKey, session) shouldBeEqualTo "array-id"
 
-            redisKeys("$cacheName:*").size shouldBeEqualTo 2
+            redisKeys("$cacheName:*") shouldHaveSize 2
         }
     }
 
@@ -156,7 +157,7 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
             storageAccess.getFromCache(firstKey, session) shouldBeEqualTo "first-id"
             storageAccess.getFromCache(secondKey, session) shouldBeEqualTo "second-id"
 
-            redisKeys("$cacheName:*").size shouldBeEqualTo 2
+            redisKeys("$cacheName:*") shouldHaveSize 2
         }
     }
 
@@ -171,8 +172,8 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
 
             storageAccess.getFromCache(firstKey, session).shouldBeNull()
             storageAccess.getFromCache(secondKey, session).shouldBeNull()
-            storageAccess.contains(firstKey) shouldBeEqualTo false
-            redisKeys("$cacheName:*").size shouldBeEqualTo 0
+            storageAccess.contains(firstKey).shouldBeFalse()
+            redisKeys("$cacheName:*") shouldHaveSize 0
         }
     }
 
@@ -189,7 +190,7 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
             storageAccess.getFromCache(secondKey, session).shouldBeNull()
 
             storageAccess.contains(firstKey).shouldBeFalse()
-            redisKeys("$cacheName:*").size shouldBeEqualTo 0
+            redisKeys("$cacheName:*") shouldHaveSize 0
         }
     }
 
@@ -214,8 +215,7 @@ class HibernateAdvancedKeyCacheTest: AbstractHibernateNearCacheTest() {
             )
                 .setParameter("age", 30)
                 .setCacheable(true)
-                .list()
-                .size shouldBeEqualTo 1
+                .list() shouldHaveSize 1
             session.transaction.commit()
         }
 

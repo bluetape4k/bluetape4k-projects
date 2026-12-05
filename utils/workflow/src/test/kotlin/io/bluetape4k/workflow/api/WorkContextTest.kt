@@ -36,7 +36,7 @@ class WorkContextTest: AbstractWorkflowTest() {
 
         count shouldBeEqualTo 42
         name shouldBeEqualTo "alice"
-        flag shouldBeEqualTo true
+        flag.shouldBeTrue()
     }
 
     @Test

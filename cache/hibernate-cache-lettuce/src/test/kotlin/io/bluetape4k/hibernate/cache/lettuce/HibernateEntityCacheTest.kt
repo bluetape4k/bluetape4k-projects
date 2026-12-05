@@ -1,6 +1,7 @@
 package io.bluetape4k.hibernate.cache.lettuce
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
@@ -209,7 +210,7 @@ class HibernateEntityCacheTest: AbstractHibernateNearCacheTest() {
         val cache = regionFactory.getCaches()[regionName].shouldNotBeNull()
         cache.localCacheSize() shouldBeEqualTo 0L
         cache.backCacheSize() shouldBeEqualTo 0L
-        cache.containsKey(personId.toString()) shouldBeEqualTo false
+        cache.containsKey(personId.toString()).shouldBeFalse()
     }
 
     @Test

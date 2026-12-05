@@ -36,16 +36,10 @@ class StringSupportTest: AbstractCoreTest() {
 
     @Test
     fun `is empty `() {
-        nullValue.isNullOrEmpty().shouldBeTrue()
-
-        emptyValue.isEmpty().shouldBeTrue()
-        emptyValue.isNotEmpty().shouldBeFalse()
-
-        blankValue.isEmpty().shouldBeFalse()
-        blankValue.isNotEmpty().shouldBeTrue()
-
-        someValue.isEmpty().shouldBeFalse()
-        someValue.isNotEmpty().shouldBeTrue()
+        nullValue.shouldBeEmpty()
+        emptyValue.shouldBeEmpty()
+        blankValue.shouldNotBeEmpty()
+        someValue.shouldNotBeEmpty()
     }
 
     @Test

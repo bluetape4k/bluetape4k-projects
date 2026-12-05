@@ -1,7 +1,8 @@
 package io.bluetape4k.collections.permutations
 
-import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeEmpty
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
@@ -9,22 +10,24 @@ import org.junit.jupiter.api.Test
  */
 class SizeTest: AbstractPermutationTest() {
 
+    companion object: KLogging()
+
     @Test
     fun `빈 순열의 크기`() {
-        emptyPermutation.isEmpty().shouldBeTrue()
-        emptyPermutation.size shouldBeEqualTo 0
+        emptyPermutation.shouldBeEmpty()
+        emptyPermutation shouldHaveSize 0
     }
 
     @Test
     fun `고정 순열의 크기`() {
-        permutationOf(1).size shouldBeEqualTo 1
-        permutationOf(2, 3).size shouldBeEqualTo 2
-        permutationOf('a', 'b', 'c').size shouldBeEqualTo 3
-        permutationOf(expectedList).size shouldBeEqualTo expectedList.size
+        permutationOf(1) shouldHaveSize 1
+        permutationOf(2, 3) shouldHaveSize 2
+        permutationOf('a', 'b', 'c') shouldHaveSize 3
+        permutationOf(expectedList) shouldHaveSize expectedList.size
     }
 
     @Test
     fun `지연 순열의 크기`() {
-        lazy().size shouldBeEqualTo expectedList.size
+        lazy() shouldHaveSize expectedList.size
     }
 }

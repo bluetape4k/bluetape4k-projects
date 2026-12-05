@@ -316,7 +316,7 @@ fun `child defined same name classes stay isolated by loader identity`() {
     val resolver = ProtobufMessageClassResolver()
     val firstType = resolver.resolve(target.name, first)
     val secondType = resolver.resolve(target.name, second)
-    (firstType === secondType) shouldBeEqualTo false
+    (firstType === secondType).shouldBeFalse()
     firstType.classLoader shouldBeEqualTo first
     secondType.classLoader shouldBeEqualTo second
 }
@@ -331,7 +331,7 @@ fun `loader bucket cap and stale key cleanup are deterministic`() {
     )
     resolver.cacheSizeForTest(loader) shouldBeEqualTo 1
     val buckets = resolver.loaderBucketCountForTest()
-    resolver.clearAndEnqueueLoaderKeyForTest(loader) shouldBeEqualTo true
+    resolver.clearAndEnqueueLoaderKeyForTest(loader).shouldBeTrue()
     resolver.expungeStaleLoadersForTest()
     resolver.loaderBucketCountForTest() shouldBeEqualTo buckets - 1
 }
@@ -423,7 +423,7 @@ class MessageSupportByteBufferTest {
             target.order() shouldBeEqualTo originalOrder
             val actual = ByteArray(written)
             target.duplicate().apply { position(3); limit(3 + written) }.get(actual)
-            actual.contentEquals(wire) shouldBeEqualTo true
+            actual.contentEquals(wire).shouldBeTrue()
         }
     }
 
@@ -434,7 +434,7 @@ class MessageSupportByteBufferTest {
             target.position() shouldBeEqualTo wire.size
             val actual = ByteArray(wire.size)
             target.duplicate().flip().get(actual)
-            actual.contentEquals(wire) shouldBeEqualTo true
+            actual.contentEquals(wire).shouldBeTrue()
         }
     }
 
@@ -674,7 +674,7 @@ class ProtobufSerializerByteBufferTest {
                 serializer.serializeTo(message, target) shouldBeEqualTo wire.size
                 val actual = ByteArray(wire.size)
                 target.duplicate().apply { position(5); limit(5 + wire.size) }.get(actual)
-                actual.contentEquals(wire) shouldBeEqualTo true
+                actual.contentEquals(wire).shouldBeTrue()
             }
         }
     }
@@ -758,7 +758,7 @@ class ProtobufSerializerByteBufferTest {
             target.position() shouldBeEqualTo bytes.size
             val source = target.duplicate().apply { flip() }
             val targetBytes = ByteArray(source.remaining()).also { source.duplicate().get(it) }
-            targetBytes.contentEquals(bytes) shouldBeEqualTo true
+            targetBytes.contentEquals(bytes).shouldBeTrue()
             trusted.deserializeFrom<FallbackValue>(source) shouldBeEqualTo value
         }
     }
@@ -967,10 +967,10 @@ fun `allowlist rejection preserves the historical wrapper and cause depth`() {
         val failure = assertFailsWith<BinarySerializationException> { invoke() }
         failure.message shouldBeEqualTo "Fail to deserialize. bytesSize=${blocked.size}"
         val security = failure.causeAt(1)
-        (security is SecurityException) shouldBeEqualTo true
+        (security is SecurityException).shouldBeTrue()
         security.message.orEmpty()
-            .startsWith("Blocked Protobuf deserialization: Untrusted Protobuf class:") shouldBeEqualTo true
-        (failure.causeAt(2) is IllegalArgumentException) shouldBeEqualTo true
+            .startsWith("Blocked Protobuf deserialization: Untrusted Protobuf class:").shouldBeTrue()
+        (failure.causeAt(2) is IllegalArgumentException).shouldBeTrue()
     }
 }
 ```
@@ -1027,8 +1027,8 @@ fun `strict compatibility failures keep the same two entrypoint cause chain`() {
         )
         failures.forEach { failure ->
             failure.message shouldBeEqualTo "Fail to deserialize. bytesSize=${bytes.size}"
-            (failure.causeAt(1) is SecurityException) shouldBeEqualTo true
-            originalType.isInstance(failure.causeAt(2)) shouldBeEqualTo true
+            (failure.causeAt(1) is SecurityException).shouldBeTrue()
+            originalType.isInstance(failure.causeAt(2)).shouldBeTrue()
         }
     }
 }
@@ -1047,11 +1047,11 @@ fun `class loading Errors are terminal and never reach fallback`() {
             val byteArrayFailure = assertFailsWith<BinarySerializationException> {
                 serializer.deserialize<TestMessage>(bytes)
             }
-            (byteArrayFailure.cause === sentinel) shouldBeEqualTo true
+            (byteArrayFailure.cause === sentinel).shouldBeTrue()
             val bufferFailure = assertFailsWith<LinkageError> {
                 serializer.deserializeFrom<TestMessage>(ByteBuffer.wrap(bytes))
             }
-            (bufferFailure === sentinel) shouldBeEqualTo true
+            (bufferFailure === sentinel).shouldBeTrue()
         }
         fallback.deserializeCalls shouldBeEqualTo 0
     }
@@ -1133,8 +1133,8 @@ fun `trusted fallback backend failure keeps the same two entrypoint cause chain`
         }
 
         failure.message shouldBeEqualTo "Fail to deserialize. bytesSize=${bytes.size}"
-        (failure.causeAt(1) is BinarySerializationException) shouldBeEqualTo true
-        (failure.causeAt(2) === backendFailure) shouldBeEqualTo true
+        (failure.causeAt(1) is BinarySerializationException).shouldBeTrue()
+        (failure.causeAt(2) === backendFailure).shouldBeTrue()
     }
 }
 ```
@@ -1464,7 +1464,7 @@ fun `allowlisted non message class never reaches fallback`() {
     val input = Unpooled.wrappedBuffer(bytes)
     try {
         assertFailsWith<SecurityException> { codec.valueDecoder.decode(input, State()) }
-        fallback.seen shouldBeEqualTo null
+        fallback.seen.shouldBeNull()
     } finally {
         input.release()
     }
@@ -1520,9 +1520,9 @@ fun `hostile trusted fallback cannot escape or leak its isolated input`() {
                 codec.valueDecoder.decode(callerInput, State())
             }
             if (behavior == HostileBehavior.THROW_AFTER_RETAIN) {
-                (failure === fallback.sentinel) shouldBeEqualTo true
+                (failure === fallback.sentinel).shouldBeTrue()
             } else {
-                (failure is SecurityException) shouldBeEqualTo true
+                (failure is SecurityException).shouldBeTrue()
             }
             fallback.calls shouldBeEqualTo 1
             fallback.seen!!.refCnt() shouldBeEqualTo 0
@@ -1565,7 +1565,7 @@ fun `cleanup failure is suppressed without replacing the operation failure`() {
         releaseOwnedBuffer(owned, operationFailure)
 
         operationFailure.suppressed.size shouldBeEqualTo 1
-        (operationFailure.suppressed.single() === cleanupFailure) shouldBeEqualTo true
+        (operationFailure.suppressed.single() === cleanupFailure).shouldBeTrue()
         owned.refCnt() shouldBeEqualTo 1
     } finally {
         owned.forceReleaseDelegate()

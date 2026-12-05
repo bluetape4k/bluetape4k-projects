@@ -82,13 +82,12 @@ class TinkEncryptorTest: AbstractTinkTest() {
 
     @RepeatedTest(REPEAT_SIZE)
     fun `모든 AEAD encryptor 변형 라운드트립`() {
-        val encryptors =
-            listOf(
-                TinkEncryptors.AES256_GCM,
-                TinkEncryptors.AES128_GCM,
-                TinkEncryptors.CHACHA20_POLY1305,
-                TinkEncryptors.XCHACHA20_POLY1305,
-            )
+        val encryptors = listOf(
+            TinkEncryptors.AES256_GCM,
+            TinkEncryptors.AES128_GCM,
+            TinkEncryptors.CHACHA20_POLY1305,
+            TinkEncryptors.XCHACHA20_POLY1305,
+        )
         val plaintext = faker.lorem().paragraph()
 
         encryptors.forEach { encryptor ->

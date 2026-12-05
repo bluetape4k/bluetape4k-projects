@@ -19,8 +19,8 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.toJavaDuration
 
+@EnabledForJreRange(min = JRE.JAVA_21)
 class VirtualFutureTest {
 
     companion object: KLogging()
@@ -46,10 +46,10 @@ class VirtualFutureTest {
 
         // 1초 작업에 대해 500ms 대기 후 TimeoutException 발생
         assertFailsWith<TimeoutException> {
-            vfuture.await(500.milliseconds.toJavaDuration()) shouldBeEqualTo 42
+            vfuture.await(500.milliseconds) shouldBeEqualTo 42
         }
 
-        vfuture.await(2.seconds.toJavaDuration()) shouldBeEqualTo 42
+        vfuture.await(2.seconds) shouldBeEqualTo 42
     }
 
     @Test

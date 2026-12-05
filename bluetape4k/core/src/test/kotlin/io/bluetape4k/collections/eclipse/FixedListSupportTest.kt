@@ -1,8 +1,9 @@
 package io.bluetape4k.collections.eclipse
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -17,8 +18,8 @@ class FixedListSupportTest: AbstractCollectionTest() {
     fun `빈 FixedSizeList 생성`() {
         val emptyList = emptyFixedSizeList<String>()
 
-        emptyList.isEmpty.shouldBeTrue()
-        emptyList.size shouldBeEqualTo 0
+        emptyList.shouldBeEmpty()
+        emptyList shouldHaveSize 0
     }
 
     @Test
@@ -31,7 +32,7 @@ class FixedListSupportTest: AbstractCollectionTest() {
     @Test
     fun `초기화를 이용하여 FixedSizeList 생성하기`() {
         val list = fixedSizeList(10) { it }
-        list.size shouldBeEqualTo 10
+        list shouldHaveSize 10
         list shouldBeEqualTo fixedSizeListOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)
     }
 

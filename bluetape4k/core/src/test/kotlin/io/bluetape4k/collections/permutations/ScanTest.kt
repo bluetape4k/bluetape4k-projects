@@ -1,12 +1,15 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * scan 누적 테스트
  */
 class ScanTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     @Test
     fun `빈 순열의 scan은 초기값만 포함`() {

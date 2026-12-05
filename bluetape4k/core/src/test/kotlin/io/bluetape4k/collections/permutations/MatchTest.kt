@@ -2,12 +2,17 @@ package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContain
+import io.bluetape4k.assertions.shouldNotContain
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 
 /**
  * anyMatch, allMatch, noneMatch, contains, startsWith 통합 테스트
  */
 class MatchTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     // --- anyMatch ---
 
@@ -103,17 +108,17 @@ class MatchTest: AbstractPermutationTest() {
     @Test
     fun `무한 자연수 순열의 contains`() {
         val naturals = numbers(1)
-        (naturals as List<Int>).contains(17).shouldBeTrue()
-        (naturals.take(1000) as List<Int>).contains(-1).shouldBeFalse()
-        (naturals.take(1000) as List<Int>).contains(0).shouldBeFalse()
+        (naturals as List<Int>) shouldContain 17
+        (naturals.take(1000) as List<Int>) shouldNotContain -1
+        (naturals.take(1000) as List<Int>) shouldNotContain 0
     }
 
     @Test
     fun `소수 순열의 contains`() {
         val primeSeq = primes()
-        (primeSeq.take(10) as List<Int>).contains(29).shouldBeTrue()
-        (primeSeq as List<Int>).contains(997).shouldBeTrue()
-        (primeSeq.take(1000) as List<Int>).contains(4).shouldBeFalse()
+        (primeSeq.take(10) as List<Int>) shouldContain 29
+        (primeSeq as List<Int>) shouldContain 997
+        (primeSeq.take(1000) as List<Int>) shouldNotContain 4
     }
 
     // --- startsWith ---

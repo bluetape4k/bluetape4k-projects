@@ -1,12 +1,13 @@
 package io.bluetape4k.coroutines
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBe
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBe
 import io.bluetape4k.assertions.shouldNotBeNull
-import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.junit5.coroutines.SuspendedJobTester
 import io.bluetape4k.junit5.coroutines.runSuspendDefault
 import io.bluetape4k.junit5.coroutines.runSuspendIO
@@ -15,47 +16,39 @@ import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.trace
 import io.bluetape4k.utils.Runtimex
-import kotlinx.coroutines.async
-import kotlinx.coroutines.asContextElement
-import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Delay
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.InternalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.DisposableHandle
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
-import kotlin.coroutines.CoroutineContext
 import org.junit.jupiter.api.Test
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 
 class SuspendLazyTest {
 
@@ -272,8 +265,8 @@ class SuspendLazyTest {
         val source = CompletableDeferred<Int>()
         val neverCompletes = suspendLazy { source.await() }
 
-        nullValue.getUntilOrNull(1.seconds) shouldBeEqualTo null
-        neverCompletes.getUntilOrNull(100.milliseconds) shouldBeEqualTo null
+        nullValue.getUntilOrNull(1.seconds).shouldBeNull()
+        neverCompletes.getUntilOrNull(100.milliseconds).shouldBeNull()
         source.isCancelled.shouldBeFalse()
         source.complete(TEST_NUMBER).shouldBeTrue()
         neverCompletes() shouldBeEqualTo TEST_NUMBER
@@ -298,7 +291,7 @@ class SuspendLazyTest {
 
         val cancelled = Job().apply { cancel(CancellationException("caller stopped")) }
         assertFailsWith<CancellationException> {
-            kotlinx.coroutines.withContext(cancelled) {
+            withContext(cancelled) {
                 lazyValue.getUntil(1.seconds)
             }
         }
@@ -391,7 +384,6 @@ class SuspendLazyTest {
         finished.await(5, TimeUnit.SECONDS).shouldBeTrue()
     }
 
-    @OptIn(InternalCoroutinesApi::class)
     private class CountingDelayDispatcher: CoroutineDispatcher(), Delay {
         val timeoutSchedules = AtomicInteger()
 
@@ -412,8 +404,6 @@ class SuspendLazyTest {
             return DisposableHandle { }
         }
     }
-
-
 
 
 }

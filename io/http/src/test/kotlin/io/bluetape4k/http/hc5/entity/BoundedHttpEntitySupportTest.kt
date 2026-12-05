@@ -1,6 +1,7 @@
 package io.bluetape4k.http.hc5.entity
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
@@ -43,8 +44,8 @@ class BoundedHttpEntitySupportTest {
     fun `null entity는 empty로 정규화한다`() {
         val entity: HttpEntity? = null
 
-        entity.readBodyBytes(maxBytes = 0).isEmpty().shouldBeTrue()
-        entity.readBodyString(maxBytes = 4) shouldBeEqualTo ""
+        entity.readBodyBytes(maxBytes = 0).shouldBeEmpty()
+        entity.readBodyString(maxBytes = 4).shouldBeEmpty()
     }
 
     @Test
@@ -213,7 +214,7 @@ class BoundedHttpEntitySupportTest {
         }
 
         actual shouldBeSameInstanceAs shared
-        actual.suppressed.isEmpty().shouldBeTrue()
+        actual.suppressed.shouldBeEmpty()
     }
 
     @Test

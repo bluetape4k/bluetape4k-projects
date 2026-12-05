@@ -39,7 +39,7 @@ class ExecutorSupportTest {
     fun `withWorkStealingPool 다중 태스크는 호출자를 블로킹하지 않는다`() {
         val taskStarted = CountDownLatch(1)
         val releaseTask = CountDownLatch(1)
-        val invocation = CompletableFuture.supplyAsync {
+        val invocation = futureOf {
             withWorkStealingPool(
                 parallelism = 1,
                 tasks = listOf {
@@ -56,13 +56,13 @@ class ExecutorSupportTest {
             invocation.isDone.shouldBeTrue()
 
             result = invocation.get(1.seconds)
-            result?.isDone.shouldBeFalse()
+            result.isDone.shouldBeFalse()
         } finally {
             releaseTask.countDown()
             if (result == null) {
                 result = invocation.get(1.seconds)
             }
-            result?.get(1.seconds)
+            result.get(1.seconds)
         }
     }
 
@@ -71,7 +71,7 @@ class ExecutorSupportTest {
         val taskStarted = CountDownLatch(1)
         val taskInterrupted = CountDownLatch(1)
         val releaseTask = CountDownLatch(1)
-        val invocation = CompletableFuture.supplyAsync {
+        val invocation = futureOf {
             withWorkStealingPool(
                 parallelism = 1,
                 tasks = listOf {
@@ -93,9 +93,9 @@ class ExecutorSupportTest {
             invocation.isDone.shouldBeTrue()
 
             result = invocation.get(1.seconds)
-            result?.cancel(true).shouldBeTrue()
+            result.cancel(true).shouldBeTrue()
             taskInterrupted.await(1.seconds).shouldBeTrue()
-            result?.isCancelled.shouldBeTrue()
+            result.isCancelled.shouldBeTrue()
         } finally {
             releaseTask.countDown()
             if (!invocation.isDone) {

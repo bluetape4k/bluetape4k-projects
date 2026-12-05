@@ -1,6 +1,7 @@
 package io.bluetape4k.examples.ktor.observability
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.ktor.observability.join
@@ -44,7 +45,7 @@ class ObservabilityKtorApplicationTest {
         val body = response.decodeJsonBody<OrderEventResponse>()
         body.orderId shouldBeEqualTo "order-1"
         body.eventType shouldBeEqualTo "order.accepted"
-        body.correlationPresent shouldBeEqualTo true
+        body.correlationPresent.shouldBeTrue()
         body.status shouldBeEqualTo "accepted"
     }
 
@@ -83,7 +84,7 @@ class ObservabilityKtorApplicationTest {
             val spans = tracing.spanExporter.finishedSpanItems
             spans shouldHaveSize 1
             spans[0].kind shouldBeEqualTo SpanKind.SERVER
-            spans[0].attributes[CORRELATION_PRESENT_KEY] shouldBeEqualTo true
+            spans[0].attributes[CORRELATION_PRESENT_KEY].shouldBeTrue()
             spans[0].attributes[CORRELATION_ID_KEY] shouldBeEqualTo "REQ_789Injectedraw"
         }
     }

@@ -60,7 +60,7 @@ class VertxClientTest: AbstractClientTest() {
 
             latch.await(2.seconds).shouldBeTrue()
             val error = errorRef.get()
-            (error is IllegalStateException) shouldBeEqualTo true
+            (error is IllegalStateException).shouldBeTrue()
             error?.message shouldContain "must not be called from a Vert.x event loop thread"
         } finally {
             client.close()

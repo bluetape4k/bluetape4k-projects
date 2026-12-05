@@ -3,6 +3,7 @@ package io.bluetape4k.testcontainers.storage
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import java.util.concurrent.CountDownLatch
@@ -149,7 +150,7 @@ class OwnedRedisRuntimeTest {
         }
 
         System.getProperty(hostKey) shouldBeEqualTo "previous-host"
-        System.getProperty(portKey) shouldBeEqualTo null
+        System.getProperty(portKey).shouldBeNull()
         System.getProperty(urlKey) shouldBeEqualTo "redis://previous-host:6379"
         System.clearProperty(hostKey)
         System.clearProperty(urlKey)

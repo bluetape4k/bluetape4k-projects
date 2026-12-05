@@ -1,6 +1,8 @@
 package io.bluetape4k.collections.eclipse
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.collections.AbstractCollectionTest
 import io.bluetape4k.logging.KLogging
@@ -23,8 +25,8 @@ class SortedSetSupportTest: AbstractCollectionTest() {
     fun `빈 MutableSortedSet 생성`() {
         val emptySet = emptyMutableSortedSet<String>()
 
-        emptySet.isEmpty.shouldBeTrue()
-        emptySet.size shouldBeEqualTo 0
+        emptySet.shouldBeEmpty()
+        emptySet shouldHaveSize 0
     }
 
     @Test
@@ -36,7 +38,7 @@ class SortedSetSupportTest: AbstractCollectionTest() {
     }
 
     private fun verifyUnifiedSet(set: MutableSortedSet<Char>) {
-        set.size shouldBeEqualTo 3
+        set shouldHaveSize 3
         set shouldBeEqualTo immutableSortedSetOf('a', 'b', 'c')
     }
 

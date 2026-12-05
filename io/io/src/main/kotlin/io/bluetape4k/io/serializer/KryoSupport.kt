@@ -3,7 +3,7 @@ package io.bluetape4k.io.serializer
 import com.esotericsoftware.kryo.Kryo
 import com.esotericsoftware.kryo.io.Input
 import com.esotericsoftware.kryo.io.Output
-import kotlinx.coroutines.coroutineScope
+import io.bluetape4k.concurrent.futureOf
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -115,7 +115,7 @@ inline fun <T> withKryoInput(
 inline fun <T: Any> withKryoAsync(
     crossinline func: Kryo.() -> T?,
 ): CompletableFuture<T?> {
-    return CompletableFuture.supplyAsync {
+    return futureOf {
         val kryo = KryoProvider.obtainKryo()
         try {
             func(kryo)
@@ -147,10 +147,10 @@ inline fun <T: Any> withKryoAsync(
  */
 suspend inline fun <T: Any> withKryoSuspending(
     crossinline func: suspend Kryo.() -> T?,
-): T? = coroutineScope {
+): T? {
     val kryo = KryoProvider.obtainKryo()
 
-    try {
+    return try {
         func(kryo)
     } finally {
         KryoProvider.releaseKryo(kryo)

@@ -235,19 +235,19 @@ class AvroSerializerByteBufferContractTest {
         sourcePolicyCases().forEach { (name, expectedBytes, source) ->
             val reflect = ReflectFake()
             assertSourcePreserved("reflect $name", source) {
-                reflect.deserializeFrom(it, String::class.java) shouldBeEqualTo null
+                reflect.deserializeFrom(it, String::class.java).shouldBeNull()
             }
             reflect.received shouldContentEqual expectedBytes
 
             val generic = GenericFake()
             assertSourcePreserved("generic $name", source) {
-                generic.deserializeFrom(SCHEMA, it) shouldBeEqualTo null
+                generic.deserializeFrom(SCHEMA, it).shouldBeNull()
             }
             generic.received shouldContentEqual expectedBytes
 
             val specific = SpecificFake()
             assertSourcePreserved("specific $name", source) {
-                specific.deserializeFrom(it, Employee::class.java) shouldBeEqualTo null
+                specific.deserializeFrom(it, Employee::class.java).shouldBeNull()
             }
             specific.received shouldContentEqual expectedBytes
 

@@ -113,7 +113,7 @@ class NearJCacheConfigBuilderTest {
         val config = nearJCacheConfig<String, String> { }
 
         config.cacheName.shouldNotBeBlank()
-        config.isSynchronous shouldBeEqualTo false
+        config.isSynchronous.shouldBeFalse()
         config.syncRemoteTimeout shouldBeEqualTo NearJCacheConfig.DEFAULT_SYNC_REMOTE_TIMEOUT
     }
 
@@ -126,7 +126,7 @@ class NearJCacheConfigBuilderTest {
         }
 
         config.cacheName shouldBeEqualTo "test-cache"
-        config.isSynchronous shouldBeEqualTo true
+        config.isSynchronous.shouldBeTrue()
         config.syncRemoteTimeout shouldBeEqualTo 1000L
     }
 }

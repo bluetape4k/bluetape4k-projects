@@ -1,6 +1,7 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.logging.KLogging
+import kotlin.math.sqrt
 
 /**
  * Permutation 테스트를 위한 추상 기반 클래스입니다.
@@ -38,7 +39,7 @@ abstract class AbstractPermutationTest {
 
     protected fun loremIpsum(): Array<String> {
         return "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi id metus at ligula convallis imperdiet. "
-            .lowercase().split("[ \\.,]+".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
+            .lowercase().split("[ .,]+".toRegex()).dropLastWhile { it.isEmpty() }.toTypedArray()
     }
 }
 
@@ -60,7 +61,7 @@ private fun nextPrimeAfter(after: Int): Int {
 }
 
 private fun isPrime(candidate: Int): Boolean {
-    val max = Math.sqrt(candidate.toDouble()).toInt()
+    val max = sqrt(candidate.toDouble()).toInt()
     for (div in 2..max) {
         if (candidate % div == 0) {
             return false

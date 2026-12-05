@@ -1,8 +1,10 @@
 package io.bluetape4k.concurrent
 
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.assertions.shouldNotBeEqualTo
+import io.bluetape4k.assertions.shouldStartWith
 import io.bluetape4k.concurrent.virtualthread.VirtualFuture
 import io.bluetape4k.concurrent.virtualthread.virtualFuture
 import io.bluetape4k.junit5.concurrency.MultithreadingTester
@@ -70,8 +72,8 @@ class FutureSupportTest {
         val watcher = future.getterThread.get()
 
         watcher.isVirtual.shouldBeTrue()
-        watcher.name.startsWith("future-wrapper-").shouldBeTrue()
-        (watcher.name == "future-wrapper").shouldBeFalse()
+        watcher.name shouldStartWith "future-wrapper-"
+        watcher.name shouldNotBeEqualTo "future-wrapper"
 
         future.complete("value")
         completableFuture.get(1.seconds) shouldBeEqualTo "value"
@@ -145,7 +147,7 @@ class FutureSupportTest {
         }.map { it.asCompletableFuture() }
 
         val results = futures.sequence().get()
-        results.size shouldBeEqualTo ITEM_COUNT
+        results shouldHaveSize ITEM_COUNT
     }
 
     @Test
@@ -196,7 +198,7 @@ class FutureSupportTest {
             .workers(Runtimex.availableProcessors * 2)
             .rounds(Runtimex.availableProcessors * 2 * ITEM_COUNT / 4)
             .add {
-                val task = this@runSuspendDefault.async(Dispatchers.Default) {
+                val task = this.async(Dispatchers.Default) {
                     delay(Random.nextLong(DELAY_TIME).milliseconds)
                     counter.incrementAndGet()
                 }

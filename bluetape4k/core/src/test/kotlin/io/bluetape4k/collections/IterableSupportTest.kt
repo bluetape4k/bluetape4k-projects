@@ -3,8 +3,10 @@ package io.bluetape4k.collections
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContainAll
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.collections.eclipse.fastList
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
@@ -114,8 +116,8 @@ class IterableSupportTest {
         emptyList<Any?>().asByteArray().contentEquals(byteArrayOf()).shouldBeTrue()
 
         val mixed = listOf(1, "a").asArray<String>()
-        mixed.size shouldBeEqualTo 2
-        mixed[0] shouldBeEqualTo null
+        mixed shouldHaveSize 2
+        mixed[0].shouldBeNull()
         mixed[1] shouldBeEqualTo "a"
     }
 
@@ -133,7 +135,7 @@ class IterableSupportTest {
         count shouldBeEqualTo 1
 
         val forEachResults = listOf(1, 0).forEachCatching { 1 / it }
-        forEachResults.size shouldBeEqualTo 2
+        forEachResults shouldHaveSize 2
         forEachResults[0].isSuccess.shouldBeTrue()
         forEachResults[1].isFailure.shouldBeTrue()
 

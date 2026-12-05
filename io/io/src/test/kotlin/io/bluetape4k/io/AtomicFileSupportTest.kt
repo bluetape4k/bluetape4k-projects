@@ -1,17 +1,18 @@
 package io.bluetape4k.io
 
+import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
+import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.concurrent.await
 import io.bluetape4k.concurrent.awaitTermination
 import io.bluetape4k.concurrent.get
 import io.bluetape4k.logging.KLogging
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
+import io.bluetape4k.support.toUtf8Bytes
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -41,8 +42,9 @@ class AtomicFileSupportTest {
             output.write('!'.code)
         }
 
-        assertEquals(first.size + second.size + 1L, written)
-        assertArrayEquals("hello world!".toByteArray(), Files.readAllBytes(target))
+        written shouldBeEqualTo first.size + second.size + 1L
+        Files.readAllBytes(target) shouldContentEqual "hello world!".toUtf8Bytes()
+
         assertNoSiblingTemps(target)
     }
 
@@ -53,7 +55,7 @@ class AtomicFileSupportTest {
 
         target.writeAtomically { it.write("new".toByteArray()) }
 
-        assertEquals("new", Files.readString(target))
+        Files.readString(target) shouldBeEqualTo "new"
         assertNoSiblingTemps(target)
     }
 
@@ -63,29 +65,29 @@ class AtomicFileSupportTest {
         Files.writeString(target, "old")
         val expected = IllegalStateException("callback")
 
-        val actual = assertThrows<IllegalStateException> {
+        val actual = assertFailsWith<IllegalStateException> {
             target.writeAtomically { output ->
                 output.write("partial".toByteArray())
                 throw expected
             }
         }
 
-        assertSame(expected, actual)
-        assertEquals("old", Files.readString(target))
+        actual shouldBeSameInstanceAs expected
+        Files.readString(target) shouldBeEqualTo "old"
         assertNoSiblingTemps(target)
     }
 
     @Test
     fun `빈 receiver와 filesystem root를 거부한다`() {
-        assertThrows<IllegalArgumentException> { Path.of("").writeAtomically {} }
-        assertThrows<IllegalArgumentException> { tempDir.root.writeAtomically {} }
+        assertFailsWith<IllegalArgumentException> { Path.of("").writeAtomically {} }
+        assertFailsWith<IllegalArgumentException> { tempDir.root.writeAtomically {} }
     }
 
     @Test
     fun `후속 실패에서도 자동 생성한 parent는 남는다`() {
         val target = tempDir.resolve("created/parent/result.bin")
 
-        assertThrows<IllegalArgumentException> {
+        assertFailsWith<IllegalArgumentException> {
             target.writeAtomically { throw IllegalArgumentException("reject") }
         }
 
@@ -105,14 +107,14 @@ class AtomicFileSupportTest {
             executor.submit<Long> {
                 target.writeAtomically { output ->
                     entered.countDown()
-                    assertTrue(release.await(5.seconds))
+                    release.await(5.seconds).shouldBeTrue()
                     output.write("payload-$index".toByteArray())
                 }
             }
         }
 
         try {
-            assertTrue(entered.await(5.seconds))
+            entered.await(5.seconds).shouldBeTrue()
             release.countDown()
             futures.forEach { it.get(5.seconds) }
         } finally {
@@ -184,7 +186,7 @@ class AtomicFileSupportTest {
             writers.forEach { it.get(15.seconds) }
             reading.set(false)
             reader.get(5.seconds)
-            assertTrue(partialSizes.isEmpty(), "partial sizes=$partialSizes")
+            partialSizes.shouldBeEmpty()
         } finally {
             reading.set(false)
             executor.shutdownNow()

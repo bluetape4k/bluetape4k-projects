@@ -264,8 +264,9 @@ abstract class AbstractInteropTest {
                 .apply {
                     this.oauthScope = response.oauthScope
                     this.username = response.username
-                    this.payload =
-                        Messages.Payload.newBuilder().setBody(ByteString.copyFrom(ByteArray(RESPONSE_SIZE))).build()
+                    this.payload = Messages.Payload.newBuilder()
+                        .setBody(ByteString.copyFrom(ByteArray(RESPONSE_SIZE)))
+                        .build()
                 }.build()
 
             assertResponse(goldenResponse, response)
@@ -296,8 +297,9 @@ abstract class AbstractInteropTest {
                 .apply {
                     this.oauthScope = response.oauthScope
                     this.username = response.username
-                    this.payload =
-                        Messages.Payload.newBuilder().setBody(ByteString.copyFrom(ByteArray(RESPONSE_SIZE))).build()
+                    this.payload = Messages.Payload.newBuilder()
+                        .setBody(ByteString.copyFrom(ByteArray(RESPONSE_SIZE)))
+                        .build()
                 }.build()
 
             assertResponse(goldenResponse, response)

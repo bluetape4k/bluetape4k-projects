@@ -1,6 +1,8 @@
 package io.bluetape4k.io.benchmark
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeTrue
 import org.junit.jupiter.api.Test
 import org.openjdk.jmh.annotations.Scope
 import org.openjdk.jmh.annotations.State
@@ -18,20 +20,20 @@ class CallerOwnedByteBufferCompressorBenchmarkTest {
 
     @Test
     fun `eligibility matches backend storage capabilities`() {
-        CallerOwnedCompressionDispatch.eligible("lz4", "compress", "heapToDirect") shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.eligible("deflate", "decompress", "directToHeap") shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.eligible("snappy", "compress", "direct") shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.eligible("snappy", "decompress", "direct") shouldBeEqualTo false
-        CallerOwnedCompressionDispatch.eligible("snappy", "compress", "heap") shouldBeEqualTo false
-        CallerOwnedCompressionDispatch.eligible("zstd", "compress", "directToHeap") shouldBeEqualTo false
+        CallerOwnedCompressionDispatch.eligible("lz4", "compress", "heapToDirect").shouldBeTrue()
+        CallerOwnedCompressionDispatch.eligible("deflate", "decompress", "directToHeap").shouldBeTrue()
+        CallerOwnedCompressionDispatch.eligible("snappy", "compress", "direct").shouldBeTrue()
+        CallerOwnedCompressionDispatch.eligible("snappy", "decompress", "direct").shouldBeFalse()
+        CallerOwnedCompressionDispatch.eligible("snappy", "compress", "heap").shouldBeFalse()
+        CallerOwnedCompressionDispatch.eligible("zstd", "compress", "directToHeap").shouldBeFalse()
     }
 
     @Test
     fun `dispatch creates the requested source and target storage`() {
-        CallerOwnedCompressionDispatch.source("heap", byteArrayOf(1)).isDirect shouldBeEqualTo false
-        CallerOwnedCompressionDispatch.source("direct", byteArrayOf(1)).isDirect shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.target("heapToDirect", 1).isDirect shouldBeEqualTo true
-        CallerOwnedCompressionDispatch.target("directToHeap", 1).isDirect shouldBeEqualTo false
+        CallerOwnedCompressionDispatch.source("heap", byteArrayOf(1)).isDirect.shouldBeFalse()
+        CallerOwnedCompressionDispatch.source("direct", byteArrayOf(1)).isDirect.shouldBeTrue()
+        CallerOwnedCompressionDispatch.target("heapToDirect", 1).isDirect.shouldBeTrue()
+        CallerOwnedCompressionDispatch.target("directToHeap", 1).isDirect.shouldBeFalse()
     }
 
     @Test
@@ -72,13 +74,13 @@ class CallerOwnedByteBufferCompressorBenchmarkTest {
         methods.forEach { method ->
             val body = measuredBody(source, method)
             listOf("allocate(", "allocateDirect(", "wrap(", "ByteArray(", ".copy", ".slice(").forEach { token ->
-                body.contains(token) shouldBeEqualTo false
+                body.contains(token).shouldBeFalse()
             }
         }
-        measuredBody(source, "compressByteBufferBaseline").contains("limit(plainLimit)") shouldBeEqualTo true
-        measuredBody(source, "compressCallerOwned").contains("limit(compressedTargetLimit)") shouldBeEqualTo true
-        measuredBody(source, "decompressByteBufferBaseline").contains("limit(compressedLimit)") shouldBeEqualTo true
-        measuredBody(source, "decompressCallerOwned").contains("resetCallerOwned()") shouldBeEqualTo true
+        measuredBody(source, "compressByteBufferBaseline").contains("limit(plainLimit)").shouldBeTrue()
+        measuredBody(source, "compressCallerOwned").contains("limit(compressedTargetLimit)").shouldBeTrue()
+        measuredBody(source, "decompressByteBufferBaseline").contains("limit(compressedLimit)").shouldBeTrue()
+        measuredBody(source, "decompressCallerOwned").contains("resetCallerOwned()").shouldBeTrue()
     }
 
     private fun measuredBody(source: String, method: String): String {

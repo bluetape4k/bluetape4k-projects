@@ -131,8 +131,7 @@ inline fun <V> futureWithTimeout(
     timeoutMillis: Long = 1000L,
     crossinline block: () -> V,
 ): CompletableFuture<V> =
-    CompletableFuture
-        .supplyAsync({ block() }, virtualThreadExecutor)
+    futureOf(virtualThreadExecutor) { block() }
         .orTimeout(timeoutMillis.coerceAtLeast(10L), TimeUnit.MILLISECONDS)
 
 

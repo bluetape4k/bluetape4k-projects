@@ -6,6 +6,7 @@ import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBe
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.avro.TestMessageProvider
@@ -178,7 +179,7 @@ class DefaultAvroSerializerByteBufferTest {
         }
 
         target.position() shouldBeEqualTo 9
-        rendered.get() shouldBeEqualTo false
+        rendered.get().shouldBeFalse()
     }
 
     @Test

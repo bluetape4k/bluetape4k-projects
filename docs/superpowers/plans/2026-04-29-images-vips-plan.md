@@ -749,7 +749,7 @@ JVipsRuntime.nativeRuntime = testAdapter  // inject before concurrent calls
 ```
 
 Test: launch 10 coroutines simultaneously calling `JVipsRuntime.init()`. After all complete:
-- `initCount.get() shouldBeEqualTo 1` — called exactly once - `JVipsRuntime.isInitialized shouldBeEqualTo true`
+- `initCount.get() shouldBeEqualTo 1` — called exactly once - `JVipsRuntime.isInitialized.shouldBeTrue()`
 NOT `@Tag("vips-required")` — no real libvips needed. ⚠️ Restore `DefaultJVipsNativeRuntime` in `@AfterEach` (or use `@BeforeEach` reset) to prevent state bleed between tests.
 
 -

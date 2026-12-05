@@ -1,6 +1,7 @@
 package io.bluetape4k.collections.permutations
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.util.*
 import java.util.stream.Stream
@@ -9,6 +10,8 @@ import java.util.stream.Stream
  * Stream 변환 테스트
  */
 class StreamTest: AbstractPermutationTest() {
+
+    companion object: KLogging()
 
     private val expectedElements = listOf(5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
     private val expectedElementAsString = listOf("5", "6", "7", "8", "9", "10", "11", "12", "13", "14")

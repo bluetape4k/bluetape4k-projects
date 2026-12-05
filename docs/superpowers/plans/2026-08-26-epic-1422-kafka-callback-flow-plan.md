@@ -164,7 +164,7 @@ fun `collector cancellation rethrows CancellationException and closes producer o
     val cancellation = assertFailsWith<CancellationException> { task.await() }
 
     producer.closeCount.get() shouldBeEqualTo 1
-    producer.pendingSend.isCancelled shouldBeEqualTo true
+    producer.pendingSend.isCancelled.shouldBeTrue()
     producer.cancelledPendingSends() shouldBeEqualTo 1
     producer.fireLateCallback()
     producer.callbackCount.get() shouldBeEqualTo 0
@@ -295,7 +295,7 @@ fun `callback drain timeout cancels pending sends and preserves timeout cause`()
 
     error::class shouldBeEqualTo TimeoutCancellationException::class
     producer.closeCount.get() shouldBeEqualTo 1
-    producer.pendingSend.isCancelled shouldBeEqualTo true
+    producer.pendingSend.isCancelled.shouldBeTrue()
     producer.cancelledPendingSends() shouldBeEqualTo 1
 }
 ```

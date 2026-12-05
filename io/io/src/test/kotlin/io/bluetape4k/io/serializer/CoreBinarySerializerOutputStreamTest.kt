@@ -145,7 +145,7 @@ class CoreBinarySerializerOutputStreamTest {
                 if (failure !is IOException) {
                     actual shouldBeSameInstanceAs failure
                 }
-                borrowed.outputStream shouldBeEqualTo null
+                borrowed.outputStream.shouldBeNull()
             }
 
             val target = RecordingOutputStream()

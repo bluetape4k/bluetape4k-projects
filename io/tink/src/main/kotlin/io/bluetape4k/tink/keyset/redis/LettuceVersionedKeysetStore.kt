@@ -6,6 +6,7 @@ import com.google.crypto.tink.RegistryConfiguration
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.support.requireNotBlank
+import io.bluetape4k.support.requireNotNull
 import io.bluetape4k.tink.keyset.VersionedKeysetHandle
 import io.bluetape4k.tink.keyset.VersionedKeysetStore
 import io.bluetape4k.tink.keyset.keysetHandleOf
@@ -50,13 +51,13 @@ class LettuceVersionedKeysetStore(
     override fun current(): VersionedKeysetHandle {
         val activeVersion = commands.get(activeVersionKey)?.toLongOrNull()
         if (activeVersion != null) {
-            return requireNotNull(find(activeVersion)) { "Missing keyset for activeVersion=$activeVersion" }
+            return find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
         }
 
         return withLock { token ->
             val reloadedVersion = commands.get(activeVersionKey)?.toLongOrNull()
             if (reloadedVersion != null) {
-                requireNotNull(find(reloadedVersion)) { "Missing keyset for activeVersion=$reloadedVersion" }
+                find(reloadedVersion).requireNotNull { "Missing keyset for activeVersion=$reloadedVersion" }
             } else {
                 val initial = newVersionedKeyset(1L)
                 persist(initial, activate = true, lockToken = token)
@@ -92,7 +93,7 @@ class LettuceVersionedKeysetStore(
             // 순차적으로 rotate하는 것을 막아 "한 due window당 한 번"만 회전하게 한다.
             val activeVersion = commands.get(activeVersionKey)?.toLongOrNull()
             val current = if (activeVersion != null) {
-                requireNotNull(find(activeVersion)) { "Missing keyset for activeVersion=$activeVersion" }
+                find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
             } else {
                 val initial = newVersionedKeyset(1L)
                 persist(initial, activate = true, lockToken = token)

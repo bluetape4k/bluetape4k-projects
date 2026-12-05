@@ -5,8 +5,8 @@ import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldContainSame
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
-import io.bluetape4k.collections.eclipse.emptyFastList
 import io.bluetape4k.collections.eclipse.fastList
 import io.bluetape4k.collections.eclipse.fastListOf
 import io.bluetape4k.logging.KLogging
@@ -17,9 +17,8 @@ class CollectionSupportTest {
 
     companion object: KLogging()
 
-    private val emptyList = emptyFastList<Int>()
-    private val tenList = fastList(10) { it + 1 }
-
+    private val emptyList = emptyList<Int>()
+    private val tenList = List(10) { it + 1 }
 
     @Test
     fun `last or null`() {
@@ -31,10 +30,10 @@ class CollectionSupportTest {
     fun `item prepend to list`() {
         val list = fastListOf<Int>()
         3.prependTo(list)
-        list.size shouldBeEqualTo 1
+        list shouldHaveSize 1
 
         5.prependTo(list)
-        list.size shouldBeEqualTo 2
+        list shouldHaveSize 2
         list shouldContainSame listOf(5, 3)
     }
 
@@ -44,7 +43,7 @@ class CollectionSupportTest {
 
         list.prepend(-1)
 
-        list.size shouldBeEqualTo 11
+        list shouldHaveSize 11
         list.first() shouldBeEqualTo -1
     }
 
@@ -64,8 +63,10 @@ class CollectionSupportTest {
         list.swap(1, 1)
         list shouldContainSame listOf(3, 2, 1)
 
-        assertFailsWith<IllegalArgumentException> { list.swap(-1, 1) }
-        assertFailsWith<IllegalArgumentException> { list.swap(0, 3) }
+        assertFailsWith<IllegalArgumentException> {
+            list.swap(-1, 1) }
+        assertFailsWith<IllegalArgumentException> {
+            list.swap(0, 3) }
     }
 
     @Test
@@ -76,8 +77,8 @@ class CollectionSupportTest {
         origin.padTo(0, 5) shouldBeEqualTo origin
 
         val list = origin.padTo(100, -1)
-        list.size shouldBeEqualTo 100
-        list.filter { it == -1 }.size shouldBeEqualTo 90
+        list shouldHaveSize 100
+        list.filter { it == -1 } shouldHaveSize 90
     }
 
     @Test
@@ -88,8 +89,8 @@ class CollectionSupportTest {
         origin.padTo(0, 11) shouldBeEqualTo origin
 
         val array = origin.padTo(100, -1)
-        array.size shouldBeEqualTo 100
-        array.filter { it == -1 }.size shouldBeEqualTo 90
+        array shouldHaveSize 100
+        array.filter { it == -1 } shouldHaveSize 90
     }
 
     @Test
@@ -98,7 +99,7 @@ class CollectionSupportTest {
         val map = list.eachCount()
         map shouldBeEqualTo mapOf(1 to 1, 2 to 2, 3 to 1)
         map.keys.toList() shouldBeEqualTo listOf(1, 2, 3)
-        emptyList<Int>().eachCount() shouldBeEqualTo emptyMap()
+        emptyList<Int>().eachCount().shouldBeEmpty()
     }
 
     @Test

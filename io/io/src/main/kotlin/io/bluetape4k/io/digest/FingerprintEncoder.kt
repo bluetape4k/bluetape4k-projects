@@ -1,7 +1,8 @@
 package io.bluetape4k.io.digest
 
-import java.nio.charset.StandardCharsets
-import java.util.Base64
+import io.bluetape4k.support.requireNotEmpty
+import io.bluetape4k.support.toUtf8Bytes
+import java.util.*
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -40,11 +41,11 @@ object FingerprintEncoder {
      * 변환한 뒤 전달해야 합니다.
      */
     fun hmacSha256Base64Url(secret: ByteArray, domain: String, vararg fields: String): String {
-        require(secret.isNotEmpty()) { "secret must not be empty" }
+        secret.requireNotEmpty("secret")
 
         val mac = Mac.getInstance(HMAC_SHA256)
         mac.init(SecretKeySpec(secret.copyOf(), HMAC_SHA256))
-        val digest = mac.doFinal(frame(domain, fields).toByteArray(StandardCharsets.UTF_8))
+        val digest = mac.doFinal(frame(domain, fields).toUtf8Bytes())
         return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
     }
 

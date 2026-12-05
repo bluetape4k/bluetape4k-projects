@@ -1532,7 +1532,7 @@ class ExposedUpdateItemWriterTest : AbstractExposedBatchTest() {
 
         transaction(database) {
             val rows = SourceTable.selectAll().toList()
-            rows.none { it[SourceTable.name].endsWith("-updated") } shouldBeEqualTo true
+            rows.none { it[SourceTable.name].endsWith("-updated") }.shouldBeTrue()
         }
     }
 }

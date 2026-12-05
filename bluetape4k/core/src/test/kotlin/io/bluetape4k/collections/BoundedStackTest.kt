@@ -1,12 +1,14 @@
 package io.bluetape4k.collections
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
-import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
+import kotlin.concurrent.thread
 
 class BoundedStackTest {
 
@@ -14,34 +16,44 @@ class BoundedStackTest {
 
     @Test
     fun `maxSize가 0 이하이면 예외 발생`() {
-        assertFailsWith<IllegalArgumentException> { BoundedStack<String>(0) }
-        assertFailsWith<IllegalArgumentException> { BoundedStack<String>(-1) }
+        assertFailsWith<IllegalArgumentException> {
+            BoundedStack<String>(0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            BoundedStack<String>(-1)
+        }
     }
 
     @Test
     fun `빈 스택 상태 확인`() {
         val stack = BoundedStack<String>(4)
 
-        stack.size shouldBeEqualTo 0
-        stack.isEmpty.shouldBeTrue()
+        stack shouldHaveSize 0
+        stack.shouldBeEmpty()
     }
 
     @Test
     fun `빈 스택에서 get 시 IndexOutOfBoundsException 발생`() {
         val stack = BoundedStack<String>(4)
-        assertFailsWith<IndexOutOfBoundsException> { stack[0] }
+        assertFailsWith<IndexOutOfBoundsException> {
+            stack[0]
+        }
     }
 
     @Test
     fun `빈 스택에서 pop 시 NoSuchElementException 발생`() {
         val stack = BoundedStack<String>(4)
-        assertFailsWith<NoSuchElementException> { stack.pop() }
+        assertFailsWith<NoSuchElementException> {
+            stack.pop()
+        }
     }
 
     @Test
     fun `빈 스택에서 peek 시 NoSuchElementException 발생`() {
         val stack = BoundedStack<String>(4)
-        assertFailsWith<NoSuchElementException> { stack.peek() }
+        assertFailsWith<NoSuchElementException> {
+            stack.peek()
+        }
     }
 
     @Test
@@ -49,15 +61,15 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(4)
 
         stack.push("a")
-        stack.size shouldBeEqualTo 1
-        stack.isEmpty.shouldBeFalse()
+        stack shouldHaveSize 1
+        stack.shouldNotBeEmpty()
         stack.peek() shouldBeEqualTo "a"
         stack[0] shouldBeEqualTo "a"
         stack.toList() shouldBeEqualTo listOf("a")
 
         stack.pop() shouldBeEqualTo "a"
-        stack.size shouldBeEqualTo 0
-        stack.isEmpty.shouldBeTrue()
+        stack shouldHaveSize 0
+        stack.shouldBeEmpty()
     }
 
     @Test
@@ -65,18 +77,18 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(4)
 
         stack.pushAll(listOf("a", "b", "c"))
-        stack.size shouldBeEqualTo 3
+        stack shouldHaveSize 3
         stack[0] shouldBeEqualTo "c"
         stack[1] shouldBeEqualTo "b"
         stack[2] shouldBeEqualTo "a"
         stack.toList() shouldBeEqualTo listOf("c", "b", "a")
 
         stack.pop() shouldBeEqualTo "c"
-        stack.size shouldBeEqualTo 2
+        stack shouldHaveSize 2
         stack.pop() shouldBeEqualTo "b"
-        stack.size shouldBeEqualTo 1
+        stack shouldHaveSize 1
         stack.pop() shouldBeEqualTo "a"
-        stack.size shouldBeEqualTo 0
+        stack shouldHaveSize 0
     }
 
     @Test
@@ -84,7 +96,7 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(4)
 
         stack.pushAll(listOf("a", "b", "c", "d", "e", "f"))
-        stack.size shouldBeEqualTo 4
+        stack shouldHaveSize 4
         stack[0] shouldBeEqualTo "f"
         stack.toList() shouldBeEqualTo listOf("f", "e", "d", "c")
     }
@@ -94,7 +106,7 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(4)
 
         stack.pushAll(listOf("a", "b", "c", "d", "e", "f"))
-        for (i in 0 until stack.size) {
+        repeat(stack.size) { i ->
             val old = stack[i]
             val updated = old + "2"
             stack.update(i, updated)
@@ -108,23 +120,23 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(3)
 
         stack.insert(0, "a")
-        stack.size shouldBeEqualTo 1
+        stack shouldHaveSize 1
         stack[0] shouldBeEqualTo "a"
 
         stack.insert(0, "b")
-        stack.size shouldBeEqualTo 2
+        stack shouldHaveSize 2
         stack[0] shouldBeEqualTo "b"
         stack[1] shouldBeEqualTo "a"
 
         stack.insert(0, "c")
-        stack.size shouldBeEqualTo 3
+        stack shouldHaveSize 3
         stack[0] shouldBeEqualTo "c"
         stack[1] shouldBeEqualTo "b"
         stack[2] shouldBeEqualTo "a"
 
         // maxSize 초과 시
         stack.insert(0, "d")
-        stack.size shouldBeEqualTo 3
+        stack shouldHaveSize 3
         stack[0] shouldBeEqualTo "d"
         stack[1] shouldBeEqualTo "c"
         stack[2] shouldBeEqualTo "b"
@@ -151,7 +163,7 @@ class BoundedStackTest {
         stack.pushAll("a", "b")
         stack.insert(2, "x") shouldBeEqualTo "x"
 
-        stack.size shouldBeEqualTo 3
+        stack shouldHaveSize 3
         stack.toList() shouldBeEqualTo listOf("b", "a", "x")
     }
 
@@ -180,8 +192,12 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(3)
         stack.pushAll("a", "b")
 
-        assertFailsWith<IndexOutOfBoundsException> { stack.insert(-1, "x") }
-        assertFailsWith<IndexOutOfBoundsException> { stack.insert(3, "x") }
+        assertFailsWith<IndexOutOfBoundsException> {
+            stack.insert(-1, "x")
+        }
+        assertFailsWith<IndexOutOfBoundsException> {
+            stack.insert(3, "x")
+        }
 
         stack.toList() shouldBeEqualTo listOf("b", "a")
     }
@@ -191,11 +207,11 @@ class BoundedStackTest {
         val stack = BoundedStack<String>(4)
 
         stack.pushAll(listOf("a", "b", "c"))
-        stack.size shouldBeEqualTo 3
+        stack shouldHaveSize 3
 
         stack.clear()
-        stack.size shouldBeEqualTo 0
-        stack.isEmpty.shouldBeTrue()
+        stack shouldHaveSize 0
+        stack.shouldBeEmpty()
     }
 
     @Test
@@ -210,15 +226,14 @@ class BoundedStackTest {
     @RepeatedTest(3)
     fun `동시 push 및 pop - thread safety 검증`() {
         val stack = BoundedStack<Int>(100)
-        val threads = (1..10).map { threadId ->
-            Thread {
+        val threads = List(10) { threadId ->
+            thread {
                 repeat(100) { i ->
                     stack.push(threadId * 1000 + i)
                     if (i % 2 == 0) runCatching { stack.pop() }
                 }
             }
         }
-        threads.forEach { it.start() }
         threads.forEach { it.join() }
         // 예외 없이 완료되면 성공
     }

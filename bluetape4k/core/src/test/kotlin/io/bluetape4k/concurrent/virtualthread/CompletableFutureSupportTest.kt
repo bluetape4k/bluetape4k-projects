@@ -2,9 +2,13 @@ package io.bluetape4k.concurrent.virtualthread
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledForJreRange
+import org.junit.jupiter.api.condition.JRE
 
+@EnabledForJreRange(min = JRE.JAVA_21)
 class CompletableFutureSupportTest {
 
     companion object: KLogging()
@@ -31,7 +35,7 @@ class CompletableFutureSupportTest {
         val future = virtualFutureOf {
             Thread.currentThread().isVirtual
         }
-        future.get() shouldBeEqualTo true
+        future.get().shouldBeTrue()
     }
 
     @Test
@@ -65,7 +69,7 @@ class CompletableFutureSupportTest {
         val future = virtualFutureOfNullable {
             Thread.currentThread().isVirtual
         }
-        future.get() shouldBeEqualTo true
+        future.get().shouldBeTrue()
     }
 
     @Test

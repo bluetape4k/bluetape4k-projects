@@ -1,6 +1,7 @@
 package io.bluetape4k.io.serializer
 
 import io.bluetape4k.logging.KLogging
+import io.bluetape4k.utils.Runtimex
 import org.apache.fory.Fory
 import org.apache.fory.ThreadSafeFory
 import org.apache.fory.config.CompatibleMode
@@ -188,7 +189,7 @@ class ForyBinarySerializer(
                 }
 
         private fun threadSafeForyPoolSize(): Int =
-            maxOf(2, 2 * Runtime.getRuntime().availableProcessors())
+            maxOf(2, 2 * Runtimex.availableProcessors)
     }
 
     /**

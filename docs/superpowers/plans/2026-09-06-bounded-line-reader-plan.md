@@ -118,7 +118,7 @@
       bounded.readLine() shouldBeEqualTo ""
       bounded.readLine() shouldBeEqualTo "cr"
       bounded.readLine() shouldBeEqualTo "final"
-      bounded.readLine() shouldBeEqualTo null
+      bounded.readLine().shouldBeNull()
   }
 
   @Test

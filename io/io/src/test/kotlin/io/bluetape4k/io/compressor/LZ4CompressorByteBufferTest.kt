@@ -3,6 +3,7 @@ package io.bluetape4k.io.compressor
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.logging.KLogging
 import net.jpountz.lz4.LZ4Exception
@@ -79,10 +80,10 @@ class LZ4CompressorByteBufferTest {
                 targetOffset: Int,
                 targetLength: Int,
             ): Int {
-                source.isDirect shouldBeEqualTo true
+                source.isDirect.shouldBeTrue()
                 sourceOffset shouldBeEqualTo 7
                 sourceLength shouldBeEqualTo payload.size
-                target.isDirect shouldBeEqualTo true
+                target.isDirect.shouldBeTrue()
                 targetOffset shouldBeEqualTo targetStart + Int.SIZE_BYTES
                 targetLength shouldBeEqualTo target.remaining() - Int.SIZE_BYTES
                 target.put(targetOffset, 0x01.toByte())
@@ -332,12 +333,12 @@ class LZ4CompressorByteBufferTest {
                 targetOffset: Int,
                 targetLength: Int,
             ): Int {
-                source.isDirect shouldBeEqualTo true
+                source.isDirect.shouldBeTrue()
                 source.position() shouldBeEqualTo 0
                 source.limit() shouldBeEqualTo 2
                 source.capacity() shouldBeEqualTo 2
                 sourceOffset shouldBeEqualTo 0
-                target.isDirect shouldBeEqualTo true
+                target.isDirect.shouldBeTrue()
                 targetOffset shouldBeEqualTo targetStart
                 targetLength shouldBeEqualTo 1
                 target.put(targetOffset, 0x7F.toByte())

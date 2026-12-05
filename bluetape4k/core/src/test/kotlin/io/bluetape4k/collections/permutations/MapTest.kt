@@ -1,8 +1,8 @@
 package io.bluetape4k.collections.permutations
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
-import io.bluetape4k.assertions.shouldBeTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -12,7 +12,7 @@ class MapTest: AbstractPermutationTest() {
 
     @Test
     fun `빈 순열의 map은 빈 순열`() {
-        emptyPermutation<Int>().isEmpty().shouldBeTrue()
+        emptyPermutation<Int>().shouldBeEmpty()
     }
 
     @Test

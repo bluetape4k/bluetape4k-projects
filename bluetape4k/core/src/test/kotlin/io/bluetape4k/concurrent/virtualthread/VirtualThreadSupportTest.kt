@@ -7,11 +7,16 @@ import io.bluetape4k.assertions.shouldNotBeEqualTo
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.warn
+import org.awaitility.kotlin.atMost
 import org.awaitility.kotlin.await
 import org.awaitility.kotlin.until
 import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledForJreRange
+import org.junit.jupiter.api.condition.JRE
+import kotlin.time.Duration.Companion.seconds
 
+@EnabledForJreRange(min = JRE.JAVA_21)
 class VirtualThreadSupportTest: AbstractVirtualThreadTest() {
 
     companion object: KLogging() {
@@ -99,7 +104,9 @@ class VirtualThreadSupportTest: AbstractVirtualThreadTest() {
 
         thread.start()
 
-        await until { thread.state == Thread.State.RUNNABLE || thread.state == Thread.State.TIMED_WAITING }
+        await atMost 3.seconds until {
+            thread.state == Thread.State.RUNNABLE || thread.state == Thread.State.TIMED_WAITING
+        }
 
         // Thread가 시작되었으므로 RUNNABLE or TIMED_WAITING 상태 (Thread.sleep() 때문에)
         thread.state shouldNotBeEqualTo Thread.State.NEW
