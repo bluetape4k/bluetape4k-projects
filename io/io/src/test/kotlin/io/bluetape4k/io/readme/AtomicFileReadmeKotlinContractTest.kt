@@ -1,5 +1,6 @@
 package io.bluetape4k.io.readme
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldContentEqual
@@ -11,7 +12,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
@@ -29,7 +29,7 @@ class AtomicFileReadmeKotlinContractTest {
         val maxPayloadBytes = 8L * 1024
         Files.write(source, ByteArray(maxPayloadBytes.toInt() + 1) { 0x2A })
 
-        assertThrows<IllegalArgumentException> {
+        assertFailsWith<IllegalArgumentException> {
             destination.writeAtomically { output ->
                 Files.newInputStream(source).use { input ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

@@ -2,6 +2,7 @@ package io.bluetape4k.io.serializer
 
 import com.esotericsoftware.kryo.io.Input
 import com.esotericsoftware.kryo.io.Output
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldNotBeEmpty
@@ -11,7 +12,6 @@ import io.bluetape4k.concurrent.get
 import io.bluetape4k.logging.KLogging
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
@@ -163,7 +163,7 @@ class KryoSupportTest {
         // Trigger exception path many times
         repeat(20) {
             val future = withKryoAsync<String> { throw RuntimeException("async error $it") }
-            assertThrows<ExecutionException> { future.get(5.seconds) }
+            assertFailsWith<ExecutionException> { future.get(5.seconds) }
         }
 
         // Pool must not be exhausted — new call still works
@@ -205,7 +205,7 @@ class KryoSupportTest {
         // Wait for user-func's finally to complete (framework's releaseKryo follows immediately after)
         funcCompleted.await(5.seconds)
 
-        assertThrows<CancellationException> {
+        assertFailsWith<CancellationException> {
             future.get()
         }
 
