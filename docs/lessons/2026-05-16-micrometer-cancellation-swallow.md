@@ -72,7 +72,7 @@ io.bluetape4k.micrometer.observation.coroutines.ObservationCoroutinesSupportTest
       catch (e: CancellationException) { cancelled = true; throw e }
   }
   yield(); job.cancel(); job.join()
-  cancelled shouldBeEqualTo true
-  result shouldBeEqualTo null  // Result.failure를 반환하면 안 됨
+  cancelled.shouldBeTrue()
+  result.shouldBeNull()  // Result.failure를 반환하면 안 됨
   ```
   `cancelled == true`와 `result == null`을 모두 assertion해야 전체 contract가 고정된다.

@@ -171,7 +171,7 @@ fun <T> ExecutorService.invokeAny(tasks: Collection<() -> T>, timeout: Duration)
 @Test
 fun `getUntilOrNull returns null at timeout`() = runTest {
     val lazyValue = suspendLazy { delay(1.seconds); 42 }
-    lazyValue.getUntilOrNull(100.milliseconds) shouldBeEqualTo null
+    lazyValue.getUntilOrNull(100.milliseconds).shouldBeNull()
 }
 ```
 

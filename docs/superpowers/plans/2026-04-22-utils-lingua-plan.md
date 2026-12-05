@@ -260,17 +260,17 @@ class UnicodeDetectorTest: AbstractLinguaTest() {
 
     @Test
     fun `containsAny는 한국어 문자를 감지한다`() {
-        unicodeDetector.containsAny("Hello 안녕", Locale.KOREAN) shouldBeEqualTo true
+        unicodeDetector.containsAny("Hello 안녕", Locale.KOREAN).shouldBeTrue()
     }
 
     @Test
     fun `containsAll은 영어 문장만 모두 통과시킨다`() {
-        unicodeDetector.containsAll("What language am I speaking?", Locale.ENGLISH) shouldBeEqualTo true
+        unicodeDetector.containsAll("What language am I speaking?", Locale.ENGLISH).shouldBeTrue()
     }
 
     @Test
     fun `지원하지 않는 locale은 false를 반환한다`() {
-        unicodeDetector.containsAny("مرحبا", Locale.of("ar")) shouldBeEqualTo false
+        unicodeDetector.containsAny("مرحبا", Locale.of("ar")).shouldBeFalse()
     }
 }
 ```

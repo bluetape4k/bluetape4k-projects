@@ -1634,7 +1634,7 @@ class BluetapeWebfluxServerTest {
     @Test
     fun `server starts ping and exports system properties`() {
         val server = BluetapeWebfluxServer.Launcher.bluetapeWebfluxServer
-        server.isRunning shouldBeEqualTo true
+        server.isRunning.shouldBeTrue()
 
         val client = OkHttpClient()
         client.newCall(Request.Builder().url("${server.url}/ping").build()).execute().use {

@@ -154,7 +154,7 @@ utils/images/README.ko.md                                                     # 
     - `data class BlurScore(val score: Double, val threshold: Double)`
     - `val isBlurry: Boolean get() = score < threshold`
     - `companion object { const val DEFAULT_THRESHOLD: Double = 100.0 }` (Pech-Pacheco/PyImageSearch 권장)
-- **완료 기준**: `BlurScore(50.0, 100.0).isBlurry shouldBeEqualTo true` (T13). (DoD §Code 7)
+- **완료 기준**: `BlurScore(50.0, 100.0).isBlurry.shouldBeTrue()` (T13). (DoD §Code 7)
 
 ---
 
@@ -200,7 +200,7 @@ utils/images/README.ko.md                                                     # 
     - `val hasGps: Boolean get() = gpsLatitude != null && gpsLongitude != null`
     - `companion object { val EMPTY: ExifData = ExifData() }`
     - 모든 필드 default = null
-- **완료 기준**: `ExifData.EMPTY.hasGps shouldBeEqualTo false` (T15). (DoD §Code 12)
+- **완료 기준**: `ExifData.EMPTY.hasGps.shouldBeFalse()` (T15). (DoD §Code 12)
 
 ---
 
@@ -279,9 +279,9 @@ utils/images/README.ko.md                                                     # 
     - blur fixture: `homer.jpg`에 Scrimage `image.blur(20)` 적용 (동적 생성)
     - 테스트 케이스:
         - `sharp.blurScore().score shouldBeGreaterThan blurred.blurScore().score`
-        - `blurred.isBlurry(100.0) shouldBeEqualTo true` (강한 블러)
-        - `sharp.isBlurry(100.0) shouldBeEqualTo false`
-        - `BlurScore(50.0, 100.0).isBlurry shouldBeEqualTo true`
+        - `blurred.isBlurry(100.0).shouldBeTrue()` (강한 블러)
+        - `sharp.isBlurry(100.0).shouldBeFalse()`
+        - `BlurScore(50.0, 100.0).isBlurry.shouldBeTrue()`
         - 너무 작은 이미지 (`width=2`) → IllegalArgumentException
         - threshold 변경 시 isBlurry 결과 변화
     - **bluetape4k-assertions matcher 규칙**: `(x > y).shouldBeTrue()` 금지 → `shouldBeGreaterThan` 사용

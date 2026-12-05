@@ -193,7 +193,7 @@ fun `take cancellation closes the upstream producer`() = runTest {
         try { emit(1); awaitCancellation() }
         finally { cancelled = true }
     }.bufferTimeout(10, 1.hours).take(1).collect()
-    cancelled shouldBeEqualTo true
+    cancelled.shouldBeTrue()
 }
 ```
 
@@ -306,7 +306,7 @@ fun `timeout fallback is collected once after upstream cleanup`() = runTest {
         try { emit(1); awaitCancellation() } finally { cleaned = true }
     }.timeoutOrFallback(50.milliseconds, flowOf(9, 10)).toList()
 
-    cleaned shouldBeEqualTo true
+    cleaned.shouldBeTrue()
     result shouldBeEqualTo listOf(1, 9, 10)
 }
 
@@ -319,7 +319,7 @@ fun `normal completion wins over pending timeout`() = runTest {
 fun `caller cancellation is not converted to timeout`() = runTest {
     val job = launch { flow<Int> { awaitCancellation() }.timeout(1.hours).collect() }
     job.cancelAndJoin()
-    job.isCancelled shouldBeEqualTo true
+    job.isCancelled.shouldBeTrue()
 }
 
 @Test

@@ -612,7 +612,7 @@ class SpringFactoriesLoaderExtensionsTest {
             if (type == String::class.java) null else null
         }
 
-        loader().load<NullableResolverFactory>(argumentResolver = resolver).single().value shouldBeEqualTo null
+        loader().load<NullableResolverFactory>(argumentResolver = resolver).single().value.shouldBeNull()
     }
 
     @Test
@@ -622,7 +622,7 @@ class SpringFactoriesLoaderExtensionsTest {
         val resolver = SpringFactoriesLoader.ArgumentResolver.from { throw resolverFailure }
         val handler = SpringFactoriesLoader.FailureHandler { _, _, failure -> receivedFailure = failure }
 
-        loader().load<ResolverFactory>(argumentResolver = resolver, failureHandler = handler).isEmpty().shouldBeTrue()
+        loader().load<ResolverFactory>(argumentResolver = resolver, failureHandler = handler).shouldBeEmpty()
         generateSequence(receivedFailure) { it.cause }.any { it === resolverFailure }.shouldBeTrue()
     }
 

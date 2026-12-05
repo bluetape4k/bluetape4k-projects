@@ -433,8 +433,8 @@ Java fixture는 `LettuceProtobufCodecs.INSTANCE.protobuf()`와 `trustedInternalP
 
 ```kotlin
 val clazz = LettuceBinaryCodec::class.java
-Modifier.isPublic(clazz.modifiers) shouldBeEqualTo true
-Modifier.isFinal(clazz.modifiers) shouldBeEqualTo false
+Modifier.isPublic(clazz.modifiers).shouldBeTrue()
+Modifier.isFinal(clazz.modifiers).shouldBeFalse()
 clazz.getDeclaredConstructor(BinarySerializer::class.java)
 clazz.getMethod("encodeValue", Any::class.java, ByteBuf::class.java)
 ```

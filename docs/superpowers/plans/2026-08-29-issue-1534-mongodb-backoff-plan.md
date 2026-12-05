@@ -26,7 +26,7 @@ fun `사용자 ReactiveMongoOperations가 있으면 legacy URI 검사를 backoff
         .withBean(ReactiveMongoOperations::class.java, Supplier { operations })
         .withPropertyValues("spring.data.mongodb.uri=mongodb://127.0.0.1:27018/legacy")
         .run { context ->
-            context.getStartupFailure() shouldBeEqualTo null
+            context.getStartupFailure().shouldBeNull()
             context.getBeansOfType<ReactiveMongoOperations>().values.single() shouldBeSameInstanceAs operations
             context.getBeansOfType<ReactiveMongoTemplate>().shouldBeEmpty()
         }
