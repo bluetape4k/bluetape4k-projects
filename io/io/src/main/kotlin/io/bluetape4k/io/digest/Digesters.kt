@@ -6,4 +6,13 @@ object Digesters {
     /** 표준 SHA-256 digest 구현입니다. */
     @JvmField
     val SHA256: Digester = JdkDigester("SHA-256")
+
+    @JvmField
+    val SHA384: Digester = JdkDigester("SHA-384")
+
+    @JvmField
+    val SHA512: Digester = JdkDigester("SHA-512")
+
+    @JvmField
+    val MD5: Digester = JdkDigester("MD5")
 }

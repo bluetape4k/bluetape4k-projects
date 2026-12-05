@@ -1,5 +1,7 @@
 package io.bluetape4k.io.artifact
 
+import io.bluetape4k.support.requireMatches
+import io.bluetape4k.support.requireNotBlank
 import java.nio.channels.FileChannel
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
@@ -17,10 +19,8 @@ object TrustedArtifactPaths {
         value: String,
         name: String,
     ): String {
-        require(value.isNotBlank()) { "$name must not be blank" }
-        require(identifierPattern.matches(value)) {
-            "$name must match ${identifierPattern.pattern}"
-        }
+        value.requireNotBlank { "$name must not be blank" }
+        value.requireMatches(identifierPattern, name)
         require(value != "." && value != "..") { "$name must not be a dot segment" }
         return value
     }
@@ -141,7 +141,9 @@ object TrustedArtifactPaths {
     /** directory fsync를 지원하는 provider에서만 수행합니다. */
     fun forceDirectory(directory: Path) {
         try {
-            FileChannel.open(directory, READ).use { it.force(true) }
+            FileChannel.open(directory, READ).use {
+                it.force(true)
+            }
         } catch (_: UnsupportedOperationException) {
             // Directory fsync is not supported by every file provider.
         }

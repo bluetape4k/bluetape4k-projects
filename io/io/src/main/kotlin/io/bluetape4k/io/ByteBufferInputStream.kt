@@ -32,7 +32,7 @@ open class ByteBufferInputStream private constructor(
          * @param bufferSize 할당할 버퍼 크기 (바이트)
          */
         @JvmStatic
-        operator fun invoke(bufferSize: Int = kotlin.io.DEFAULT_BUFFER_SIZE): ByteBufferInputStream {
+        operator fun invoke(bufferSize: Int = DEFAULT_BUFFER_SIZE): ByteBufferInputStream {
             return ByteBufferInputStream(ByteBuffer.allocate(bufferSize))
         }
 
@@ -78,7 +78,7 @@ open class ByteBufferInputStream private constructor(
          * @param bufferSize 할당할 다이렉트 버퍼 크기 (바이트)
          */
         @JvmStatic
-        fun direct(bufferSize: Int = kotlin.io.DEFAULT_BUFFER_SIZE): ByteBufferInputStream {
+        fun direct(bufferSize: Int = DEFAULT_BUFFER_SIZE): ByteBufferInputStream {
             return ByteBufferInputStream(ByteBuffer.allocateDirect(bufferSize))
         }
 
