@@ -408,7 +408,6 @@ inline fun <T, K, V> Iterable<T>.parAggregateInPlaceBy(
         executor
     )
 
-@JvmName("parSumByDouble")
 /**
  * parSumBy 기능을 제공합니다.
  *
@@ -422,13 +421,13 @@ inline fun <T, K, V> Iterable<T>.parAggregateInPlaceBy(
  * // result == 6
  * ```
  */
+@JvmName("parSumByDouble")
 inline fun <T, V> Iterable<T>.parSumBy(
     crossinline groupBy: (T) -> V,
     crossinline func: (T) -> Double,
 ): ObjectDoubleMap<V> =
     ParallelIterate.sumByDouble(this, { groupBy(it) }, { func(it) })
 
-@JvmName("parSumByFloat")
 /**
  * parSumBy 기능을 제공합니다.
  *
@@ -442,13 +441,13 @@ inline fun <T, V> Iterable<T>.parSumBy(
  * // result == 6
  * ```
  */
+@JvmName("parSumByFloat")
 inline fun <T, V> Iterable<T>.parSumBy(
     crossinline groupBy: (T) -> V,
     crossinline func: (T) -> Float,
 ): ObjectDoubleMap<V> =
     ParallelIterate.sumByFloat(this, { groupBy(it) }, { func(it) })
 
-@JvmName("parSumByLong")
 /**
  * parSumBy 기능을 제공합니다.
  *
@@ -462,13 +461,13 @@ inline fun <T, V> Iterable<T>.parSumBy(
  * // result == 6
  * ```
  */
+@JvmName("parSumByLong")
 inline fun <T, V> Iterable<T>.parSumBy(
     crossinline groupBy: (T) -> V,
     crossinline func: (T) -> Long,
 ): ObjectLongMap<V> =
     ParallelIterate.sumByLong(this, { groupBy(it) }, { func(it) })
 
-@JvmName("parSumByInt")
 /**
  * parSumBy 기능을 제공합니다.
  *
@@ -482,6 +481,7 @@ inline fun <T, V> Iterable<T>.parSumBy(
  * // result == 6
  * ```
  */
+@JvmName("parSumByInt")
 inline fun <T, V> Iterable<T>.parSumBy(
     crossinline groupBy: (T) -> V,
     crossinline func: (T) -> Int,

@@ -214,7 +214,7 @@ inline fun <T: CharSequence> T?.requireStartsWith(
 ): T = requireStartsWith(prefix, ignoreCase) { "$parameterName[$this] must start with $prefix" }
 
 inline fun <T: CharSequence> T?.requireStartsWith(
-    prefix: CharSequence, ignoreCase: Boolean = false, lazyMessage: () -> Any
+    prefix: CharSequence, ignoreCase: Boolean = false, lazyMessage: () -> Any,
 ): T {
     val value = requireNotNull(lazyMessage)
     require(value.startsWith(prefix, ignoreCase)) { lazyMessage() }
@@ -1069,16 +1069,39 @@ fun Boolean.requireBeFalse(lazyMessage: () -> Any): Boolean = apply {
     require(!this) { lazyMessage.invoke() }
 }
 
-fun <T:Any> T.requireIn(collection: Collection<T>, parameterName: String): T = apply {
+fun <T: Any> T.requireIn(collection: Collection<T>, parameterName: String): T = apply {
     requireIn(collection) { "$parameterName[$this] must be in collection[$collection]." }
 }
-inline fun <T:Any> T.requireIn(collection: Collection<T>, lazyMessage: () -> Any): T = apply {
-    require( this in collection ) { lazyMessage.invoke() }
+
+inline fun <T: Any> T.requireIn(collection: Collection<T>, lazyMessage: () -> Any): T = apply {
+    require(this in collection) { lazyMessage.invoke() }
 }
 
-fun <T:Any> T.requireNotIn(collection: Collection<T>, parameterName: String): T = apply {
+fun <T: Any> T.requireNotIn(collection: Collection<T>, parameterName: String): T = apply {
     requireNotIn(collection) { "$parameterName[$this] must be not in collection[$collection]." }
 }
-inline fun <T:Any> T.requireNotIn(collection: Collection<T>, lazyMessage: () -> Any): T = apply {
-    require( this !in collection ) { lazyMessage.invoke() }
+
+inline fun <T: Any> T.requireNotIn(collection: Collection<T>, lazyMessage: () -> Any): T = apply {
+    require(this !in collection) { lazyMessage.invoke() }
+}
+
+inline fun ByteArray?.requireEmpty(parameterName: String): ByteArray {
+    require(this != null && this.isEmpty()) { "$parameterName must be a empty array." }
+    return this
+}
+
+
+inline fun ByteArray?.requireEmpty(lazyMessage: () -> Any): ByteArray {
+    require(this != null && isEmpty()) { lazyMessage.invoke() }
+    return this
+}
+
+inline fun ByteArray?.requireNotEmpty(parameterName: String): ByteArray {
+    require(this != null && isNotEmpty()) { "$parameterName must not be null or empty." }
+    return this
+}
+
+inline fun ByteArray?.requireNotEmpty(lazyMessage: () -> Any): ByteArray {
+    require(this != null && isNotEmpty()) { lazyMessage.invoke() }
+    return this
 }

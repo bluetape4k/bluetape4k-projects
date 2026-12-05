@@ -8,7 +8,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import kotlin.jvm.JvmName
 
 const val MIN_TIMEOUT_MILLIS = 10L
 
@@ -52,7 +51,9 @@ inline fun <T> asyncRunWithTimeout(
     return try {
         val future = futureOf(executor, action)
             .orTimeout(timeoutMillis.coerceAtLeast(MIN_TIMEOUT_MILLIS), TimeUnit.MILLISECONDS)
-        future.whenComplete { _, _ -> executor.shutdown() }
+        future.whenComplete { _, _ ->
+            executor.shutdown()
+        }
         future
     } catch (error: RejectedExecutionException) {
         // supplyAsync가 동기적으로 거부되면 완료 콜백을 등록할 기회가 없으므로
