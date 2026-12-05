@@ -1,7 +1,7 @@
 package io.bluetape4k.benchmark.webframework
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
+import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import org.junit.jupiter.api.Test
 
 class WebFrameworkBenchmarkLifecycleTest {
@@ -19,10 +19,10 @@ class WebFrameworkBenchmarkLifecycleTest {
             )
         }.exceptionOrNull()
 
-        assertSame(startupFailure, thrown)
-        assertEquals(1, startupFailure.suppressed.size)
-        assertSame(first.closeFailure, startupFailure.suppressed.single())
-        assertEquals(1, first.closeCalls)
+        thrown shouldBeSameInstanceAs startupFailure
+        startupFailure.suppressed.size shouldBeEqualTo 1
+        startupFailure.suppressed.single() shouldBeSameInstanceAs first.closeFailure
+        first.closeCalls shouldBeEqualTo 1
     }
 
     @Test
@@ -36,11 +36,11 @@ class WebFrameworkBenchmarkLifecycleTest {
             BenchmarkServerLifecycle.closeAll(first, second)
         }.exceptionOrNull()
 
-        assertSame(firstFailure, thrown)
-        assertEquals(1, first.closeCalls)
-        assertEquals(1, second.closeCalls)
-        assertEquals(1, firstFailure.suppressed.size)
-        assertSame(secondFailure, firstFailure.suppressed.single())
+        thrown shouldBeSameInstanceAs firstFailure
+        first.closeCalls shouldBeEqualTo 1
+        second.closeCalls shouldBeEqualTo 1
+        firstFailure.suppressed.size shouldBeEqualTo 1
+        firstFailure.suppressed.single() shouldBeSameInstanceAs secondFailure
     }
 
     private class FakeCloseable(

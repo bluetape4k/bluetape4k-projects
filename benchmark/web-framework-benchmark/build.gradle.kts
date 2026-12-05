@@ -111,6 +111,8 @@ tasks
     .configureEach { finalizedBy(normalizeMemoryBenchmarkReport) }
 
 dependencies {
+    testImplementation(project(":bluetape4k-assertions"))
+
     add("benchmarkImplementation", project(":bluetape4k-idgenerators"))
     add("benchmarkImplementation", project(":bluetape4k-ktor-core"))
 
