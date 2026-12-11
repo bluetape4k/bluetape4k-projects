@@ -60,3 +60,22 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.awaitility.kotlin)
 }
+
+tasks.named<Test>("test") {
+    useJUnitPlatform {
+        excludeTags("documentation")
+    }
+}
+
+tasks.register<Test>("documentationTest") {
+    description = "Runs NearJCache documentation contract tests against the " +
+        "pinned central manual."
+    group = "verification"
+    dependsOn("testClasses")
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    useJUnitPlatform {
+        includeTags("documentation")
+    }
+    shouldRunAfter(tasks.named("test"))
+}

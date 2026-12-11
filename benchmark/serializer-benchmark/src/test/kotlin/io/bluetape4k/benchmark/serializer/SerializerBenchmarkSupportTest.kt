@@ -58,6 +58,19 @@ class SerializerBenchmarkSupportTest {
     }
 
     @Test
+    fun `Avro fixture round trips without changing source state`() {
+        val fixture = avroSerializerBenchmarkFixture()
+        fixture.validate()
+        val source = fixture.precomputedOptimizedSource()
+        val position = source.position()
+        val limit = source.limit()
+
+        fixture.payload.semanticallyEquals(fixture.deserializeOptimized(source)).shouldBeTrue()
+        source.position() shouldBeEqualTo position
+        source.limit() shouldBeEqualTo limit
+    }
+
+    @Test
     fun `fixture capability labels match production dispatch`() {
         val fixtures = serializerBenchmarkFixtures().associateBy { it.name }
 

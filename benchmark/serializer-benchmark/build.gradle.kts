@@ -3,6 +3,20 @@ plugins {
     alias(bt4k.plugins.kotlinx.benchmark)
 }
 
+// Avro 1.12.2 스키마 검증에는 이 fixture와 java.util.List만 허용합니다.
+val avroSerializableClasses =
+    "io.bluetape4k.benchmark.serializer.SerializerBenchmarkPayload,java.util.List"
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("org.apache.avro.SERIALIZABLE_CLASSES", avroSerializableClasses)
+}
+
+tasks.withType<org.gradle.api.tasks.JavaExec>().configureEach {
+    if (name == "benchmarkBenchmark") {
+        systemProperty("org.apache.avro.SERIALIZABLE_CLASSES", avroSerializableClasses)
+    }
+}
+
 allOpen {
     annotation("org.openjdk.jmh.annotations.State")
 }
