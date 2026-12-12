@@ -67,7 +67,7 @@ tasks.named<Test>("test") {
     }
 }
 
-tasks.register<Test>("documentationTest") {
+val documentationTest = tasks.register<Test>("documentationTest") {
     description = "Runs NearJCache documentation contract tests against the " +
         "pinned central manual."
     group = "verification"
@@ -78,4 +78,17 @@ tasks.register<Test>("documentationTest") {
         includeTags("documentation")
     }
     shouldRunAfter(tasks.named("test"))
+}
+
+// The central manual checkout is available only in the explicit CI contract
+// lane. Keep the task fail-closed when explicitly requested, but skip it when
+// a generic build reaches the verification lifecycle without the manual root.
+val documentationTaskRequested = gradle.startParameter.taskNames.any {
+    it == "documentationTest" || it.endsWith(":documentationTest")
+}
+val manualRootConfigured = providers.environmentVariable("BLUETAPE4K_MANUAL_ROOT")
+documentationTest.configure {
+    onlyIf {
+        documentationTaskRequested || manualRootConfigured.isPresent
+    }
 }

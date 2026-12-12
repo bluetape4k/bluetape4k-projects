@@ -160,6 +160,8 @@ class CentralManualCiPolicyTest(unittest.TestCase):
         self.assertIn('excludeTags("documentation")', build)
         self.assertIn('includeTags("documentation")', build)
         self.assertIn('tasks.register<Test>("documentationTest")', build)
+        self.assertIn("gradle.startParameter.taskNames.any", build)
+        self.assertIn('providers.environmentVariable("BLUETAPE4K_MANUAL_ROOT")', build)
 
     def test_ci_checks_out_and_records_pinned_central_manual(self) -> None:
         workflow = CI_WORKFLOW.read_text(encoding="utf-8")
