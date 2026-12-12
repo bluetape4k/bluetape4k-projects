@@ -2,6 +2,7 @@ package io.bluetape4k.openfga
 
 import dev.openfga.sdk.api.model.BatchCheckRequest
 import dev.openfga.sdk.api.model.CheckRequest
+import dev.openfga.sdk.api.model.ListObjectsRequest
 import dev.openfga.sdk.api.model.ReadRequest
 import dev.openfga.sdk.api.model.WriteRequest
 
@@ -17,6 +18,16 @@ internal fun BatchCheckRequest.withAuthorizationModel(scope: OpenFgaScope): Batc
     BatchCheckRequest()
         .checks(checks)
         .authorizationModelId(scope.requireAuthorizationModelId())
+        .consistency(consistency)
+
+internal fun ListObjectsRequest.withAuthorizationModel(scope: OpenFgaScope): ListObjectsRequest =
+    ListObjectsRequest()
+        .authorizationModelId(scope.requireAuthorizationModelId())
+        .type(type)
+        .relation(relation)
+        .user(user)
+        .contextualTuples(contextualTuples)
+        .context(context)
         .consistency(consistency)
 
 internal fun WriteRequest.withAuthorizationModel(scope: OpenFgaScope): WriteRequest =

@@ -4,6 +4,7 @@ import dev.openfga.sdk.api.OpenFgaApi
 import dev.openfga.sdk.api.configuration.Configuration
 import dev.openfga.sdk.api.model.CheckRequest
 import dev.openfga.sdk.api.model.CreateStoreRequest
+import dev.openfga.sdk.api.model.ListObjectsRequest
 import dev.openfga.sdk.api.model.Metadata
 import dev.openfga.sdk.api.model.RelationMetadata
 import dev.openfga.sdk.api.model.RelationReference
@@ -82,6 +83,27 @@ class OpenFgaIntegrationTest {
             )
             log.debug { "denied: $denied" }
             denied.data.allowed.shouldBeFalse()
+
+            val listed = api.listObjectsSuspending(
+                scope,
+                ListObjectsRequest()
+                    .type("document")
+                    .relation("reader")
+                    .user("user:anne"),
+            )
+            log.debug { "listed objects: ${listed.data.objects}" }
+            listed.data.objects shouldHaveSize 2
+            listed.data.objects.toSet() shouldBeEqualTo setOf(tuple.objectId, secondTuple.objectId)
+
+            val deniedObjects = api.listObjectsSuspending(
+                scope,
+                ListObjectsRequest()
+                    .type("document")
+                    .relation("reader")
+                    .user("user:bob"),
+            )
+            log.debug { "denied objects: ${deniedObjects.data.objects}" }
+            deniedObjects.data.objects shouldHaveSize 0
 
             val tuples = api
                 .readTuplesFlow(

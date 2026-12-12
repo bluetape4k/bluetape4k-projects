@@ -7,8 +7,9 @@ Kotlin coroutine extensions for the official OpenFGA Java SDK. The module keeps 
 ## Features
 
 - Explicit immutable `OpenFgaScope` for store and authorization model IDs
-- `checkSuspending`, `batchCheckSuspending`, `readSuspending`, and
-  `writeSuspending` wrappers around the SDK's low-level `OpenFgaApi`
+- `checkSuspending`, `batchCheckSuspending`, `listObjectsSuspending`,
+  `readSuspending`, and `writeSuspending` wrappers around the SDK's low-level
+  `OpenFgaApi`
 - `readTuplesFlow` with sequential pagination, backpressure, a page-size range of 1..100, and a default 10,000 page guard
 - `openFgaTuple` validation and conversion to the SDK tuple-key types
 - Pre-flight validation of the SDK/server defaults: 1..50 batch checks and at most 100 combined writes and deletes
@@ -35,7 +36,7 @@ dependencies {
 </dependency>
 ```
 
-The module uses `dev.openfga:openfga-sdk:0.10.0`,
+The module uses `dev.openfga:openfga-sdk:0.10.1`,
 `bluetape4k-coroutines`, and `bluetape4k-logging`.
 
 ## Usage
@@ -64,6 +65,29 @@ val response = api.checkSuspending(
 )
 check(response.data.allowed == true)
 ```
+
+List the objects that a user can access with the official `ListObjectsRequest` options:
+
+```kotlin
+import dev.openfga.sdk.api.model.ListObjectsRequest
+import io.bluetape4k.openfga.listObjectsSuspending
+
+val objects = api.listObjectsSuspending(
+    scope,
+    ListObjectsRequest()
+        .type("document")
+        .relation("reader")
+        .user("user:anne"),
+).data.objects
+```
+
+`listObjectsSuspending` returns the SDK 0.10.x `ListObjectsResponse` as a single
+result. The response has no continuation cursor or page information, so this
+module does not invent pagination. Result count and execution time are bounded
+by the OpenFGA server's `OPENFGA_LIST_OBJECTS_MAX_RESULTS` and
+`OPENFGA_LIST_OBJECTS_DEADLINE` settings, and result ordering is not guaranteed.
+The `OpenFgaScope` authorization model ID is applied to the copied request; the
+caller's original request object is not mutated.
 
 The wrapper copies the mutable SDK request body before applying the scope, so a shared request object keeps its original model ID and options. Use the official
 `ConfigurationOverride` when a request needs a different timeout, headers, or retry setting:
@@ -105,7 +129,9 @@ The SDK has no close API. This module therefore does not close the injected
 ## Testing
 
 Unit tests use mocked SDK futures. The real-server test is tagged `integration`
-and starts one SDK-neutral Testcontainers OpenFGA endpoint, creates a temporary store and model, writes tuples, checks allow/deny, reads them through the Flow, and deletes the store in `finally`.
+and starts one SDK-neutral Testcontainers OpenFGA endpoint, creates a temporary
+store and model, writes tuples, checks allow/deny, lists objects per user, reads
+them through the Flow, and deletes the store in `finally`.
 
 ```bash
 ./gradlew :bluetape4k-openfga:test :bluetape4k-openfga:detekt --max-workers=1

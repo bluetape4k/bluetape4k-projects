@@ -17,6 +17,8 @@ import dev.openfga.sdk.api.model.CheckRequestTupleKey
 import dev.openfga.sdk.api.model.CheckResponse
 import dev.openfga.sdk.api.model.ConsistencyPreference
 import dev.openfga.sdk.api.model.ContextualTupleKeys
+import dev.openfga.sdk.api.model.ListObjectsRequest
+import dev.openfga.sdk.api.model.ListObjectsResponse
 import dev.openfga.sdk.api.model.ReadRequest
 import dev.openfga.sdk.api.model.ReadRequestTupleKey
 import dev.openfga.sdk.api.model.ReadResponse
@@ -244,6 +246,91 @@ class OpenFgaCoroutinesTest {
         val actual = assertFailsWith<IllegalStateException> {
             val scope = OpenFgaScope("store", "model")
             api.checkSuspending(scope, CheckRequest())
+        }
+
+        actual shouldBeEqualTo failure
+    }
+
+    @Test
+    fun `listObjectsSuspending은 scope와 request 옵션을 보존하고 object 결과를 반환한다`() = runTest {
+        val scope = OpenFgaScope("store-list", "model-list")
+        val contextualTuples = ContextualTupleKeys()
+            .addTupleKeysItem(
+                TupleKey().user("user:anne").relation("reader")._object("document:roadmap"),
+            )
+        val request = ListObjectsRequest()
+            .authorizationModelId("caller-model")
+            .type("document")
+            .relation("reader")
+            .user("user:anne")
+            .contextualTuples(contextualTuples)
+            .context(mapOf("tenant" to "acme"))
+            .consistency(ConsistencyPreference.HIGHER_CONSISTENCY)
+        val override = ConfigurationOverride().readTimeout(Duration.ofSeconds(2))
+        val captured = slot<ListObjectsRequest>()
+        val response = ApiResponse(
+            200,
+            emptyMap(),
+            "",
+            ListObjectsResponse().objects(listOf("document:budget", "document:roadmap")),
+        )
+
+        every {
+            api.listObjects("store-list", capture(captured), refEq(override))
+        } returns completableFutureOf(response)
+
+        val actual = api.listObjectsSuspending(scope, request, override)
+
+        actual.data.objects shouldBeEqualTo listOf("document:budget", "document:roadmap")
+        captured.captured.authorizationModelId shouldBeEqualTo "model-list"
+        captured.captured.type shouldBeEqualTo "document"
+        captured.captured.relation shouldBeEqualTo "reader"
+        captured.captured.user shouldBeEqualTo "user:anne"
+        captured.captured.contextualTuples shouldBeEqualTo contextualTuples
+        captured.captured.context shouldBeEqualTo mapOf("tenant" to "acme")
+        captured.captured.consistency shouldBeEqualTo ConsistencyPreference.HIGHER_CONSISTENCY
+        request.authorizationModelId shouldBeEqualTo "caller-model"
+
+        verify(exactly = 1) {
+            api.listObjects("store-list", any(), refEq(override))
+        }
+    }
+
+    @Test
+    fun `listObjectsSuspending의 pending future 취소는 SDK future 취소로 전파된다`() = runTest {
+        val future = CompletableFuture<ApiResponse<ListObjectsResponse>>()
+
+        every {
+            api.listObjects(any(), any(), any<ConfigurationOverride>())
+        } returns future
+
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            api.listObjectsSuspending(
+                OpenFgaScope("store-list", "model-list"),
+                ListObjectsRequest().type("document").relation("reader").user("user:anne"),
+            )
+        }
+        job.cancelAndJoin()
+
+        future.isCancelled.shouldBeTrue()
+        verify(exactly = 1) {
+            api.listObjects(any(), any(), any<ConfigurationOverride>())
+        }
+    }
+
+    @Test
+    fun `listObjectsSuspending은 원격 오류를 그대로 전파한다`() = runTest {
+        val failure = IllegalStateException("list objects failed")
+
+        every {
+            api.listObjects(any(), any(), any<ConfigurationOverride>())
+        } returns CompletableFuture.failedFuture(failure)
+
+        val actual = assertFailsWith<IllegalStateException> {
+            api.listObjectsSuspending(
+                OpenFgaScope("store-list", "model-list"),
+                ListObjectsRequest().type("document").relation("reader").user("user:anne"),
+            )
         }
 
         actual shouldBeEqualTo failure
