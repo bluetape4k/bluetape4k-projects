@@ -162,6 +162,10 @@ class CentralManualCiPolicyTest(unittest.TestCase):
         self.assertIn('tasks.register<Test>("documentationTest")', build)
         self.assertIn("gradle.startParameter.taskNames.any", build)
         self.assertIn('providers.environmentVariable("BLUETAPE4K_MANUAL_ROOT")', build)
+        self.assertIn(
+            "enabled = documentationTaskRequested || manualRootConfigured.isPresent",
+            build,
+        )
 
     def test_ci_checks_out_and_records_pinned_central_manual(self) -> None:
         workflow = CI_WORKFLOW.read_text(encoding="utf-8")

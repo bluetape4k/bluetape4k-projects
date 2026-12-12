@@ -83,12 +83,13 @@ val documentationTest = tasks.register<Test>("documentationTest") {
 // The central manual checkout is available only in the explicit CI contract
 // lane. Keep the task fail-closed when explicitly requested, but skip it when
 // a generic build reaches the verification lifecycle without the manual root.
+// Resolve this at configuration time so the task remains compatible with the
+// Gradle configuration cache; explicit requests still execute the test and
+// fail closed in NearJCacheDocumentationTest when the root is missing.
 val documentationTaskRequested = gradle.startParameter.taskNames.any {
     it == "documentationTest" || it.endsWith(":documentationTest")
 }
 val manualRootConfigured = providers.environmentVariable("BLUETAPE4K_MANUAL_ROOT")
 documentationTest.configure {
-    onlyIf {
-        documentationTaskRequested || manualRootConfigured.isPresent
-    }
+    enabled = documentationTaskRequested || manualRootConfigured.isPresent
 }
