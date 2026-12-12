@@ -8,7 +8,7 @@
 
 - store ID와 authorization model ID를 담는 불변 `OpenFgaScope`
 - SDK의 low-level `OpenFgaApi`를 감싼 `checkSuspending`, `batchCheckSuspending`,
-  `readSuspending`, `writeSuspending`
+  `listObjectsSuspending`, `readSuspending`, `writeSuspending`
 - 순차 페이징, backpressure, 1..100 page 크기, 기본 10,000 page 상한을 제공하는
   `readTuplesFlow`
 - `openFgaTuple` 입력 검증과 SDK tuple-key 타입 변환
@@ -36,7 +36,7 @@ dependencies {
 </dependency>
 ```
 
-이 모듈은 `dev.openfga:openfga-sdk:0.10.0`, `bluetape4k-coroutines`,
+이 모듈은 `dev.openfga:openfga-sdk:0.10.1`, `bluetape4k-coroutines`,
 `bluetape4k-logging`을 사용합니다.
 
 ## 사용법
@@ -65,6 +65,23 @@ val response = api.checkSuspending(
 )
 check(response.data.allowed == true)
 ```
+
+권한이 있는 object 목록은 공식 `ListObjectsRequest` 옵션을 사용해 조회합니다.
+
+```kotlin
+import dev.openfga.sdk.api.model.ListObjectsRequest
+import io.bluetape4k.openfga.listObjectsSuspending
+
+val objects = api.listObjectsSuspending(
+    scope,
+    ListObjectsRequest()
+        .type("document")
+        .relation("reader")
+        .user("user:anne"),
+).data.objects
+```
+
+`listObjectsSuspending`는 SDK 0.10.x의 단일 `ListObjectsResponse`를 그대로 반환합니다. 이 응답에는 continuation cursor나 page 정보가 없으므로 별도 페이지네이션을 만들지 않습니다. 결과 수와 실행 시간은 OpenFGA 서버의 `OPENFGA_LIST_OBJECTS_MAX_RESULTS` 및 `OPENFGA_LIST_OBJECTS_DEADLINE` 설정에 영향을 받으며, 결과 정렬은 보장되지 않습니다. `OpenFgaScope`의 authorization model ID가 요청에 적용되고, 원본 request 객체는 변경되지 않습니다.
 
 wrapper는 mutable SDK request를 복사한 뒤 scope를 적용하므로 공유 request 객체의 원래 model ID와 옵션을 변경하지 않습니다. 요청별 timeout, header, retry 설정이 필요하면 공식 `ConfigurationOverride`를 그대로 전달합니다.
 
@@ -101,7 +118,7 @@ SDK에는 close API가 없으므로 이 모듈도 주입받은 `OpenFgaApi`를 �
 
 ## 테스트
 
-단위 테스트는 SDK Future를 mock합니다. 실제 서버 테스트는 `integration` 태그를 사용하며, SDK와 무관한 Testcontainers OpenFGA endpoint 하나를 시작합니다. 임시 store와 model을 만든 뒤 tuple 쓰기, allow/deny 검사, Flow 페이징 읽기를 수행하고 `finally`에서 store를 삭제합니다.
+단위 테스트는 SDK Future를 mock합니다. 실제 서버 테스트는 `integration` 태그를 사용하며, SDK와 무관한 Testcontainers OpenFGA endpoint 하나를 시작합니다. 임시 store와 model을 만든 뒤 tuple 쓰기, allow/deny 검사, 사용자별 object 목록 조회, Flow 페이징 읽기를 수행하고 `finally`에서 store를 삭제합니다.
 
 ```bash
 ./gradlew :bluetape4k-openfga:test :bluetape4k-openfga:detekt --max-workers=1

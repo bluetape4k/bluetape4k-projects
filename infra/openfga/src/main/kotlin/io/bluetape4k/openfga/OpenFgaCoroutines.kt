@@ -7,6 +7,8 @@ import dev.openfga.sdk.api.model.BatchCheckRequest
 import dev.openfga.sdk.api.model.BatchCheckResponse
 import dev.openfga.sdk.api.model.CheckRequest
 import dev.openfga.sdk.api.model.CheckResponse
+import dev.openfga.sdk.api.model.ListObjectsRequest
+import dev.openfga.sdk.api.model.ListObjectsResponse
 import dev.openfga.sdk.api.model.ReadRequest
 import dev.openfga.sdk.api.model.ReadResponse
 import dev.openfga.sdk.api.model.Tuple
@@ -72,6 +74,30 @@ suspend fun OpenFgaApi.batchCheckSuspending(
         scope.storeId,
         request.withAuthorizationModel(scope),
         configurationOverride
+    ).await()
+}
+
+/**
+ * 공식 OpenFGA ListObjects API를 취소 가능한 suspend 함수로 호출합니다.
+ *
+ * 요청 body는 복사하여 [OpenFgaScope]의 store와 authorization model을 적용하며, type·relation·user,
+ * contextual tuple·context·consistency 같은 SDK 옵션은 그대로 보존합니다. SDK 0.10.x 응답에는 page
+ * cursor가 없으므로 이 함수는 단일 결과를 반환하며, 결과 수·실행 시간·정렬은 OpenFGA 서버의
+ * `OPENFGA_LIST_OBJECTS_DEADLINE` 및 `OPENFGA_LIST_OBJECTS_MAX_RESULTS` 설정을 따릅니다.
+ *
+ * @param scope 요청 store와 authorization model 범위. ListObjects는 authorization model ID를 요구합니다.
+ * @param request type, relation, user 및 공식 ListObjects 요청 옵션
+ * @param configurationOverride 공식 SDK의 요청별 timeout·header·retry 설정
+ */
+suspend fun OpenFgaApi.listObjectsSuspending(
+    scope: OpenFgaScope,
+    request: ListObjectsRequest,
+    configurationOverride: ConfigurationOverride = ConfigurationOverride(),
+): ApiResponse<ListObjectsResponse> = openFgaCall("listObjects") {
+    listObjects(
+        scope.storeId,
+        request.withAuthorizationModel(scope),
+        configurationOverride,
     ).await()
 }
 
