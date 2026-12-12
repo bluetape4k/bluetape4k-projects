@@ -256,10 +256,10 @@ fun avroSerializerBenchmarkFixture(): SerializerBenchmarkFixture {
     )
 }
 
+// Avro는 직접 검증하고 allocation benchmark에만 유지합니다.
 fun serializerBenchmarkFixtures(): List<SerializerBenchmarkFixture> =
     BinarySerializerKind.entries.map(::binarySerializerBenchmarkFixture) +
-        JsonSerializerKind.entries.map(::jsonSerializerBenchmarkFixture) +
-        avroSerializerBenchmarkFixture()
+        JsonSerializerKind.entries.map(::jsonSerializerBenchmarkFixture)
 
 private enum class SourceKind {
     HEAP,

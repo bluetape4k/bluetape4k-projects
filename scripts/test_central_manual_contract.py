@@ -14,6 +14,12 @@ DOCUMENTATION_TEST = (
     / "cache/cache-core/src/test/kotlin/io/bluetape4k/cache/nearcache/jcache"
     / "NearJCacheDocumentationTest.kt"
 )
+RUNTIME_EXAMPLE_TEST = (
+    REPO_ROOT
+    / "cache/cache-core/src/test/kotlin/io/bluetape4k/cache/nearcache/jcache"
+    / "NearJCacheManagementExampleTest.kt"
+)
+CACHE_CORE_BUILD = REPO_ROOT / "cache/cache-core/build.gradle.kts"
 LOCALIZATION_DOCS = (
     REPO_ROOT / "docs/localization/manual-parity-audit.md",
     REPO_ROOT / "docs/localization/korean-docs-kdoc-pr-stack-audit.md",
@@ -137,8 +143,29 @@ class CentralManualCiPolicyTest(unittest.TestCase):
         source = DOCUMENTATION_TEST.read_text(encoding="utf-8")
 
         self.assertNotIn("assumeTrue", source)
+        self.assertNotIn("@Disabled", source)
         self.assertNotIn("repositoryRoot.resolve(\"docs/manual\")", source)
+        self.assertIn('@Tag("documentation")', source)
         self.assertIn("BLUETAPE4K_MANUAL_ROOT", source)
+
+    def test_runtime_management_example_remains_in_the_default_test_suite(self) -> None:
+        source = RUNTIME_EXAMPLE_TEST.read_text(encoding="utf-8")
+        build = CACHE_CORE_BUILD.read_text(encoding="utf-8")
+
+        self.assertIn(
+            "문서의 management 예제는 실제 Caffeine cache와 JMX proxy로 실행된다",
+            source,
+        )
+        self.assertNotIn("@Disabled", source)
+        self.assertIn('excludeTags("documentation")', build)
+        self.assertIn('includeTags("documentation")', build)
+        self.assertIn('tasks.register<Test>("documentationTest")', build)
+        self.assertIn("gradle.startParameter.taskNames.any", build)
+        self.assertIn('providers.environmentVariable("BLUETAPE4K_MANUAL_ROOT")', build)
+        self.assertIn(
+            "enabled = documentationTaskRequested || manualRootConfigured.isPresent",
+            build,
+        )
 
     def test_ci_checks_out_and_records_pinned_central_manual(self) -> None:
         workflow = CI_WORKFLOW.read_text(encoding="utf-8")
@@ -148,7 +175,16 @@ class CentralManualCiPolicyTest(unittest.TestCase):
         self.assertIn("ref: ${{ env.BLUETAPE4K_MANUAL_REF }}", workflow)
         self.assertIn("BLUETAPE4K_MANUAL_ROOT", workflow)
         self.assertIn("docs/manual/bluetape4k-projects/manifest.yaml", workflow)
-        self.assertIn("tests=6, skipped=0, failures=0, errors=0", workflow)
+        self.assertIn(
+            'verify("test", "NearJCacheManagementExampleTest", 1)',
+            workflow,
+        )
+        self.assertIn(
+            'verify("documentationTest", "NearJCacheDocumentationTest", 5)',
+            workflow,
+        )
+        self.assertIn('f"{test_class}: tests={expected_tests}, skipped=0, "', workflow)
+        self.assertIn(":bluetape4k-cache-core:documentationTest", workflow)
         self.assertIn(
             "python3 -m unittest scripts/test_central_manual_contract.py -v",
             workflow,
@@ -165,6 +201,7 @@ class CentralManualCiPolicyTest(unittest.TestCase):
         self.assertIn("ref: ${{ env.BLUETAPE4K_MANUAL_REF }}", misc_job)
         self.assertIn("BLUETAPE4K_MANUAL_ROOT", misc_job)
         self.assertIn("docs/manual/bluetape4k-projects/manifest.yaml", misc_job)
+        self.assertIn(":bluetape4k-cache-core:documentationTest", misc_job)
 
 
 if __name__ == "__main__":

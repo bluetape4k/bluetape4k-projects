@@ -998,29 +998,38 @@ jobs:
             ./gradlew \
               :bluetape4k-idgenerators:test \
               :bluetape4k-cache-core:test \
+              :bluetape4k-cache-core:documentationTest \
               --parallel
         env:
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
 
-      - name: Verify NearJCache documentation contract result
+      - name: Verify NearJCache test results
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from xml.etree import ElementTree
 
-          result = Path(
-              "cache/cache-core/build/test-results/test/"
-              "TEST-io.bluetape4k.cache.nearcache.jcache.NearJCacheDocumentationTest.xml"
-          )
-          suite = ElementTree.parse(result).getroot()
-          actual = {
-              name: int(suite.attrib.get(name, "0"))
-              for name in ("tests", "skipped", "failures", "errors")
-          }
-          expected = {"tests": 6, "skipped": 0, "failures": 0, "errors": 0}
-          if actual != expected:
-              raise SystemExit(f"NearJCache documentation contract mismatch: {actual}")
-          print("NearJCacheDocumentationTest: tests=6, skipped=0, failures=0, errors=0")
+          def verify(task, test_class, expected_tests):
+              result = Path("cache/cache-core/build/test-results") / task / (
+                  f"TEST-io.bluetape4k.cache.nearcache.jcache.{test_class}.xml"
+              )
+              suite = ElementTree.parse(result).getroot()
+              actual = {
+                  name: int(suite.attrib.get(name, "0"))
+                  for name in ("tests", "skipped", "failures", "errors")
+              }
+              expected = {
+                  "tests": expected_tests, "skipped": 0, "failures": 0, "errors": 0
+              }
+              if actual != expected:
+                  raise SystemExit(f"{test_class} result mismatch: {actual}")
+              print(
+                  f"{test_class}: tests={expected_tests}, skipped=0, "
+                  "failures=0, errors=0"
+              )
+
+          verify("test", "NearJCacheManagementExampleTest", 1)
+          verify("documentationTest", "NearJCacheDocumentationTest", 5)
           PY
 
       - name: Generate Kover XML report
