@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "actions"],
+  "properties": {
+    "version": {"const": 1},
+    "actions": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "executable", "sha256", "argv"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "task_inventory",
+              "compile_and_package",
+              "java_identity",
+              "host_probe",
+              "jmh_sample",
+              "jmh_parallel_throughput",
+              "gitleaks_raw",
+              "gitleaks_public"
+            ]
+          },
+          "executable": {"type": "string", "minLength": 1},
+          "sha256": {"type": "string", "minLength": 1},
+          "argv": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  }
+}

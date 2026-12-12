@@ -9,6 +9,9 @@
 
 ### 추가
 
+- `testing/junit5`에 명시 seed, invocation별 generator 격리, 실패 seed 재현을 제공하는 `@RandomSeed`와 strict
+  benchmark 계약을 추가했다. 기존 `@RandomizedTest`/`@RandomValue` API와 Java 소비자 signature는 유지한다
+  ([#1949](https://github.com/bluetape4k/bluetape4k-projects/issues/1949)).
 - `bluetape4k-assertions`에 공개 조건 함수의 긍정/부정 대칭을 확장했다.
   predicate, 문자열, 컬렉션, 배열, 맵, 날짜시간, 숫자, `java.time.Duration`,
   `kotlin.time.Duration`의 대응 함수를 제공하며, `Float`/`Double`에는

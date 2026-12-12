@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "task_inventory",
+      "executable": "<verified-gradle>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-gradle>", ":junit5-benchmark:tasks", "--all"]
+    },
+    {
+      "id": "compile_and_package",
+      "executable": "<verified-gradle>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-gradle>", ":junit5-benchmark:compileBenchmarkKotlin", ":junit5-benchmark:benchmarkBenchmarkJar"]
+    },
+    {
+      "id": "java_identity",
+      "executable": "<verified-java>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-java>", "-XshowSettings:properties", "-version"]
+    },
+    {
+      "id": "host_probe",
+      "executable": "<verified-python>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-python>", "scripts/probe-host.py", "--schema", "v1", "--runner-id", "<run-id>", "--side", "<side>", "--pair", "<pair>", "--phase", "<phase>", "--fork", "<fork>"]
+    },
+    {
+      "id": "jmh_sample",
+      "executable": "<verified-java>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-java>", "-Xms2G", "-Xmx2G", "-XX:+UseZGC", "-Dfile.encoding=UTF-8", "-jar", "<verified-jar>", "<selector>", "<fixed-options>", "-rff", "<partial-path>", "-jvm", "<verified-java>", "-jvmArgs", "-Xms2G -Xmx2G -XX:+UseZGC -Dfile.encoding=UTF-8"]
+    },
+    {
+      "id": "jmh_parallel_throughput",
+      "executable": "<verified-java>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-java>", "-Xms2G", "-Xmx2G", "-XX:+UseZGC", "-Dfile.encoding=UTF-8", "-jar", "<verified-jar>", "<selector>", "<fixed-options>", "-rff", "<partial-path>", "-jvm", "<verified-java>", "-jvmArgs", "-Xms2G -Xmx2G -XX:+UseZGC -Dfile.encoding=UTF-8"]
+    },
+    {
+      "id": "gitleaks_raw",
+      "executable": "<verified-gitleaks>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-gitleaks>", "dir", "--config", "<verified-config>", "<validated-root>"]
+    },
+    {
+      "id": "gitleaks_public",
+      "executable": "<verified-gitleaks>",
+      "sha256": "<trusted>",
+      "argv": ["<verified-gitleaks>", "dir", "--config", "<verified-config>", "<validated-root>"]
+    }
+  ]
+}
