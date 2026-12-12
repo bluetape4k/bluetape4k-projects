@@ -104,6 +104,49 @@ val randomText = Fakers.randomString(10, 20)
 val phone = Fakers.numberString("010-####-####")
 ```
 
+### Random extension
+
+Use `@RandomSeed` when a failing generated input must be replayed:
+
+```kotlin
+@RandomSeed(42L)
+class DeterministicRandomTest {
+    @Test
+    fun `the same invocation input is reproducible`(@RandomValue value: String) {
+        // The same seed and random-consumption order produce the same value.
+    }
+
+    @Test
+    @RandomSeed(7L) // method seed takes precedence over the class seed
+    fun `method seed overrides the class seed`(@RandomValue value: String) { }
+}
+```
+
+Each invocation gets its own `EnhancedRandom`. `@RandomValue` fields are refreshed
+before the test and restored after `@AfterEach`; parameters in the same invocation
+share that invocation state. A `PER_CLASS` test must not use random fields with
+`@Execution(CONCURRENT)`; use parameters or `SAME_THREAD` instead. The class seed
+also covers constructor/initial-field and class-lifecycle data, while a method seed
+covers the invocation only.
+
+Java callers can use `@RandomSeed(seed = 42L)`, `@RandomValue`, and the preserved
+public `new RandomExtension()` constructor. Move legacy file-level activation to a
+class-level annotation when migrating:
+
+```kotlin
+// before: @file:RandomizedTest (does not activate every class in the file)
+// after:
+@RandomizedTest
+@RandomSeed(42L)
+class UserTest { }
+```
+
+Failure events use the `random_seed_failure` event and record an explicit effective
+seed. Generated seeds are recorded only when
+`BLUETAPE4K_JUNIT5_LOG_EFFECTIVE_SEED=true` and `CI` is explicitly `false`, `0`, or
+`no`. Random-beans values are synthetic test data, not cryptographic randomness;
+do not use them for passwords, tokens, authorization material, cookies, or nonces.
+
 ### Stress Testing
 
 ```kotlin

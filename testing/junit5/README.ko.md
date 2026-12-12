@@ -180,6 +180,52 @@ class RandomizedTestExample {
 }
 ```
 
+#### seed 지정과 재현
+
+실패한 입력을 다시 만들려면 `@RandomSeed`를 지정합니다.
+
+```kotlin
+@RandomSeed(42L)
+class DeterministicRandomTest {
+    @Test
+    fun `같은 invocation 입력 재현`(@RandomValue value: String) {
+        // 같은 class/method seed와 random 소비 순서라면 같은 값이 생성됩니다.
+    }
+
+    @Test
+    @RandomSeed(7L) // 메소드 seed가 클래스 seed보다 우선합니다.
+    fun `메소드 seed 우선`(@RandomValue value: String) { }
+}
+```
+
+각 invocation은 독립적인 `EnhancedRandom`을 사용합니다. `@RandomValue` 필드는
+테스트 전에 갱신되고 `@AfterEach` 뒤에 원래 값으로 복원되며, 같은 invocation의
+파라미터는 해당 invocation state를 공유합니다. `PER_CLASS`에서
+`@Execution(CONCURRENT)`와 random field를 함께 사용할 수 없으므로, 병렬 테스트는
+파라미터 주입을 사용하거나 `SAME_THREAD`로 실행해야 합니다. 클래스 seed는
+constructor·초기 field·class lifecycle 데이터에도 적용되고, 메소드 seed는 해당
+invocation에만 적용됩니다.
+
+Java에서도 `@RandomSeed(seed = 42L)`, `@RandomValue`, 기존 public
+`new RandomExtension()` 생성자를 그대로 사용할 수 있습니다. 기존 파일 수준
+활성화는 테스트 클래스 수준으로 옮깁니다.
+
+```kotlin
+// 이전: @file:RandomizedTest (파일의 모든 class를 자동 활성화하지 않습니다.)
+// 이후:
+@RandomizedTest
+@RandomSeed(42L)
+class UserTest { }
+```
+
+#### 실패 로그와 보안 경계
+
+실패 event 이름은 `random_seed_failure`이며 명시한 seed는 `effectiveSeed`로
+기록됩니다. 생성 seed는 `BLUETAPE4K_JUNIT5_LOG_EFFECTIVE_SEED=true`이고 `CI`가
+명시적으로 `false`, `0`, `no`일 때만 기록됩니다. random-beans 값은 테스트용 합성
+데이터이며 암호학적 난수가 아닙니다. 비밀번호·token·authorization·cookie·nonce
+같은 보안 데이터 생성에 사용하지 마십시오.
+
 ### 6. System Property 확장
 
 ```kotlin

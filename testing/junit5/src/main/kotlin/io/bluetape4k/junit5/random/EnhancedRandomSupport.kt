@@ -6,18 +6,24 @@ import io.github.benas.randombeans.api.EnhancedRandom
 internal inline fun enhancedRandom(action: EnhancedRandomBuilder.() -> Unit): EnhancedRandom =
     EnhancedRandomBuilder.aNewEnhancedRandomBuilder().apply(action).build()
 
+internal fun newEnhancedRandom(seed: Long): EnhancedRandom = enhancedRandom {
+    seed(seed)
+    objectPoolSize(10_000)
+    randomizationDepth(5)
+    charset(Charsets.UTF_8)
+    stringLengthRange(2, 256)
+    collectionSizeRange(2, 10)
+    scanClasspathForConcreteTypes(true)
+    overrideDefaultInitialization(true)
+    ignoreRandomizationErrors(true)
+}
+
+/**
+ * 기존 호출자와의 소스 호환성을 위해 유지하는 기본 generator입니다.
+ * 새 확장 경로는 invocation마다 [newEnhancedRandom]을 사용합니다.
+ */
 internal val DefaultEnhancedRandom: EnhancedRandom by lazy(LazyThreadSafetyMode.PUBLICATION) {
-    enhancedRandom {
-        seed(System.currentTimeMillis())
-        objectPoolSize(10_000)
-        randomizationDepth(5)
-        charset(Charsets.UTF_8)
-        stringLengthRange(2, 256)
-        collectionSizeRange(2, 10)
-        scanClasspathForConcreteTypes(true)
-        overrideDefaultInitialization(true)
-        ignoreRandomizationErrors(true)
-    }
+    newEnhancedRandom(System.currentTimeMillis())
 }
 
 /**
