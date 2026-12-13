@@ -249,7 +249,7 @@ auth helpers stay in backlog until their extension points are proven.
 - **[measured](./utils/measured/README.md)**: Composable unit types (`Units`) and measurements (`Measure`) — express composite units (`m/s`, `kg*m/s^2`) with full type safety
 - **[money](./utils/money/README.md)**: Money/currency API
 - **[mutiny](./utils/mutiny/README.md)**: Mutiny reactive integration
-- **[probabilistic](./utils/probabilistic/README.md)**: Dependency-free probabilistic data structures, including Bloom filters
+- **[probabilistic](./utils/probabilistic/README.md)**: Dependency-free Bloom Filter, Counting Bloom Filter, and HyperLogLog data structures
 - **[rule-engine](./utils/rule-engine/README.md)**: Lightweight Kotlin rule engine — DSL rules, annotation-based rules, script engines, and coroutine execution
 - **[science](./utils/science/README.md)**: GIS spatial data processing — coordinate system conversions (BoundingBox/UTM/DMS, Proj4J), Shapefile reading (GeoTools 31.6 LGPL), JTS-based spatial geometry operations, PostGIS DB ingestion pipeline (SpatialLayerTable/SpatialFeatureTable/PoiTable)
 - **[states](./utils/states/README.md)**: Kotlin DSL-based finite state machine library — sync/coroutine FSMs, guards, and `StateFlow` observation
