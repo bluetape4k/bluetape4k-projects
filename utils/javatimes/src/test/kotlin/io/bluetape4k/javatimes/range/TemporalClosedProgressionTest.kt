@@ -1,12 +1,15 @@
 package io.bluetape4k.javatimes.range
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Period
 
 class TemporalClosedProgressionTest {
 
@@ -109,5 +112,60 @@ class TemporalClosedProgressionTest {
         val items = progression.toList()
         // 1,3,5,7,9 = 5 items
         items shouldHaveSize 5
+    }
+
+    @Test
+    fun `period months use indexed month end semantics`() {
+        val progression = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 4, 30),
+            Period.ofMonths(1),
+        )
+
+        progression.toList() shouldBeEqualTo listOf(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 2, 29),
+            LocalDate.of(2024, 3, 31),
+            LocalDate.of(2024, 4, 30),
+        )
+        progression.last shouldBeEqualTo progression.sequence().last()
+    }
+
+    @Test
+    fun `period reverse and leap year use the same indexed calculator`() {
+        val reverse = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 3, 31),
+            LocalDate.of(2024, 1, 31),
+            Period.ofMonths(-1),
+        )
+        reverse.toList() shouldBeEqualTo listOf(
+            LocalDate.of(2024, 3, 31),
+            LocalDate.of(2024, 2, 29),
+            LocalDate.of(2024, 1, 31),
+        )
+
+        val leap = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 2, 29),
+            LocalDate.of(2028, 2, 29),
+            Period.ofYears(4),
+        )
+        leap.last shouldBeEqualTo LocalDate.of(2028, 2, 29)
+        leap.last shouldBeEqualTo leap.sequence().last()
+    }
+
+    @Test
+    fun `period weeks map to seven day calendar steps`() {
+        val progression = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 1, 1),
+            LocalDate.of(2024, 1, 22),
+            Period.ofWeeks(1),
+        )
+
+        progression.toList() shouldBeEqualTo listOf(
+            LocalDate.of(2024, 1, 1),
+            LocalDate.of(2024, 1, 8),
+            LocalDate.of(2024, 1, 15),
+            LocalDate.of(2024, 1, 22),
+        )
     }
 }

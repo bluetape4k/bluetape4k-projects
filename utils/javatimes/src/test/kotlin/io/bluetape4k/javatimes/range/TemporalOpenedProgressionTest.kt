@@ -1,5 +1,6 @@
 package io.bluetape4k.javatimes.range
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
@@ -16,6 +17,9 @@ import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.Temporal
+import java.time.temporal.TemporalAmount
+import java.time.temporal.TemporalUnit
 
 class TemporalOpenedProgressionTest {
 
@@ -107,6 +111,95 @@ class TemporalOpenedProgressionTest {
     }
 
     @Test
+    fun `period open progression never reads the exclusive endpoint`() {
+        val progression = TemporalOpenedProgression.fromOpendRange(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 5, 1),
+            Period.ofMonths(1),
+        )
+
+        progression.toList() shouldBeEqualTo listOf(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 2, 29),
+            LocalDate.of(2024, 3, 31),
+            LocalDate.of(2024, 4, 30),
+        )
+    }
+
+    @Test
+    fun `zoned period and duration retain calendar versus elapsed semantics`() {
+        val zone = ZoneId.of("America/New_York")
+        val start = ZonedDateTime.of(2024, 3, 9, 12, 0, 0, 0, zone)
+        val period = TemporalClosedProgression.fromClosedRange(
+            start,
+            start.plusDays(2),
+            Period.ofDays(1),
+        ).toList()
+        val duration = TemporalClosedProgression.fromClosedRange(
+            start,
+            start.plusDays(2),
+            Duration.ofDays(1),
+        ).toList()
+
+        period[1].hour shouldBeEqualTo 12
+        duration[1].hour shouldBeEqualTo 13
+    }
+
+    @Test
+    fun `unsupported period and custom amount fail before iteration`() {
+        assertFailsWith<IllegalArgumentException> {
+            TemporalClosedProgression.fromClosedRange(
+                Instant.EPOCH,
+                Instant.EPOCH.plusSeconds(1),
+                Period.ofMonths(1),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            TemporalClosedProgression.fromClosedRange(
+                LocalDate.of(2024, 1, 1),
+                LocalDate.of(2024, 1, 3),
+                Duration.ofDays(1),
+            )
+        }
+
+        val closedAmount = ThrowingTemporalAmount()
+        assertFailsWith<IllegalArgumentException> {
+            TemporalClosedProgression.fromClosedRange(
+                LocalDateTime.of(2024, 1, 1, 0, 0),
+                LocalDateTime.of(2024, 1, 3, 0, 0),
+                closedAmount,
+            )
+        }
+        closedAmount.invocationCount shouldBeEqualTo 0
+
+        val openedAmount = ThrowingTemporalAmount()
+        assertFailsWith<IllegalArgumentException> {
+            TemporalOpenedProgression.fromOpendRange(
+                LocalDateTime.of(2024, 1, 1, 0, 0),
+                LocalDateTime.of(2024, 1, 3, 0, 0),
+                openedAmount,
+            )
+        }
+        openedAmount.invocationCount shouldBeEqualTo 0
+    }
+
+    @Test
+    fun `reverse opened period keeps the exclusive boundary`() {
+        val progression = TemporalOpenedProgression.fromOpendRange(
+            LocalDate.of(2024, 5, 31),
+            LocalDate.of(2024, 1, 31),
+            Period.ofMonths(-1),
+        )
+
+        progression.toList() shouldBeEqualTo listOf(
+            LocalDate.of(2024, 5, 31),
+            LocalDate.of(2024, 4, 30),
+            LocalDate.of(2024, 3, 31),
+            LocalDate.of(2024, 2, 29),
+        )
+    }
+
+    @Test
     fun `zoned progression equality includes the chronology boundary`() {
         val zone = ZoneId.of("Asia/Seoul")
         val endExclusive = ZonedDateTime.of(2024, 1, 4, 0, 0, 0, 0, zone)
@@ -128,4 +221,19 @@ class TemporalOpenedProgressionTest {
         range shouldContain rangeStart.plusMillis(1)
         range shouldNotContain endExclusive
     }
+}
+
+private class ThrowingTemporalAmount: TemporalAmount {
+    var invocationCount: Int = 0
+
+    private fun fail(): Nothing {
+        invocationCount++
+        error("TemporalAmount callback must not be invoked")
+    }
+
+    override fun get(unit: TemporalUnit): Long = fail()
+    override fun getUnits(): List<TemporalUnit> = fail()
+    override fun addTo(temporal: Temporal): Temporal = fail()
+    override fun subtractFrom(temporal: Temporal): Temporal = fail()
+    override fun toString(): String = fail()
 }

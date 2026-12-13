@@ -40,7 +40,7 @@
 - Modify: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalClosedProgressionTest.kt`
 - Modify: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalOpenedProgressionTest.kt`
 
-- [ ] **Step 1: 기존 Duration regression과 Period red test를 추가한다.**
+- [x] **Step 1: 기존 Duration regression과 Period red test를 추가한다.**
 
   `TemporalClosedProgressionTest.kt`에 다음 테스트를 추가한다. 기존 Duration 테스트는 그대로 두고, `last`와 실제 순회가 동일한 indexed 후보를 사용하는지 함께 검증한다.
 
@@ -100,7 +100,7 @@
 
   필요한 import는 `io.bluetape4k.assertions.shouldBeEqualTo`, `java.time.LocalDate`, `java.time.Period`로 고정한다.
 
-- [ ] **Step 2: open boundary, DST, 실패 계약의 red test를 추가한다.**
+- [x] **Step 2: open boundary, DST, 실패 계약의 red test를 추가한다.**
 
   `TemporalOpenedProgressionTest.kt`에 다음 케이스를 추가한다.
 
@@ -196,7 +196,7 @@
   }
   ```
 
-- [ ] **Step 3: red test를 실행해 기존 public entry point의 Period 실패를 확인한다.**
+- [x] **Step 3: red test를 실행해 기존 public entry point의 Period 실패를 확인한다.**
 
   실행:
 
