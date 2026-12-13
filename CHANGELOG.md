@@ -9,6 +9,10 @@
 
 ### 추가
 
+- `bluetape4k-probabilistic`에 Redis 없이 JVM 안에서 distinct cardinality를 추정하는
+  dependency-free `HyperLogLog`를 추가했다. precision별 메모리·오차 조정,
+  small-range 보정, 호환 가능한 sketch 병합과 thread-safety 경계를 문서화했다
+  ([#1950](https://github.com/bluetape4k/bluetape4k-projects/issues/1950)).
 - `bluetape4k-probabilistic`에 중복 삽입·제거와 포화형 counter를 지원하는
   dependency-free `CountingBloomFilter`를 추가했다. 기존 삭제 불가 Bloom Filter
   API는 변경하지 않으며, 삽입하지 않은 충돌 원소를 제거하면 false negative가

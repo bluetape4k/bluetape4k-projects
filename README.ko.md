@@ -250,7 +250,7 @@ Bluetape4k는 기능별로 분리된 멀티 모듈 Gradle 프로젝트입니다.
 - **[measured](./utils/measured/README.ko.md)**: 조합 가능한 단위 타입(`Units`)과 측정값(`Measure`) 기반으로, 복합 단위(`m/s`, `kg*m/s^2`)를 타입 안전하게 표현
 - **[money](./utils/money/README.ko.md)**: Money API
 - **[mutiny](./utils/mutiny/README.ko.md)**: Mutiny reactive 통합
-- **[probabilistic](./utils/probabilistic/README.ko.md)**: Bloom filter 등 의존성 없는 확률적 자료구조
+- **[probabilistic](./utils/probabilistic/README.ko.md)**: Bloom Filter, Counting Bloom Filter, HyperLogLog 등 의존성 없는 확률적 자료구조
 - **[rule-engine](./utils/rule-engine/README.ko.md)**: 경량 Kotlin Rule Engine — DSL 규칙, 어노테이션 기반 규칙, 스크립트 엔진, 코루틴 실행 지원
 - **[science](./utils/science/README.ko.md)**: GIS 공간 데이터 처리 — 좌표계 변환(BoundingBox/UTM/DMS, Proj4J), Shapefile 읽기(GeoTools 31.6 LGPL), JTS 기반 공간 기하학 연산, PostGIS DB 적재 파이프라인(SpatialLayerTable/SpatialFeatureTable/PoiTable)
 - **[states](./utils/states/README.ko.md)**: Kotlin DSL 기반 유한 상태 머신 라이브러리 — 동기/코루틴 FSM, Guard 조건, `StateFlow` 상태 관찰 지원

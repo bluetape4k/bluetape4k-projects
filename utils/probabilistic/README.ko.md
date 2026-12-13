@@ -2,7 +2,7 @@
 
 JVM 애플리케이션에서 사용할 인메모리 확률적 자료구조 모듈입니다.
 
-현재는 외부 구현 의존성 없이 직접 구현한 Bloom Filter와 Counting Bloom Filter를 제공합니다. 내부 구현에 Guava 또는 Eclipse Collections를 사용하지 않습니다.
+현재는 외부 구현 의존성 없이 직접 구현한 Bloom Filter, Counting Bloom Filter와 HyperLogLog를 제공합니다. 내부 구현에 Guava 또는 Eclipse Collections를 사용하지 않습니다.
 
 ## Gradle
 
@@ -55,6 +55,29 @@ overflow하지 않고, 허용 범위는 `1..255`입니다. 한도를 넘은 삽�
 충돌할 때 제거하면 false negative가 발생할 수 있습니다. 성공한 삽입에 대해서만
 `remove`를 호출해야 합니다. Counting 구현도 thread-safe하지 않으며 counter마다
 1 byte를 사용하므로 bitset Bloom Filter보다 메모리를 더 사용합니다.
+
+## HyperLogLog
+
+Redis 없이 단일 JVM에서 대략적인 distinct count가 필요하면 인메모리
+HyperLogLog를 사용합니다.
+
+```kotlin
+import io.bluetape4k.probabilistic.hyperloglog.hyperLogLog
+
+val hll = hyperLogLog<String>(precision = 14)
+hll.add("user-1")
+hll.add("user-1")
+val estimate = hll.count()
+```
+
+`precision`은 `4..20` 범위에서 설정하며 `2^precision`개의 1 byte register를
+사용합니다. 기본값 `14`는 register 저장 공간 16 KiB와 이론적 상대 표준오차
+약 `0.81%`(`1.04 / sqrt(registerCount)`)를 제공합니다. 작은 cardinality에는
+linear-counting 보정을 적용합니다. `add`는 register가 바뀌지 않으면 `false`를
+반환하고, `clear`는 sketch를 초기화하며, `merge`는 같은 precision과 hasher를
+사용하는 필터만 허용합니다. 구현은 thread-safe하지 않으므로 동시 접근 시
+호출자가 외부에서 동기화해야 합니다. 반환값은 정확한 distinct count가 아닌
+추정값입니다.
 
 ## Coroutine API
 

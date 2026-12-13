@@ -2,7 +2,7 @@
 
 In-memory probabilistic data structures for JVM applications.
 
-This module provides dependency-free Bloom Filter and Counting Bloom Filter implementations. It does not use Guava or Eclipse Collections internally.
+This module provides dependency-free Bloom Filter, Counting Bloom Filter, and HyperLogLog implementations. It does not use Guava or Eclipse Collections internally.
 
 ## Gradle
 
@@ -56,6 +56,29 @@ of another value's hash positions can create a false negative. Callers must
 remove only successful insertions. The counting implementation is not
 thread-safe and uses one byte per counter, so it requires more memory than the
 bitset Bloom Filter.
+
+## HyperLogLog
+
+Use the in-memory HyperLogLog when a single JVM needs an approximate distinct
+count without Redis:
+
+```kotlin
+import io.bluetape4k.probabilistic.hyperloglog.hyperLogLog
+
+val hll = hyperLogLog<String>(precision = 14)
+hll.add("user-1")
+hll.add("user-1")
+val estimate = hll.count()
+```
+
+`precision` is valid from `4..20` and controls the `2^precision` one-byte
+registers. The default `14` uses 16 KiB of register storage and has a theoretical
+relative standard error of about `0.81%` (`1.04 / sqrt(registerCount)`). Small
+cardinalities use a linear-counting correction. `add` returns `false` when no
+register changes, `clear` resets the sketch, and `merge` only accepts filters
+with the same precision and hasher. The implementation is not thread-safe;
+synchronize externally for concurrent access. The count is an estimate, not an
+exact distinct count.
 
 ## Coroutine API
 
