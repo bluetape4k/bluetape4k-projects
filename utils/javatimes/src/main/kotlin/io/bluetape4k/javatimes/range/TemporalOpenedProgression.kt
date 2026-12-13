@@ -1,10 +1,8 @@
 package io.bluetape4k.javatimes.range
 
-import io.bluetape4k.javatimes.isNegative
-import io.bluetape4k.javatimes.isPositive
-import io.bluetape4k.javatimes.isZero
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.support.hashOf
+import java.time.DateTimeException
 import java.time.temporal.Temporal
 import java.time.temporal.TemporalAmount
 
@@ -61,12 +59,6 @@ open class TemporalOpenedProgression<T> protected constructor(
             endExclusive: T,
             step: TemporalAmount,
         ): TemporalOpenedProgression<T> where T: Temporal, T: Comparable<T> {
-            require(!step.isZero) { "step must be non-zero." }
-            if (start != endExclusive) {
-                require((start < endExclusive) == (step.isPositive)) {
-                    "start[$start]..endInclusive[$endExclusive]와 step[$step]이 잘못되었습니다."
-                }
-            }
             return TemporalOpenedProgression(start, endExclusive, step)
         }
     }
@@ -76,21 +68,62 @@ open class TemporalOpenedProgression<T> protected constructor(
      *
      * [last]는 부모 closed progression의 계산된 마지막 요소이므로 열린 경계를 표현하는 데 사용하지 않습니다.
      */
-    override fun isEmpty(): Boolean = if (step.isPositive) first >= exclusiveEnd else first <= exclusiveEnd
+    override fun isEmpty(): Boolean =
+        if (progressionStep.direction > 0) first >= exclusiveEnd else first <= exclusiveEnd
 
     @Suppress("UNCHECKED_CAST")
     override fun sequence(): Sequence<T> = sequence seq@{
-        fun canContinue(current: T): Boolean = when {
-            step.isPositive -> current < exclusiveEnd
-            step.isNegative -> current > exclusiveEnd
-            else            -> false
-        }
+        when (val stepModel = progressionStep) {
+            is TemporalProgressionStep.DurationStep -> {
+                @Suppress("UNCHECKED_CAST")
+                var current = first
+                fun canContinue(value: T): Boolean =
+                    if (stepModel.direction > 0) value < exclusiveEnd else value > exclusiveEnd
 
-        var current = first
+                while (canContinue(current)) {
+                    yield(current)
+                    current = try {
+                        current.plus(stepModel.duration) as T
+                    } catch (e: DateTimeException) {
+                        break
+                    } catch (e: ArithmeticException) {
+                        throw IllegalArgumentException(
+                            "Indexed temporal step arithmetic overflow: temporalType=${first::class.qualifiedName}", e
+                        )
+                    }
+                }
+            }
 
-        while (canContinue(current)) {
-            yield(current)
-            current = current.plus(step) as T
+            is TemporalProgressionStep.PeriodStep -> {
+                var current = first
+                var index = 0L
+                fun canContinue(value: T): Boolean =
+                    if (stepModel.direction > 0) value < exclusiveEnd else value > exclusiveEnd
+
+                while (canContinue(current)) {
+                    yield(current)
+                    val nextIndex = try {
+                        checkedIndexIncrement(index)
+                    } catch (e: ArithmeticException) {
+                        throw IllegalArgumentException(
+                            "Indexed temporal step arithmetic overflow: temporalType=${first::class.qualifiedName}", e
+                        )
+                    }
+                    when (val result = candidateOrBoundary(first, nextIndex, stepModel)) {
+                        is CandidateResult.TemporalOverflow -> break
+                        is CandidateResult.Value -> {
+                            val next = result.value
+                            require(
+                                if (stepModel.direction > 0) next > current else next < current
+                            ) {
+                                "temporal step did not progress during iteration: temporalType=${first::class.qualifiedName}"
+                            }
+                            current = next
+                            index = nextIndex
+                        }
+                    }
+                }
+            }
         }
     }
 

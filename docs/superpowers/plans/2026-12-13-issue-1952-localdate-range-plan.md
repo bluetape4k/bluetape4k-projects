@@ -378,7 +378,7 @@
 - Test: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalClosedProgressionTest.kt`
 - Test: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalOpenedProgressionTest.kt`
 
-- [ ] **Step 1: constructor에서 step을 먼저 분류하고 capability와 첫 후보를 fail-fast 검증한다.**
+- [x] **Step 1: constructor에서 step을 먼저 분류하고 capability와 첫 후보를 fail-fast 검증한다.**
 
   `TemporalClosedProgression`과 `TemporalOpenedProgression`의 모든 `step.isZero`, `step.isPositive`, `step.isNegative`, `step.millis` 접근을 제거한다. 대상은 현재 `isEmpty`, `sequence`, `toString`, factory/init의 방향 검증 지점이며, `equals`/`hashCode`도 새 `last` getter만 사용하도록 유지한다. 각 constructor/init은 `classifyTemporalProgressionStep(step)` 결과를 저장하고 `direction`으로 기존 방향 검증을 수행한다. `validateStepCompatibility(start, progressionStep)`는 singleton/empty에서도 먼저 실행한다. 이 capability 검증은 `LocalDate + Duration`, `Instant + Period.ofMonths/Years`, 표준 타입이 아닌 `Temporal + Period`를 `plus` 호출 없이 거부하며, 오류 메시지에는 `step.toString()`을 삽입하지 않고 타입명만 사용한다. 그 뒤 `start == end`이면 다음 candidate 계산만 건너뛴다. 범위가 singleton/empty가 아니면 constructor 안에서 index 1 candidate를 한 번 계산해 실제로 적용할 수 없는 조합을 즉시 `IllegalArgumentException("Unsupported temporal step", cause=DateTimeException)`으로 변환한다. index 1의 `ArithmeticException`도 `IllegalArgumentException(cause=ArithmeticException)`으로 변환한다. custom `TemporalAmount`는 이 시점에서 `toString`, `units`, `get`, `addTo`, `subtractFrom` 호출 없이 거부되어야 한다.
 
@@ -411,7 +411,7 @@
 
   `fromClosedRange`/`fromOpendRange`는 방향 검증 뒤 `validateStepCompatibility`와 `validateFirstCandidate`를 호출하고 object를 반환한다. `start == end` closed singleton과 open empty는 capability 검증은 통과하되 다음 candidate 계산만 하지 않으므로 `LocalDate.MIN/MAX` 경계에서 안전하게 생성된다. `LocalDateRange` 전용 wrapper는 별도로 양의 단일 단위 `Period`만 허용한다.
 
-- [ ] **Step 2: 파생 step/cache의 직렬화 경계를 정하고 closed `last`를 synchronized lazy로 바꾼다.**
+- [x] **Step 2: 파생 step/cache의 직렬화 경계를 정하고 closed `last`를 synchronized lazy로 바꾼다.**
 
   `TemporalProgressionStep`과 lazy delegate를 serialized field로 남기지 않는다. step model은 `@Transient`로 파생 상태를 두고, `last`도 직렬화 가능한 lazy delegate 대신 `@Transient` cache + synchronized getter를 사용한다. `readObject`는 `defaultReadObject()` 직후 저장된 `step`의 whitelist/type/capability, non-zero, direction, endpoint invariant를 다시 검증하고 파생 cache를 초기화한다. 기존 progression의 eager `last` serialized form은 호환성 경계로 약속하지 않으며, generated UID/field drift가 있는 이전 stream은 migration하지 않고 `InvalidClassException` 또는 `InvalidObjectException`으로 거부한다. 새 LocalDate classes는 `writeReplace` serialization proxy를 사용해 `LocalDate`, endpoint, 단일 `Period`만 저장하고, private `readObject`는 직접 역직렬화를 `InvalidObjectException`으로 거부한다. round-trip은 last cache가 미평가/평가된 두 상태에서 모두 검증한다. 애플리케이션 입력 경계에는 `ObjectInputFilter` whitelist를 설정해야 하며, 테스트가 untrusted stream 수용을 의미하지 않음을 명시한다.
 
@@ -445,15 +445,15 @@
 
   `readObject`의 검증 실패는 `InvalidObjectException`으로 감싸고, null/malformed field도 NPE/CCE로 누출하지 않는다. `serialVersionUID`/field dump와 두 cache 상태의 round-trip 결과를 review evidence에 남긴다. 기존 `TemporalClosedProgression`/`TemporalOpenedProgression`의 generated UID/field drift는 public ABI와 별개의 serialization risk로 기록하며, README/CHANGELOG에 cross-version serialization promise를 만들지 않는다.
 
-- [ ] **Step 3: closed sequence가 `last`와 같은 indexed calculator를 사용하게 한다.**
+- [x] **Step 3: closed sequence가 `last`와 같은 indexed calculator를 사용하게 한다.**
 
   `DurationStep`은 기존 `current.plus(step)` 루프를 유지하되 `progressionStep.direction`과 Duration 전용 `plus`/formatting만 사용한다. `PeriodStep`은 `index=0`의 `first`를 yield하고 이후 `checkedIndexIncrement`로 index를 증가시켜 `indexedTemporalCandidate(first, index, periodStep)`를 계산한다. 후보가 방향으로 엄격히 진행하지 않으면 `IllegalArgumentException`을 던지고, 유효한 후보가 endpoint를 넘거나 temporal `DateTimeException`이면 정상 종료한다. index 증가 또는 곱셈 `ArithmeticException`은 정상 종료하지 않고 `IllegalArgumentException(cause=ArithmeticException)`으로 변환한다. `last`와 sequence의 마지막 값이 항상 같다는 테스트와 monthly `isEmpty`/`toString` 회귀를 통과시킨다.
 
-- [ ] **Step 4: opened sequence는 `exclusiveEnd`만 직접 검사한다.**
+- [x] **Step 4: opened sequence는 `exclusiveEnd`만 직접 검사한다.**
 
   `TemporalOpenedProgression.sequence()`에서는 `last`를 읽지 않는다. `DurationStep`은 기존 `current.plus(step)`와 `<`/`>` 비교를 유지하고, `PeriodStep`은 indexed candidate를 계산해 `exclusiveEnd`를 직접 비교한다. `start == endExclusive`는 빈 sequence이며 다음 candidate를 계산하지 않는다. temporal overflow는 정상 종료하지만 checked index/product overflow는 `IllegalArgumentException(cause=ArithmeticException)`으로 변환한다. equality/hashCode는 기존 `first`·`exclusiveEnd`·`step` 계약을 유지한다.
 
-- [ ] **Step 5: progression tests를 녹색으로 만든다.**
+- [x] **Step 5: progression tests를 녹색으로 만든다.**
 
   ```bash
   ./gradlew :bluetape4k-javatimes:test --tests 'io.bluetape4k.javatimes.range.TemporalClosedProgressionTest' --tests 'io.bluetape4k.javatimes.range.TemporalOpenedProgressionTest' --rerun-tasks --no-configuration-cache --console=plain

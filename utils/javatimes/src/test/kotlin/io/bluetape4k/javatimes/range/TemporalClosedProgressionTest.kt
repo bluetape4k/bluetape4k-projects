@@ -6,6 +6,10 @@ import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -167,5 +171,37 @@ class TemporalClosedProgressionTest {
             LocalDate.of(2024, 1, 15),
             LocalDate.of(2024, 1, 22),
         )
+    }
+
+    @Test
+    fun `serialization rebuilds transient step and last cache`() {
+        val cold = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 4, 30),
+            Period.ofMonths(1),
+        )
+        val warm = TemporalClosedProgression.fromClosedRange(
+            LocalDate.of(2024, 1, 31),
+            LocalDate.of(2024, 4, 30),
+            Period.ofMonths(1),
+        )
+        warm.last
+
+        val restoredCold = roundTrip(cold)
+        val restoredWarm = roundTrip(warm)
+
+        restoredCold.toList() shouldBeEqualTo cold.toList()
+        restoredWarm.toList() shouldBeEqualTo warm.toList()
+        restoredCold.last shouldBeEqualTo cold.last
+        restoredWarm.last shouldBeEqualTo warm.last
+    }
+
+    private fun <T> roundTrip(value: T): T {
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(value) }
+        return ObjectInputStream(ByteArrayInputStream(bytes.toByteArray())).use {
+            @Suppress("UNCHECKED_CAST")
+            it.readObject() as T
+        }
     }
 }

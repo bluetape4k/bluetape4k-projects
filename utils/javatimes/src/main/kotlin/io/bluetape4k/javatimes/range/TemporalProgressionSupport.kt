@@ -137,6 +137,88 @@ internal fun <T> candidateOrBoundary(
     CandidateResult.TemporalOverflow(e)
 }
 
+internal fun <T> validateFirstCandidate(
+    start: T,
+    step: TemporalProgressionStep,
+): T where T: Temporal, T: Comparable<T> = try {
+    @Suppress("UNCHECKED_CAST")
+    when (step) {
+        is TemporalProgressionStep.DurationStep -> start.plus(step.duration) as T
+        is TemporalProgressionStep.PeriodStep -> when (val result = candidateOrBoundary(start, 1L, step)) {
+            is CandidateResult.Value -> result.value
+            is CandidateResult.TemporalOverflow -> throw IllegalArgumentException(
+                "Unsupported temporal step: temporalType=${start::class.qualifiedName}", result.cause
+            )
+        }
+    }
+} catch (e: IllegalArgumentException) {
+    throw e
+} catch (e: DateTimeException) {
+    throw IllegalArgumentException(
+        "Unsupported temporal step: temporalType=${start::class.qualifiedName}", e
+    )
+} catch (e: ArithmeticException) {
+    throw IllegalArgumentException(
+        "Unsupported temporal step: temporalType=${start::class.qualifiedName}", e
+    )
+}
+
+/**
+ * 단일 단위 `Period`의 마지막 후보를 시작점 기준 indexed 계산으로 찾습니다.
+ * 유효한 후보를 지수적으로 확장한 뒤 이진 탐색하므로 전체 후보를 materialize하지 않습니다.
+ */
+internal fun <T> getPeriodProgressionLastElement(
+    start: T,
+    end: T,
+    step: TemporalProgressionStep.PeriodStep,
+): T where T: Temporal, T: Comparable<T> {
+    if (start == end) return start
+
+    fun isWithin(candidate: T): Boolean =
+        if (step.direction > 0) candidate <= end else candidate >= end
+
+    var low = 0L
+    var high = 1L
+    while (true) {
+        val result = candidateOrBoundary(start, high, step)
+        val candidate = when (result) {
+            is CandidateResult.Value -> result.value
+            is CandidateResult.TemporalOverflow -> break
+        }
+        if (!isWithin(candidate)) break
+
+        low = high
+        high = try {
+            Math.multiplyExact(high, 2L)
+        } catch (e: ArithmeticException) {
+            throw IllegalArgumentException(
+                "Indexed temporal step arithmetic overflow: temporalType=${start::class.qualifiedName}", e
+            )
+        }
+    }
+
+    while (high - low > 1L) {
+        val middle = low + (high - low) / 2L
+        val result = candidateOrBoundary(start, middle, step)
+        val candidate = when (result) {
+            is CandidateResult.Value -> result.value
+            is CandidateResult.TemporalOverflow -> {
+                high = middle
+                continue
+            }
+        }
+        if (isWithin(candidate)) low = middle else high = middle
+    }
+
+    return when (val result = candidateOrBoundary(start, low, step)) {
+        is CandidateResult.Value -> result.value
+        is CandidateResult.TemporalOverflow -> throw IllegalArgumentException(
+            "Indexed temporal step overflow before a valid endpoint: temporalType=${start::class.qualifiedName}",
+            result.cause
+        )
+    }
+}
+
 /**
  * 모듈로 연산을 수행합니다. 음수 결과를 양수로 변환합니다.
  */
