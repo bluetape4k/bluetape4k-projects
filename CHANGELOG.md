@@ -9,6 +9,11 @@
 
 ### 추가
 
+- `bluetape4k-probabilistic`에 중복 삽입·제거와 포화형 counter를 지원하는
+  dependency-free `CountingBloomFilter`를 추가했다. 기존 삭제 불가 Bloom Filter
+  API는 변경하지 않으며, 삽입하지 않은 충돌 원소를 제거하면 false negative가
+  발생할 수 있는 계약과 `maxCounter` 범위를 문서화했다
+  ([#1948](https://github.com/bluetape4k/bluetape4k-projects/issues/1948)).
 - `bluetape4k-r2dbc`에 실행 중 tenant route를 등록·교체·해제할 수 있는
   `DynamicTenantConnectionPoolRegistry`를 추가했다. explicit lease와
   `owned`/`borrowed` ownership으로 in-flight 사용을 drain한 뒤 pool lifecycle을

@@ -2,7 +2,7 @@
 
 JVM 애플리케이션에서 사용할 인메모리 확률적 자료구조 모듈입니다.
 
-현재는 외부 Bloom Filter 구현 의존성 없이 직접 구현한 Bloom Filter를 제공합니다. 내부 구현에 Guava 또는 Eclipse Collections를 사용하지 않습니다.
+현재는 외부 구현 의존성 없이 직접 구현한 Bloom Filter와 Counting Bloom Filter를 제공합니다. 내부 구현에 Guava 또는 Eclipse Collections를 사용하지 않습니다.
 
 ## Gradle
 
@@ -27,6 +27,34 @@ if (!filter.mightContain(url)) {
     crawl(url)
 }
 ```
+
+## Counting Bloom Filter
+
+필터를 다시 만들거나 Redis를 추가하지 않고 임시 membership을 삭제해야 하면
+별도의 counting API를 사용합니다.
+
+```kotlin
+import io.bluetape4k.probabilistic.bloomfilter.countingBloomFilter
+
+val filter = countingBloomFilter<String>(
+    expectedInsertions = 100_000L,
+    fpp = 0.01,
+    maxCounter = 15,
+)
+
+filter.add("job-123")
+filter.remove("job-123")
+```
+
+같은 원소를 여러 번 `add`하면 counter가 누적되고, `remove` 한 번은 성공한
+삽입 한 번을 되돌립니다. counter는 `maxCounter`(기본값 `15`)에서 포화되며
+overflow하지 않고, 허용 범위는 `1..255`입니다. 한도를 넘은 삽입 횟수는
+기록되지 않으므로 나중에 모두 정확히 되돌릴 수 없습니다. 대상 counter 중 하나라도
+0이면 `remove`는 `false`를 반환합니다. 확률적 필터는 원소의 실제 삽입 여부를
+증명할 수 없으므로, 삽입하지 않은 원소가 다른 원소와 모든 hash 위치에서
+충돌할 때 제거하면 false negative가 발생할 수 있습니다. 성공한 삽입에 대해서만
+`remove`를 호출해야 합니다. Counting 구현도 thread-safe하지 않으며 counter마다
+1 byte를 사용하므로 bitset Bloom Filter보다 메모리를 더 사용합니다.
 
 ## Coroutine API
 
