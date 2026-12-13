@@ -8,7 +8,7 @@
 
 **Tech Stack:** Kotlin 2.4/JVM 25, `io.r2dbc.pool.ConnectionPool`, `io.r2dbc.spi.ConnectionFactory`, kotlinx.coroutines, `kotlin.time.Duration`, JUnit 5, MockK, Bluetape assertions/concurrency helpers, Gradle `:bluetape4k-r2dbc`.
 
-**Primary files:** `data/r2dbc/src/main/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistry.kt`, `data/r2dbc/src/test/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryTest.kt`, `data/r2dbc/src/test/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryPerformanceTest.kt`, `data/r2dbc/src/test/java/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryJavaCompatibilityTest.java`, `data/r2dbc/README.md`, `data/r2dbc/README.ko.md`, `CHANGELOG.md`. `TenantConnectionRegistry.kt`, `build.gradle.kts`, settings, catalogs, and module registration remain unchanged.
+**Primary files:** `data/r2dbc/src/main/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistry.kt`, `data/r2dbc/src/test/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryTest.kt`, `data/r2dbc/src/test/kotlin/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryPerformanceTest.kt`, `data/r2dbc/src/test/java/io/bluetape4k/r2dbc/pool/DynamicTenantConnectionPoolRegistryJavaCompatibilityTest.java`, `data/r2dbc/README.md`, `data/r2dbc/README.ko.md`, `CHANGELOG.md`, and the minimal `data/r2dbc/build.gradle.kts` test-property wiring for the extended matrix. `TenantConnectionRegistry.kt`, settings, catalogs, dependencies, and module registration remain unchanged.
 
 ---
 

@@ -70,7 +70,7 @@ val pool = r2dbcConnectionPool("r2dbc:postgresql://user:secret@localhost:5432/ap
 ```
 
 `maxSize`는 DB 서버의 전체 커넥션 한도와 애플리케이션 인스턴스 수를 함께 고려해 정하세요. 지연 시간에 민감한 서비스에서는 `maxAcquireTime`과
-`maxPendingAcquire`를 제한해 과부하 시 무제한 대기열이 쌓이지 않게 하는 것이 좋습니다.
+`maxPendingAcquire`를 제한해 과부하 시 무제한 대기 목록이 쌓이지 않게 하는 것이 좋습니다.
 
 풀 benchmark는 다음 task로 실행합니다.
 
@@ -89,7 +89,7 @@ PostgreSQL과 MySQL benchmark는 Testcontainers 기반 DB를 사용하므로 순
 
 모든 acquire benchmark method에는 `30s` JMH iteration timeout이 적용됩니다. 생성된 Gradle task에도 `5m` task timeout을 적용하므로 interrupt를 무시하는 JMH worker가 automation을 무기한 막을 수 없습니다. Trial lifecycle log에는 validation mode, pool 설정, acquired/failed count가 기록됩니다.
 
-아래 로컬 snapshot은 2026-07-19에 `8` JMH threads, `1` warmup iteration,
+아래 로컬 측정 결과는 2026-07-19에 `8` JMH threads, `1` warmup iteration,
 `3` measurement iterations로 측정했습니다. 처리량은 높을수록 좋습니다. 짧은 `1s` 측정 구간 때문에 특히 `0 ms` 결과의 오차 구간이 넓으므로, 이 수치는 관측된 validation 비용을 설명하는 기준선이며 profile 순위가 아닙니다.
 
 | DB                          | 점유 시간 | Validation | 기본 ops/s | 고처리량 ops/s |
@@ -129,7 +129,7 @@ contention benchmark는 `64` JMH threads에서 동시성보다 작은 `maxSize`�
 
 #### 실측 기반 튜닝 가이드
 
-- 순수 acquire/close 경로 (`0 ms` 점유)는 같은 드라이버 안에서 `local`과 `sql`을 비교하세요. 이번 snapshot에서는 PostgreSQL과 MySQL에서 SQL validation 비용이 분명했지만, H2는 오차 구간이 넓어 순위를 판단할 수 없습니다.
+- 순수 acquire/close 경로 (`0 ms` 점유)는 같은 드라이버 안에서 `local`과 `sql`을 비교하세요. 이번 측정 결과에서는 PostgreSQL과 MySQL에서 SQL validation 비용이 분명했지만, H2는 오차 구간이 넓어 순위를 판단할 수 없습니다.
 - 요청이 SQL 또는 트랜잭션 실행 동안 커넥션을 점유하는 서버 워크로드라면 `R2dbcPoolConfig.highThroughput()`을 사용하세요. 점유 시간이 늘수록 connection occupancy가 validation과 profile 차이를 지배할 수 있으므로, 노이즈가 큰 microbenchmark 순위보다 bounded queue와 warmup 동작이 더 중요합니다.
 - 동시 요청 수가 풀 크기를 넘고 DB가 추가 세션을 감당할 수 있을 때만 `maxSize`를 늘리세요. `64`개 경쟁 thread에서는 커넥션 슬롯이 병목이라 처리량이 기본 profile의 무제한 queue 경로에서 `maxSize`에 거의 선형으로 반응했습니다.
 - failure count가 큰 high-throughput contention 행은 성공 SQL 처리량이 아니라 과부하 신호로 해석하세요. 제한된 pending queue는 backpressure를 빠르게 드러냅니다. DB가 추가 작업을 감당할 수 있을 때만 `maxSize`, pending queue, acquire timeout 예산을 늘리고, 그렇지 않으면 traffic shed나 hold time 감소를 우선하세요.
@@ -181,6 +181,53 @@ pool 생성, tenant parsing, request context, 인증·인가, transaction, frame
 `closeSuspending()`을 사용하세요. suspending 경로는 non-cancellable 경계에서 cleanup을 마친 뒤 caller cancellation을 다시 전파합니다. concurrent `close()`는 JVM monitor 대신
 `ReentrantLock`으로 첫 종료 완료까지 직렬화되며 같은 실패를 관찰합니다. 동적
 `register`/`unregister`는 이 정적 registry API의 범위가 아닙니다. JVM `Error`는 복구 가능한 종료 실패로 집계하지 않고 즉시 전파합니다. `close()` 전에 얻은 routing map도 종료 후에는 disposed pool을 가리킬 수 있으므로 함께 폐기해야 합니다.
+
+#### Dynamic tenant connection registry
+
+`DynamicTenantConnectionPoolRegistry<K>`는 실행 중 tenant pool을 onboarding·교체·해제해야 하는 trusted control plane용 opt-in API입니다. 위의 static registry와 분리된 새 API이므로 기존 `TenantConnectionPoolRegistry`의 동작과 ABI는 바뀌지 않습니다. `register`, `replace`, `unregister`는 불변 route 표를 교체하고, `acquire`는 raw `ConnectionPool`이 아닌 delegating `ConnectionFactory`만 노출하는 lease를 반환합니다.
+
+```kotlin
+suspend fun routeTenant(
+    registry: DynamicTenantConnectionPoolRegistry<String>,
+    canonicalTenant: String,
+    pool: ConnectionPool,
+) {
+    // 이 호출 전에 trusted control plane이 canonicalization,
+    // authentication, authorization, readiness, isolation을 검증합니다.
+    registry.register(canonicalTenant, TenantConnectionPoolEntry.owned(pool))
+
+    val lease = registry.acquire(canonicalTenant)
+    try {
+        lease.connectionFactory.create()
+    } finally {
+        lease.close()
+    }
+
+    val replacement = TenantConnectionPoolEntry.owned(newPoolFor(canonicalTenant))
+    val retirement = registry.replace(canonicalTenant, replacement)
+    retirement.await()
+    registry.unregister(canonicalTenant)?.await()
+    registry.closeSuspending()
+}
+```
+
+`owned(pool)`은 route와 해당 generation의 모든 lease가 drain된 뒤 registry가 pool을 dispose하도록 ownership을 넘깁니다. `borrowed(pool)`은 caller가 lifecycle을 계속 소유합니다. lease는 항상 닫아야 합니다. suspend callback이면 `withPool`을 사용하고, `Publisher`나 callback 밖으로 이어지는 비동기 작업이면 explicit lease를 작업 완료까지 보관하세요. unknown key는 `NoSuchElementException`, stale expected generation은 `ConcurrentModificationException`, `close()` 시작 뒤 mutation은 `IllegalStateException`으로 실패합니다. close timeout은 caller의 대기 시간만 제한하며, 열린 lease가 닫힌 뒤 shared cleanup을 계속하는 `CLOSING` 상태를 유지합니다.
+
+pool identity alias는 기본적으로 거부됩니다. trusted control plane이 모든 alias가 같은 isolation domain에 속함을 먼저 증명한 경우에만 허용하세요.
+
+```kotlin
+val sameIsolationDomain = verifyTenantIsolation(tenantA, tenantB)
+val limits = DynamicTenantConnectionPoolRegistryLimits(allowSharedPool = sameIsolationDomain)
+val registry = DynamicTenantConnectionPoolRegistry(
+    initialEntries = mapOf(
+        tenantA to TenantConnectionPoolEntry.owned(sharedPool),
+        tenantB to TenantConnectionPoolEntry.owned(sharedPool),
+    ),
+    limits = limits,
+)
+```
+
+dynamic onboarding을 사용할 수 없거나 rollback이 필요하면 먼저 별도로 준비한 static registry로 새 요청을 라우팅한 뒤 dynamic registry를 drain·close하세요. 이미 dispose된 old pool을 다시 등록하지 말고 새 pool을 만들거나 static fallback을 유지해야 합니다. dynamic API는 caller가 dispatcher를 선택하거나 pool을 직접 dispose할 capability를 노출하지 않습니다.
 
 ### 2. DatabaseClient SQL 실행
 
@@ -454,7 +501,7 @@ class UserRepositoryTest: AbstractR2dbcTest() {
 
 ## ConnectionFactory 레지스트리
 
-`R2dbcConnectionFactoryRegistry`는 tenant와 `ConnectionFactory`의 불변 snapshot을 제공합니다. 등록되지 않은 key를 조회하면
+`R2dbcConnectionFactoryRegistry`는 tenant와 `ConnectionFactory`의 불변 기준표를 제공합니다. 등록되지 않은 key를 조회하면
 `NoSuchElementException`으로 즉시 실패하지만 configured key 집합은 노출하지 않습니다. `routingMap`은 매핑 결과가 중복될 때 실패합니다.
 
 ```kotlin
@@ -481,7 +528,7 @@ owned.dispose() // lifecycle callback용 fire-and-forget adapter입니다.
 ```
 
 custom 비동기 종료 동작이 필요한 factory는
-`R2dbcConnectionFactoryEntry.owned(factory, closeAction)`을 사용합니다. 레지스트리는 factory identity가 같은 alias를 한 번만 종료합니다. `keys`는 생성 시점 snapshot을 유지하고, close 이후에는 lookup과 map 접근을 거부합니다.
+`R2dbcConnectionFactoryEntry.owned(factory, closeAction)`을 사용합니다. 레지스트리는 factory identity가 같은 alias를 한 번만 종료합니다. `keys`는 생성 시점 기준표를 유지하고, close 이후에는 lookup과 map 접근을 거부합니다.
 
 ## 참고 자료
 
