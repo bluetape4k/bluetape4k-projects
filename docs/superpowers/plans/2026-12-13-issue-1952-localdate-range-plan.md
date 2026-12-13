@@ -212,7 +212,7 @@
 - Modify: `utils/javatimes/src/main/kotlin/io/bluetape4k/javatimes/range/TemporalProgressionSupport.kt`
 - Test: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalProgressionSupportTest.kt`
 
-- [ ] **Step 1: support helper red test를 먼저 작성하고 compile failure를 기록한다.**
+- [x] **Step 1: support helper red test를 먼저 작성하고 compile failure를 기록한다.**
 
   `TemporalProgressionSupportTest.kt`를 새로 만들고 다음처럼 `classifyTemporalProgressionStep`, `checkedUnitIndex`, `candidateOrBoundary`의 zero/mixed-unit, checked multiplication, `DateTimeException` cause 보존을 검증하는 테스트를 작성한다. 이 시점에는 internal helper가 없으므로 다음 명령은 compile FAIL이어야 한다.
 
@@ -244,7 +244,7 @@
 
   실패가 `Unresolved reference`로 helper 부재를 가리키는지 확인한 뒤 같은 파일을 유지하고 구현한다.
 
-- [ ] **Step 2: `TemporalAmount`을 public 확장 메서드 없이 내부 step model로 분류한다.**
+- [x] **Step 2: `TemporalAmount`을 public 확장 메서드 없이 내부 step model로 분류한다.**
 
   `TemporalProgressionSupport.kt`에 다음 형태의 내부 계약을 구현한다.
 
@@ -311,7 +311,7 @@
   }
   ```
 
-- [ ] **Step 3: indexed candidate와 checked arithmetic를 추가한다.**
+- [x] **Step 3: indexed candidate와 checked arithmetic를 추가한다.**
 
   아래 함수들의 책임을 `TemporalProgressionSupport.kt`에 둔다.
 
@@ -357,11 +357,11 @@
 
   `TemporalProgressionSupportTest`는 `index=0/1`, 양·음수 month/year/day, `Math.multiplyExact` overflow, `DateTimeException` cause 보존을 직접 검증한다. 첫 후보의 `DateTimeException`과 `ArithmeticException`은 constructor에서 `IllegalArgumentException(cause=e)`로 변환하고, 유효한 현재 값 이후의 temporal `DateTimeException`만 범위를 벗어난 후보로 분류한다. checked index/product overflow는 어느 시점에도 `IllegalArgumentException(cause=ArithmeticException)`으로 변환한다. 예외를 문자열로만 검사하지 말고 `cause is ArithmeticException`/`cause is DateTimeException`을 검사한다.
 
-- [ ] **Step 4: Duration helper를 격리해 기존 밀리초 계산을 보존한다.**
+- [x] **Step 4: Duration helper를 격리해 기존 밀리초 계산을 보존한다.**
 
   기존 `getProgressionLastElement(start, end, stepMillis)` 구현은 그대로 두고, `Period` 전용 계산기만 추가한다. `Duration` 분류에서는 `duration.toMillis()`를 한 번만 사용하며 `TemporalAmount.millis`, `toDurationExact`, `isPositive` 확장 프로퍼티를 호출하지 않는다. 이는 custom amount의 method invocation 방지와 기존 Duration 결과 보존을 동시에 만족한다.
 
-- [ ] **Step 5: support test만 실행해 helper를 녹색으로 만든다.**
+- [x] **Step 5: support test만 실행해 helper를 녹색으로 만든다.**
 
   ```bash
   ./gradlew :bluetape4k-javatimes:test --tests 'io.bluetape4k.javatimes.range.TemporalProgressionSupportTest' --rerun-tasks --no-configuration-cache --console=plain
