@@ -5,6 +5,7 @@ import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.assertions.shouldNotBeNull
+import io.bluetape4k.csv.internal.ParseException
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.coroutines.flow.toList
@@ -206,5 +207,30 @@ class FlowCsvReaderTest {
 
         rows.shouldNotBeEmpty()
         rows[0].getString(0) shouldBeEqualTo "Alice"
+    }
+
+    @Test
+    fun `strictRowWidth applies to Flow reader`() = runSuspendIO {
+        val reader = csvReader { strictRowWidth = true }
+
+        val exception = runCatching {
+            reader.read(streamOf("name,age\nAlice\nBob,30"), skipHeaders = true).toList()
+        }.exceptionOrNull() as ParseException
+
+        exception.rowNumber shouldBeEqualTo 1L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 1
+    }
+
+    @Test
+    fun `strictRowWidth accepts quoted trailing empty field and multiline record`() = runSuspendIO {
+        val rows = csvReader { strictRowWidth = true }
+            .read(streamOf("name,description\n\"Alice\nSmith\",\"\""), skipHeaders = true)
+            .toList()
+
+        rows shouldHaveSize 1
+        rows[0].rowNumber shouldBeEqualTo 1L
+        rows[0].size shouldBeEqualTo 2
+        rows[0].getString(1) shouldBeEqualTo ""
     }
 }

@@ -39,6 +39,7 @@ import java.io.Serializable
  * @param maxCharsPerColumn 컬럼 하나에 허용되는 최대 문자 수. 기본값은 [MAX_CHARS_PER_COLUMN].
  * @param maxColumns 레코드당 최대 컬럼 수. 기본값은 512.
  * @param bufferSize 내부 읽기 버퍼 크기(바이트). 기본값은 8192.
+ * @param strictRowWidth `true`이면 헤더를 읽은 뒤 각 데이터 레코드의 컬럼 수가 헤더와 같은지 검증합니다. 기본값은 `false`.
  */
 data class CsvSettings(
     /** 필드 구분 문자. 기본값: 쉼표(`,`). */
@@ -78,6 +79,8 @@ data class CsvSettings(
     val maxColumns: Int = 512,
     /** 내부 읽기 버퍼 크기(바이트). 기본값: 8192. */
     val bufferSize: Int = 8192,
+    /** 헤더와 데이터 레코드의 컬럼 수 일치 여부를 검증할지 여부. reader 전용이며 기본값은 `false`. */
+    val strictRowWidth: Boolean = false,
 ): Serializable {
 
     companion object: KLogging() {

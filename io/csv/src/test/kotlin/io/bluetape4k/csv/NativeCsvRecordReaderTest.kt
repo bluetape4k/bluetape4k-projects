@@ -9,6 +9,7 @@ import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.assertions.shouldNotBeEmpty
 import io.bluetape4k.assertions.shouldNotBeNull
+import io.bluetape4k.csv.internal.ParseException
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.utils.Resourcex
 import org.junit.jupiter.api.Test
@@ -92,5 +93,25 @@ class NativeCsvRecordReaderTest {
         val records = reader.read(csv.byteInputStream(), skipHeaders = false).toList()
 
         records shouldHaveSize 2
+    }
+    @Test
+    fun `strictRowWidth applies to sync reader and reports a data record number`() {
+        val strictReader = CsvRecordReader(CsvSettings(strictRowWidth = true))
+
+        val exception = org.junit.jupiter.api.Assertions.assertThrows(ParseException::class.java) {
+            strictReader.read("name,age\nAlice\nBob,30".byteInputStream(), skipHeaders = true).toList()
+        }
+
+        exception.rowNumber shouldBeEqualTo 1L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 1
+    }
+
+    @Test
+    fun `strictRowWidth is opt in for sync reader`() {
+        val records = reader.read("name,age\nAlice".byteInputStream(), skipHeaders = true).toList()
+
+        records shouldHaveSize 1
+        records[0].size shouldBeEqualTo 1
     }
 }

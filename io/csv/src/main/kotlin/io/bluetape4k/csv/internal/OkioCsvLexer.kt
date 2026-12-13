@@ -55,6 +55,7 @@ internal class OkioCsvLexer(
     private val maxCharsPerColumn: Int = settings.maxCharsPerColumn
     private val maxFieldBytes: Long = maxCharsPerColumn.toLong() * 4L
     private val maxColumns: Int = settings.maxColumns
+    private val strictRowWidth: Boolean = settings.strictRowWidth
     private val fieldBuffer = Buffer()
 
     private var headers: Array<String>? = null
@@ -125,6 +126,7 @@ internal class OkioCsvLexer(
             }
             if (fields.isEmpty()) {
                 if (skipEmptyLines) continue
+                validateRowWidth(1)
                 rowNumber++
                 return ArrayRecord(
                     rawValues = arrayOfNulls(1),
@@ -133,6 +135,7 @@ internal class OkioCsvLexer(
                     rowNumber = rowNumber,
                 )
             }
+            validateRowWidth(fields.size)
             rowNumber++
             return ArrayRecord(
                 rawValues = fields.toTypedArray(),
@@ -141,6 +144,21 @@ internal class OkioCsvLexer(
                 rowNumber = rowNumber,
             )
         }
+    }
+
+    /** 헤더 기반 strict row-width 정책을 적용한다. */
+    private fun validateRowWidth(actualColumns: Int) {
+        val expectedColumns = headers?.size ?: return
+        if (!strictRowWidth || expectedColumns == actualColumns) return
+
+        throw ParseException(
+            message = "헤더와 행의 컬럼 수가 일치하지 않습니다 " +
+                    "(record=${rowNumber + 1}, expected=$expectedColumns, actual=$actualColumns)",
+            rowNumber = rowNumber + 1,
+            columnNumber = actualColumns,
+            expectedColumns = expectedColumns,
+            actualColumns = actualColumns,
+        )
     }
 
     private fun parseRow(): List<String?>? {

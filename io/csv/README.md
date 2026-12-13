@@ -43,6 +43,7 @@ Since v1.5.0 the internal engine has been replaced from univocity-parsers to a s
 | `trimValues`        | `false`     | `false`      | Trim leading/trailing whitespace (reader) |
 | `emptyValueAsNull`  | `true`      | `true`       | Empty unquoted field → `null`             |
 | `maxCharsPerColumn` | 100,000     | 100,000      | Per-column character limit                |
+| `strictRowWidth`    | `false`     | V2: `false`  | Validate header/data row column count (reader only; V1 TSV excluded) |
 
 ### null vs Empty String
 
@@ -93,9 +94,17 @@ val settings = CsvSettings(
     trimValues = true,
     emptyValueAsNull = false,
     maxCharsPerColumn = 500_000,
+    strictRowWidth = true,
 )
 val reader = CsvRecordReader(settings)
 ```
+
+With `strictRowWidth = true` and `skipHeaders = true`, a data row whose column count
+differs from the header raises `ParseException`. The error includes the logical data
+record number and expected/actual column counts. The default `false` keeps ragged CSV
+input lenient, and this policy is independent from the `maxColumns` resource limit.
+V2 `tsvReader` uses the shared CSV lexer and supports this option; the V1
+`TsvRecordReader` does not.
 
 ### Writing CSV
 

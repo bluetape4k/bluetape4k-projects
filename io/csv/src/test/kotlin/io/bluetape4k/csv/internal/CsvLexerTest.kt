@@ -261,6 +261,75 @@ class CsvLexerTest {
         }
     }
 
+    @Test
+    fun `strictRowWidth rejects short data rows with logical record details`() {
+        val settings = CsvSettings(strictRowWidth = true)
+        val exception = assertFailsWith<ParseException> {
+            lexerOf("name,age\nAlice", settings, skipHeaders = true).next()
+        }
+
+        exception.rowNumber shouldBeEqualTo 1L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 1
+        exception.message!!.contains("record=1").shouldBeTrue()
+        exception.message!!.contains("expected=2").shouldBeTrue()
+        exception.message!!.contains("actual=1").shouldBeTrue()
+    }
+
+    @Test
+    fun `strictRowWidth rejects long data rows`() {
+        val exception = assertFailsWith<ParseException> {
+            lexerOf("name,age\nAlice,30,extra", CsvSettings(strictRowWidth = true), skipHeaders = true).next()
+        }
+
+        exception.rowNumber shouldBeEqualTo 1L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 3
+    }
+
+    @Test
+    fun `strictRowWidth preserves quoted trailing empty fields and multiline records`() {
+        val settings = CsvSettings(strictRowWidth = true)
+        val lexer = lexerOf(
+            "name,description\n\"Alice\nSmith\",\"\"",
+            settings,
+            skipHeaders = true,
+        )
+
+        val record = lexer.next()
+        record.rowNumber shouldBeEqualTo 1L
+        record.size shouldBeEqualTo 2
+        record.getString(1) shouldBeEqualTo ""
+        lexer.hasNext().shouldBeFalse()
+    }
+
+    @Test
+    fun `strictRowWidth counts multiline records as one logical record`() {
+        val exception = assertFailsWith<ParseException> {
+            lexerOf(
+                "name,description\n\"Alice\nSmith\",ok\nBob",
+                CsvSettings(strictRowWidth = true),
+                skipHeaders = true,
+            ).asSequence().toList()
+        }
+
+        exception.rowNumber shouldBeEqualTo 2L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 1
+    }
+
+    @Test
+    fun `strictRowWidth leaves maxColumns as an independent resource limit`() {
+        val settings = CsvSettings(strictRowWidth = true, maxColumns = 2)
+        val exception = assertFailsWith<ParseException> {
+            lexerOf("a,b\n1,2,3", settings, skipHeaders = true).next()
+        }
+
+        exception.expectedColumns shouldBeEqualTo -1
+        exception.actualColumns shouldBeEqualTo -1
+        exception.message!!.contains("maxColumns(2)").shouldBeTrue()
+    }
+
     // ────────────────────────────────────────
     // trimValues
     // ────────────────────────────────────────
