@@ -184,6 +184,36 @@ range.zipWithNextMonth()      // 월 단위 인접 쌍
 range.zipWithNextDay()        // 일 단위 인접 쌍
 ```
 
+#### LocalDate named range
+
+정방향 `LocalDate` 범위는 named factory로 만듭니다. 기본 단계는 하루이며,
+단일 단위 `Period`를 지정하면 월말 보정과 같은 달력 semantics를 유지합니다.
+
+```kotlin
+val closedDates = localDateClosedRangeOf(
+    LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 3),
+)
+closedDates.toList() // [2024-01-01, 2024-01-02, 2024-01-03]
+
+val openedDates = localDateOpenedRangeOf(
+    LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 4), Period.ofDays(2),
+)
+openedDates.toList() // [2024-01-01, 2024-01-03]
+
+val monthEnds = localDateClosedRangeOf(
+    LocalDate.of(2024, 1, 31), LocalDate.of(2024, 3, 31), Period.ofMonths(1),
+)
+monthEnds.toList() // [2024-01-31, 2024-02-29, 2024-03-31]
+```
+
+경과 시간 순회(DST 영향을 받는 `ZonedDateTime` 경로 포함)는 `Duration`을,
+달력 기준 순회는 `Period`를 선택합니다. `contains`는 단계 일치 여부가 아니라
+계산된 `endInclusive`까지 도달 가능한 progression interval의 membership을
+판정하므로, 단계에 맞지 않아도 그 구간 안의 날짜라면 포함됩니다. 사용자 정의
+`TemporalAmount`는 생성 시 거부하므로
+호출자는 `Duration` 또는 단일 단위 `Period`로 전환해야 합니다. 이번 기능은
+의도적으로 `..`/`until` 연산자나 새로운 coroutine helper를 추가하지 않습니다.
+
 Flow 기반 범위 (`range/coroutines/`):
 
 ```kotlin

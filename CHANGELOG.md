@@ -9,6 +9,11 @@
 
 ### 추가
 
+- `bluetape4k-javatimes`에 `LocalDate` closed/open named factory와 단일 단위
+  `Period` generic progression을 추가했다. 기존 `Duration` 경로와 JVM ABI는
+  유지하며, 사용자 정의 `TemporalAmount`는 생성 시 거부하므로 호출자는
+  `Duration` 또는 단일 단위 `Period`로 전환해야 한다
+  ([#1952](https://github.com/bluetape4k/bluetape4k-projects/issues/1952)).
 - `bluetape4k-csv`에 `strictRowWidth` reader 옵션을 추가해 헤더가 있는 입력의
   데이터 행 컬럼 수를 선택적으로 검증한다. 기본 lenient 동작과 `maxColumns` 자원
   상한은 유지하며, 불일치 오류에는 논리 레코드 번호와 기대/실제 컬럼 수를 포함한다

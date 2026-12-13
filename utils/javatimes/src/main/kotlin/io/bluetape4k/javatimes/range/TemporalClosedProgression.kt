@@ -62,7 +62,7 @@ open class TemporalClosedProgression<T> protected constructor(
     val first: T = start
 
     @Transient
-    internal lateinit var progressionStep: TemporalProgressionStep
+    private lateinit var progressionStep: TemporalProgressionStep
 
     @Transient
     @Volatile
@@ -142,57 +142,66 @@ open class TemporalClosedProgression<T> protected constructor(
      * ```
      */
     @Suppress("UNCHECKED_CAST")
-    open fun sequence(): Sequence<T> = sequence seq@{
-        when (val stepModel = progressionStep) {
-            is TemporalProgressionStep.DurationStep -> {
-                @Suppress("UNCHECKED_CAST")
-                var current = first
-                fun canContinue(value: T): Boolean =
-                    if (stepModel.direction > 0) value <= endInclusive else value >= endInclusive
+    open fun sequence(): Sequence<T> {
+        val stepModel = progressionStep
+        val boundary = endInclusive
+        return sequence seq@{
+            when (stepModel) {
+                is TemporalProgressionStep.DurationStep -> {
+                    @Suppress("UNCHECKED_CAST")
+                    var current = first
+                    fun canContinue(value: T): Boolean =
+                        if (stepModel.direction > 0) value <= boundary else value >= boundary
 
-                while (canContinue(current)) {
-                    yield(current)
-                    if (current == endInclusive) break
-                    current = try {
-                        current.plus(stepModel.duration) as T
-                    } catch (e: DateTimeException) {
-                        break
-                    } catch (e: ArithmeticException) {
-                        throw IllegalArgumentException(
-                            "Indexed temporal step arithmetic overflow: temporalType=${first::class.qualifiedName}", e
-                        )
+                    while (canContinue(current)) {
+                        yield(current)
+                        if (current == boundary) break
+                        current = try {
+                            current.plus(stepModel.duration) as T
+                        } catch (e: DateTimeException) {
+                            break
+                        } catch (e: ArithmeticException) {
+                            throw IllegalArgumentException(
+                                "Indexed temporal step arithmetic overflow: " +
+                                        "temporalType=${first::class.qualifiedName}",
+                                e,
+                            )
+                        }
                     }
                 }
-            }
 
-            is TemporalProgressionStep.PeriodStep -> {
-                var current = first
-                var index = 0L
-                fun canContinue(value: T): Boolean =
-                    if (stepModel.direction > 0) value <= endInclusive else value >= endInclusive
+                is TemporalProgressionStep.PeriodStep -> {
+                    var current = first
+                    var index = 0L
+                    fun canContinue(value: T): Boolean =
+                        if (stepModel.direction > 0) value <= boundary else value >= boundary
 
-                while (canContinue(current)) {
-                    yield(current)
-                    if (current == endInclusive) break
+                    while (canContinue(current)) {
+                        yield(current)
+                        if (current == boundary) break
 
-                    val nextIndex = try {
-                        checkedIndexIncrement(index)
-                    } catch (e: ArithmeticException) {
-                        throw IllegalArgumentException(
-                            "Indexed temporal step arithmetic overflow: temporalType=${first::class.qualifiedName}", e
-                        )
-                    }
-                    when (val result = candidateOrBoundary(first, nextIndex, stepModel)) {
-                        is CandidateResult.TemporalOverflow -> break
-                        is CandidateResult.Value -> {
-                            val next = result.value
-                            require(
-                                if (stepModel.direction > 0) next > current else next < current
-                            ) {
-                                "temporal step did not progress during iteration: temporalType=${first::class.qualifiedName}"
+                        val nextIndex = try {
+                            checkedIndexIncrement(index)
+                        } catch (e: ArithmeticException) {
+                            throw IllegalArgumentException(
+                                "Indexed temporal step arithmetic overflow: " +
+                                        "temporalType=${first::class.qualifiedName}",
+                                e,
+                            )
+                        }
+                        when (val result = candidateOrBoundary(first, nextIndex, stepModel)) {
+                            is CandidateResult.TemporalOverflow -> break
+                            is CandidateResult.Value -> {
+                                val next = result.value
+                                require(
+                                    if (stepModel.direction > 0) next > current else next < current
+                                ) {
+                                    "temporal step did not progress during iteration: " +
+                                            "temporalType=${first::class.qualifiedName}"
+                                }
+                                current = next
+                                index = nextIndex
                             }
-                            current = next
-                            index = nextIndex
                         }
                     }
                 }

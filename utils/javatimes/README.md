@@ -184,6 +184,38 @@ range.zipWithNextMonth()      // adjacent month pairs
 range.zipWithNextDay()        // adjacent day pairs
 ```
 
+#### LocalDate named ranges
+
+Use the named factories for forward-only `LocalDate` ranges. The default step is
+one day, while a single-unit `Period` preserves calendar semantics such as
+month-end adjustment:
+
+```kotlin
+val closedDates = localDateClosedRangeOf(
+    LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 3),
+)
+closedDates.toList() // [2024-01-01, 2024-01-02, 2024-01-03]
+
+val openedDates = localDateOpenedRangeOf(
+    LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 4), Period.ofDays(2),
+)
+openedDates.toList() // [2024-01-01, 2024-01-03]
+
+val monthEnds = localDateClosedRangeOf(
+    LocalDate.of(2024, 1, 31), LocalDate.of(2024, 3, 31), Period.ofMonths(1),
+)
+monthEnds.toList() // [2024-01-31, 2024-02-29, 2024-03-31]
+```
+
+Choose `Duration` for elapsed-time traversal (including DST-sensitive
+`ZonedDateTime` paths) and `Period` for calendar traversal. `contains` checks
+interval membership, not step alignment, so an off-step date inside the
+reachable progression interval ending at the calculated `endInclusive` is still
+contained. User-defined `TemporalAmount` values
+are rejected at construction; migrate callers to `Duration` or a single-unit
+`Period`. This feature intentionally does not add `..`/`until` operators or
+new coroutine helpers.
+
 Flow-based temporal range (`range/coroutines/`):
 
 ```kotlin

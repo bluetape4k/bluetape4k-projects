@@ -10,6 +10,12 @@ import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEqualTo
 import io.bluetape4k.assertions.shouldNotContain
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InvalidObjectException
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.time.DateTimeException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -184,6 +190,76 @@ class TemporalOpenedProgressionTest {
     }
 
     @Test
+    fun `singleton capability validation rejects unsupported combinations`() {
+        assertFailsWith<IllegalArgumentException> {
+            TemporalOpenedProgression.fromOpendRange(
+                LocalDate.MIN,
+                LocalDate.MIN,
+                Duration.ofDays(1),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            TemporalOpenedProgression.fromOpendRange(
+                Instant.EPOCH,
+                Instant.EPOCH,
+                Period.ofMonths(1),
+            )
+        }
+    }
+
+    @Test
+    fun `instant day period remains calendar compatible`() {
+        val progression = TemporalOpenedProgression.fromOpendRange(
+            Instant.EPOCH,
+            Instant.EPOCH.plus(3, java.time.temporal.ChronoUnit.DAYS),
+            Period.ofDays(1),
+        )
+
+        progression.toList() shouldBeEqualTo listOf(
+            Instant.EPOCH,
+            Instant.EPOCH.plus(1, java.time.temporal.ChronoUnit.DAYS),
+            Instant.EPOCH.plus(2, java.time.temporal.ChronoUnit.DAYS),
+        )
+    }
+
+    @Test
+    fun `first temporal overflow in an opened progression preserves its cause`() {
+        val failure = assertFailsWith<IllegalArgumentException> {
+            TemporalOpenedProgression.fromOpendRange(
+                LocalDate.MAX.minusDays(1),
+                LocalDate.MAX,
+                Period.ofDays(2),
+            )
+        }
+
+        failure.message!!.contains("Unsupported temporal step").shouldBeTrue()
+        failure.cause!!::class shouldBeEqualTo DateTimeException::class
+    }
+
+    @Test
+    fun `serialization restores and validates the opened boundary`() {
+        val original = TemporalOpenedProgression.fromOpendRange(
+            start,
+            start.plusDays(4),
+            Duration.ofDays(2),
+        )
+        val restored = roundTrip(original)
+        restored.toList() shouldBeEqualTo original.toList()
+
+        val corrupted = TemporalOpenedProgression.fromOpendRange(
+            start,
+            start.plusDays(4),
+            Duration.ofDays(2),
+        )
+        val exclusiveEnd = TemporalOpenedProgression::class.java.getDeclaredField("exclusiveEnd")
+        exclusiveEnd.isAccessible = true
+        exclusiveEnd.set(corrupted, null)
+
+        val failure = assertFailsWith<InvalidObjectException> { roundTrip(corrupted) }
+        failure.message!!.contains("Invalid serialized opened temporal progression").shouldBeTrue()
+    }
+
+    @Test
     fun `reverse opened period keeps the exclusive boundary`() {
         val progression = TemporalOpenedProgression.fromOpendRange(
             LocalDate.of(2024, 5, 31),
@@ -220,6 +296,15 @@ class TemporalOpenedProgressionTest {
         range.endExclusive shouldBeEqualTo endExclusive
         range shouldContain rangeStart.plusMillis(1)
         range shouldNotContain endExclusive
+    }
+
+    private fun <T> roundTrip(value: T): T {
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(value) }
+        return ObjectInputStream(ByteArrayInputStream(bytes.toByteArray())).use {
+            @Suppress("UNCHECKED_CAST")
+            it.readObject() as T
+        }
     }
 }
 

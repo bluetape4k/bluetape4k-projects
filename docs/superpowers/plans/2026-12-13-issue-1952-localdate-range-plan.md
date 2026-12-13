@@ -467,7 +467,7 @@
 - Create: `utils/javatimes/src/main/kotlin/io/bluetape4k/javatimes/range/LocalDateRange.kt`
 - Test: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/LocalDateRangeTest.kt`
 
-- [ ] **Step 1: LocalDate 전용 API의 red test를 먼저 작성한다.**
+- [x] **Step 1: LocalDate 전용 API의 red test를 먼저 작성한다.**
 
   `LocalDateRangeTest.kt`에 named factory, explicit step, interval `contains`, off-step membership, singleton/empty의 다음 테스트를 작성한다. 이 시점에는 `LocalDateRange.kt`가 없으므로 다음 명령은 symbol/class 부재로 compile FAIL이어야 한다.
 
@@ -536,7 +536,7 @@
   ./gradlew :bluetape4k-javatimes:test --tests 'io.bluetape4k.javatimes.range.LocalDateRangeTest' --rerun-tasks --no-configuration-cache --console=plain
   ```
 
-- [ ] **Step 2: named factory와 세 인자 public constructor를 추가한다.**
+- [x] **Step 2: named factory와 세 인자 public constructor를 추가한다.**
 
   `LocalDateRange.kt`에 다음 public API를 정확히 추가한다. 기본 `Period.ofDays(1)`은 top-level named factory에만 두며 `@JvmOverloads`나 `EMPTY`를 추가하지 않는다.
 
@@ -556,11 +556,22 @@
 
   `LocalDateClosedRange(start, endInclusive, step)`는 `TemporalClosedProgression<LocalDate>`와 `ClosedRange<LocalDate>`를 구현하고 `start <= endInclusive` 및 양의 단일 단위 `Period`만 허용한다. `endInclusive`는 parent `last`를 반환하고 `contains`는 `first <= value && value <= endInclusive`로 interval membership만 판단한다. `LocalDateOpenedRange`는 `TemporalOpenedProgression<LocalDate>`를 구현하고 `start <= endExclusive` 및 양의 단일 단위 `Period`만 허용하며 `contains`는 `first <= value && value < endExclusive`다. 두 클래스의 `step` property는 parent descriptor를 그대로 노출한다. 두 클래스와 top-level factory에는 한국어 KDoc으로 지원 step(단일 양의 `Period`), forward-only boundary, `contains`의 interval semantics, operator를 제공하지 않는 이유를 명시한다.
 
-- [ ] **Step 3: serialization invariant와 serialVersionUID를 고정한다.**
+- [x] **Step 3: serialization invariant와 serialVersionUID를 고정한다.**
 
-  두 클래스 companion에 `@JvmField private val serialVersionUID: Long = 1L`을 두고, feature build 후 `javap -private`로 outer class에 Java serialization field가 생성됐는지 확인한다. `writeReplace` proxy는 `start`, endpoint, positive single-unit `Period`만 저장하고, private `readObject(input: ObjectInputStream)`은 직접 stream을 `InvalidObjectException`으로 거부한다. proxy readResolve가 validated named factory를 호출해 `defaultReadObject()` 전 임의 `TemporalAmount` graph를 허용하지 않도록 한다. null/missing/wrong-type field와 zero/mixed-unit/negative step은 `InvalidObjectException`으로 변환한다. `LocalDate.MIN`/`MAX` singleton/empty를 역직렬화할 때는 다음 candidate를 계산하지 않는다. 테스트는 cache 미평가/평가 양쪽 round-trip과 잘못된 proxy를 검증하며, 호출자는 untrusted stream에 `ObjectInputFilter` whitelist를 설정한다.
+  두 클래스 companion에 Kotlin compiler가 outer class의 private serialization field로 내보내는
+  `private const val serialVersionUID: Long = 1L`을 두고, feature build 후
+  `javap -private`로 outer class에 Java serialization field가 생성됐는지 확인한다.
+  `writeReplace` proxy는 `start`, endpoint, positive single-unit `Period`만 저장하고,
+  private `readObject(input: ObjectInputStream)`은 직접 stream을
+  `InvalidObjectException`으로 거부한다. proxy readResolve가 validated named factory를
+  호출해 `defaultReadObject()` 전 임의 `TemporalAmount` graph를 허용하지 않도록 한다.
+  null/missing/wrong-type field와 zero/mixed-unit/negative step은
+  `InvalidObjectException`으로 변환한다. `LocalDate.MIN`/`MAX` singleton/empty를
+  역직렬화할 때는 다음 candidate를 계산하지 않는다. 테스트는 cache 미평가/평가 양쪽
+  round-trip과 잘못된 proxy를 검증하며, 호출자는 untrusted stream에
+  `ObjectInputFilter` whitelist를 설정한다.
 
-- [ ] **Step 4: LocalDate test를 녹색으로 만든다.**
+- [x] **Step 4: LocalDate test를 녹색으로 만든다.**
 
   ```bash
   ./gradlew :bluetape4k-javatimes:test --tests 'io.bluetape4k.javatimes.range.LocalDateRangeTest' --rerun-tasks --no-configuration-cache --console=plain
@@ -575,21 +586,21 @@
 - Modify: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalClosedProgressionTest.kt`
 - Modify: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/TemporalOpenedProgressionTest.kt`
 
-- [ ] **Step 1: 실패 시점과 원인 예외를 고정한다.**
+- [x] **Step 1: 실패 시점과 원인 예외를 고정한다.**
 
   다음 케이스를 추가한다: zero/mixed-unit/mixed-sign Period constructor rejection, 방향 불일치, singleton의 capability-only rejection(`LocalDate + Duration`, `Instant + month Period`), custom amount closed/open 양쪽 public entry point의 callback·`toString` 미호출, 첫 temporal candidate overflow의 `DateTimeException` cause, valid current 뒤 temporal overflow의 정상 종료, index/product overflow의 `ArithmeticException` cause, later indexed no-progress의 iteration-time `IllegalArgumentException`, 기존 Duration sub-millisecond/overflow timing 회귀. 각 assertion은 예외 타입·cause·발생 시점을 함께 확인하며 산술 overflow를 정상 종료 경계로 인정하지 않는다.
 
-- [ ] **Step 2: bounded MIN/MAX smoke와 cold concurrency를 bounded하게 실행한다.**
+- [x] **Step 2: bounded MIN/MAX smoke와 cold concurrency를 bounded하게 실행한다.**
 
   `assertTimeoutPreemptively(Duration.ofSeconds(1))` 안에서 먼저 fresh `localDateClosedRangeOf(LocalDate.MIN, LocalDate.MAX).sequence().take(1).toList()`와 fresh opened progression의 `sequence().take(1).toList()`를 호출한 뒤, 별도의 progression에서 `last`와 `isEmpty`를 호출한다. `..`/`until` operator는 사용하지 않고 전체 `toList()`/`count()`도 호출하지 않는다. 동시성 검증은 이미 모듈이 의존하는 `MultithreadingTester`를 사용하되, fresh progression을 공유하고 4 worker가 동시에 `last`를 읽도록 구성한다. `MultithreadingTester().run()` 전체를 다시 `assertTimeoutPreemptively(Duration.ofSeconds(1))` 안에 넣어 내부 `Future.get()` 무기한 대기를 차단하고, daemon worker 및 `finally` shutdown을 확인한다. 결과는 모두 동일해야 하며, synchronized guard가 cold initialization을 한 번만 수행하도록 구현 코드와 함께 검증한다. 실패 시에는 대량 materialization이나 raw executor를 추가하지 않고 `last` cache/search를 수정한다.
 
   후보 계산 복잡도는 별도 benchmark 의존성을 추가하지 않고, `LocalDate.MIN/MAX` bounded smoke와 source-level invariant로 O(log N)을 증명한다. warm `last` 100회와 `take(1)` 100회를 같은 timeout 안에서 반복해 선형 materialization/할당 회귀가 없는지 확인하고, allocation budget은 이번 계약의 목표가 아니므로 acceptance matrix에 `N/A (검색 복잡도·경계 응답만 계약)`로 기록한다.
 
-- [ ] **Step 3: serialization round-trip과 invariant corruption을 검증한다.**
+- [x] **Step 3: serialization round-trip과 invariant corruption을 검증한다.**
 
   `ObjectOutputStream`/`ObjectInputStream`으로 `LocalDateClosedRange`와 `LocalDateOpenedRange`를 cache 미평가/평가 두 상태에서 왕복시켜 `start`, endpoint, `step`, `toList()`가 동일한지 검사한다. proxy에 null, wrong type, zero/mixed-unit/negative step 또는 잘못된 endpoint를 주입한 stream은 `InvalidObjectException`으로 거부되는지 확인한다. direct `readObject`와 `ObjectInputFilter` 미설정 untrusted stream은 모두 거부 경계로 기록하며, 테스트가 일반 애플리케이션 입력 허용을 의미하지 않음을 명시한다.
 
-- [ ] **Step 4: affected tests를 순차 실행한다.**
+- [x] **Step 4: affected tests를 순차 실행한다.**
 
   ```bash
   ./gradlew :bluetape4k-javatimes:test --tests 'io.bluetape4k.javatimes.range.*' --rerun-tasks --no-configuration-cache --console=plain
@@ -606,7 +617,7 @@
 - Create: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/LocalDateRangeJavaConsumer.java`
 - Create: `utils/javatimes/src/test/kotlin/io/bluetape4k/javatimes/range/LocalDateRangeConsumerLinkageTest.kt`
 
-- [ ] **Step 1: 기존 API fixture를 source-compatible하게 작성한다.**
+- [x] **Step 1: 기존 API fixture를 source-compatible하게 작성한다.**
 
   `ExistingRangeKotlinConsumer.kt`는 `temporalClosedProgressionOf(LocalDateTime, LocalDateTime, Duration)`와 `temporalOpenedProgression`을 호출하고 `existing-consumer-ok`를 반환한다. `ExistingRangeJavaConsumer.java`는 `TemporalClosedRange`, `TemporalOpenedRange`의 기존 constructor와 `TemporalClosedProgressionKt.temporalClosedProgressionOf`/`TemporalOpenedProgressionKt.temporalOpenedProgression` descriptor를 Java에서 호출하고 같은 문자열을 반환한다. 새 API를 참조하지 않는다.
 
@@ -646,7 +657,7 @@
   }
   ```
 
-- [ ] **Step 2: 신규 API fixture를 Kotlin/Java 양쪽으로 작성한다.**
+- [x] **Step 2: 신규 API fixture를 Kotlin/Java 양쪽으로 작성한다.**
 
   `LocalDateRangeKotlinConsumer.kt`는 `localDateClosedRangeOf(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 3)).toList()`와 `localDateOpenedRangeOf(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 4), Period.ofDays(2))`를 호출하고 `start`, `endExclusive`, `step` getter를 읽어 `localdate-consumer-ok`를 반환한다. `LocalDateRangeJavaConsumer.java`는 `LocalDateRangeKt.localDateClosedRangeOf(...)`, `LocalDateRangeKt.localDateOpenedRangeOf(start, end, Period.ofDays(2))`, `new LocalDateClosedRange(start, end, Period.ofDays(1))`, `new LocalDateOpenedRange(start, end, Period.ofDays(1))`를 호출하고 `getEndExclusive()`/`getStep()`를 읽어 같은 문자열을 반환한다. Java fixture에는 Kotlin default argument overload를 기대하는 호출을 넣지 않는다.
 
@@ -688,7 +699,7 @@
   }
   ```
 
-- [ ] **Step 3: Gradle runtime linkage test를 추가한다.**
+- [x] **Step 3: Gradle runtime linkage test를 추가한다.**
 
   `LocalDateRangeConsumerLinkageTest.kt`는 `System.getenv("ISSUE1952_CONSUMER_OUTPUT")`를 `File.pathSeparator`로 분리하고, Gradle의 실제 `testRuntimeClasspath`를 읽어 다음 child-first loader로 consumer output을 먼저 로드한다. test source set에도 같은 fixture class가 있으므로 parent-first `URLClassLoader`를 그대로 사용하지 않는다.
 
@@ -708,7 +719,7 @@
 
   baseline에서 컴파일한 existing Kotlin/Java consumer를 `BASE_OUT` child-first loader로 읽고 feature runtime classpath에서 실행한다. 이어 feature에서 컴파일한 existing consumer와 신규 Kotlin/Java consumer를 각각 `FEATURE_OUT` child-first loader로 읽고 실행한다. loader는 consumer FQCN만 child-first로 고정하고 라이브러리 클래스는 Gradle test runtime parent에서 읽는다. 각 loader에 대해 `getResource(".../ExistingRangeJavaConsumer.class")`와 `protectionDomain.codeSource.location`이 예상 output directory에서 온 것을 확인한 뒤 Kotlin file-facade 함수와 Java static `run()`을 호출한다. baseline-existing와 feature-existing 모두 `existing-consumer-ok`, 신규 fixture는 `localdate-consumer-ok`이며 exit 0이어야 한다. 단일 loader에 두 output을 합치지 않고, 손수 만든 `java -cp`는 사용하지 않는다.
 
-- [ ] **Step 4: fixture compile/linkage 명령을 실행한다.**
+- [x] **Step 4: fixture compile/linkage 명령을 실행한다.**
 
   다음처럼 모든 경로를 절대 경로로 고정하고 attempt마다 비어 있는 baseline detached worktree와 output directory를 먼저 만든다. 현재 feature worktree는 삭제하지 않는다. 기존 attempt 경로가 있으면 재사용하지 않고 중단한다.
 
@@ -802,15 +813,15 @@
 - Modify: `utils/javatimes/README.ko.md`
 - Modify: `CHANGELOG.md`
 
-- [ ] **Step 1: 영문/한국어 README에 동일한 예제와 경계를 추가한다.**
+- [x] **Step 1: 영문/한국어 README에 동일한 예제와 경계를 추가한다.**
 
   `Temporal Range (range/)` 섹션에 두 locale 모두 다음 의미를 같은 순서로 추가한다: `localDateClosedRangeOf(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 3)).toList()`의 3개 결과, `localDateOpenedRangeOf(LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 4), Period.ofDays(2)).toList()`의 `[2024-01-01, 2024-01-03]` 결과, `Period.ofMonths(1)`의 `2024-01-31 -> 2024-02-29 -> 2024-03-31` indexed 결과, `Duration`은 elapsed-time/DST 경로이고 `Period`는 calendar 경로라는 선택 기준, `contains`는 step alignment가 아닌 interval membership이라는 설명, custom `TemporalAmount`는 생성 시 거부되므로 `Duration` 또는 단일 단위 `Period`로 바꿔야 한다는 migration 안내, operator/coroutine helper가 이번 범위가 아니라는 경계를 작성한다. API identifier·commands·dates는 그대로 보존한다.
 
-- [ ] **Step 2: CHANGELOG에 한국어 추가 항목을 기록한다.**
+- [x] **Step 2: CHANGELOG에 한국어 추가 항목을 기록한다.**
 
   현재 unreleased 영역에 다음 의미의 한 항목을 추가한다: `#1952`에 대해 `LocalDate` closed/open named factory와 단일 단위 `Period` generic progression을 추가했고, 기존 Duration 경로와 ABI를 유지했으며 custom `TemporalAmount`는 런타임에 거부하므로 호출자는 `Duration` 또는 단일 단위 `Period`로 전환해야 한다는 내용. `Added`를 한국어 `추가`로 쓰고, issue URL/identifier는 보존한다.
 
-- [ ] **Step 3: writer 검증을 실행한다.**
+- [x] **Step 3: writer 검증을 실행한다.**
 
   ```bash
   git diff --check
@@ -819,12 +830,14 @@
 
   기대 결과: diff check와 용어 audit 모두 PASS. 영문/한국어 예제의 함수명·날짜·결과·경계 설명이 서로 다르면 Task 7을 닫지 않는다.
 
+  실행 결과: `git diff --check`와 `README.ko.md` audit, 변경된 `CHANGELOG.md` 줄 audit은 PASS했다. 전체 CHANGELOG audit의 3개 `snapshot` finding은 origin/develop에도 같은 줄에 존재하는 baseline finding으로, 이번 추가 항목에는 없다.
+
 ## Task 8: 전체 검증과 spec-to-plan DoD를 닫는다
 
 **Files:**
 - Verify: 모든 변경 파일, `docs/superpowers/specs/2026-12-13-issue-1952-localdate-range-design.md`, 이 계획 문서
 
-- [ ] **Step 1: 모듈 targeted test와 build를 순차 실행한다.**
+- [x] **Step 1: 모듈 targeted test와 build를 순차 실행한다.**
 
   ```bash
   ./gradlew :bluetape4k-javatimes:test --rerun-tasks --no-configuration-cache --console=plain
@@ -833,11 +846,11 @@
 
   test와 build 모두 exit 0이어야 한다. 첫 실패가 있으면 retry-green으로 덮지 말고 raw failure의 원인을 수정한 뒤 해당 명령부터 다시 실행한다. Testcontainers/backend/native 검증은 이 변경에서 트리거되지 않았으므로 `N/A (javatimes range only; no external backend)`로 기록한다.
 
-- [ ] **Step 2: public API와 문서 read-back을 수행한다.**
+- [x] **Step 2: public API와 문서 read-back을 수행한다.**
 
   `git diff --stat`, `git diff --check`, `git status --short`로 범위가 계획된 파일에 한정되는지 확인한다. `javap` descriptor, Kotlin/Java fixture compile, Gradle linkage stdout, serialization proxy/cache 두 상태, bounded smoke, warm `last`/`take(1)` 반복, 기존 Duration regression 결과를 acceptance matrix에 기록한다. `TemporalClosedRange`/`TemporalOpenedRange` constructor, `rangeTo`, `until`의 descriptor가 바뀌지 않았는지 확인한다. 검색 복잡도는 source-level O(log N) invariant와 MIN/MAX bounded result로 판정하고, allocation budget은 `N/A (이번 public contract가 아님)`으로 명시한다.
 
-- [ ] **Step 3: diagnostics와 repository workflow 범위를 확인한다.**
+- [x] **Step 3: diagnostics와 repository workflow 범위를 확인한다.**
 
   IDE diagnostics를 사용할 수 없으면 다음 Gradle compile output을 diagnostics fallback으로 보존한다.
 
@@ -847,7 +860,7 @@
 
   `git diff --name-only origin/develop...HEAD`로 module registration, BOM/catalog, Kover, nightly workflow가 변경되지 않았음을 확인하고 `N/A (기존 utils/javatimes 모듈 내부 public API 추가, 새 module/dependency 없음)`로 기록한다. PR을 만들기 전에는 live CI 결론이 존재하지 않으므로 `CI: N/A (PR 생성 전)`으로 두며, PR 단계에서 exact head의 required checks를 다시 읽는다.
 
-- [ ] **Step 4: ABI evidence bundle과 detached worktree 상태를 read-back한다.**
+- [x] **Step 4: ABI evidence bundle과 detached worktree 상태를 read-back한다.**
 
   ```bash
   git worktree list --porcelain
@@ -857,11 +870,13 @@
 
   baseline SHA, attempt id, javap dumps, fixture compiler stdout/stderr, expected exit codes, linkage output을 앞 단계의 고유한 `$ABI_ROOT`에 보존하고 manifest에 canonical path와 class-source provenance를 기록한다. `$BASE_OUT`/`$FEATURE_OUT`은 매 attempt의 빈 디렉터리이며 재사용하지 않는다. detached baseline worktree와 consumer output은 PR pre-review가 끝날 때까지 삭제하지 않는다. closeout에서만 clean detached worktree에 대해 `git worktree remove "$BASE_WT"`를 수행하며, feature worktree의 dirty/unmerged 파일은 건드리지 않는다.
 
-- [ ] **Step 5: plan self-review와 writer gate를 기록한다.**
+실행 증거: `build/issue1952-abi-evidence.xJScYv/manifest.txt`, detached baseline `./.worktrees/abi-baseline-issue-1952-20261213T171130Z`, baseline/feature fixture output과 linkage stdout/stderr가 보존되어 있다. `ABI_STATUS=PASS`, `LINKAGE_EXIT=0`이다.
+
+- [x] **Step 5: plan self-review와 writer gate를 기록한다.**
 
   이 계획의 각 spec acceptance criterion을 다음 task에 매핑한다: LocalDate factory/step `Task 4`, generic Period/indexed semantics `Task 2-3`, edge/failure/performance `Task 1/5`, ABI/consumer `Task 6`, README/CHANGELOG `Task 7`, module/build/DoD `Task 8`. placeholder(`TBD`, `TODO`)와 후속 task 의존성을 검색하고, Korean naturalness checklist `KO-01`~`KO-07` 및 writer `SPW-01`~`SPW-05`를 PASS로 기록한다.
 
-- [ ] **Step 6: 계획 단계의 stop condition을 확인한다.**
+- [x] **Step 6: 계획 단계의 stop condition을 확인한다.**
 
   독립 plan review 6개 관점과 main integration에서 P0=0/P1=0이고, serialization proxy/cache, singleton capability, custom amount canary, arithmetic cause, baseline/feature loader matrix가 모두 계획에 반영됐는지 확인한다. user가 이 plan을 승인하기 전에는 Task 1 이후 implementation mutation을 시작하지 않는다. 계획 승인 뒤에만 TDD 구현과 Step 4-P 성능/안정성 검토를 진행한다.
 
