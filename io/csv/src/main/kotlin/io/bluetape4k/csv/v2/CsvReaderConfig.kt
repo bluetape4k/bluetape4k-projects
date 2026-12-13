@@ -48,6 +48,9 @@ class CsvReaderConfig {
     /** 레코드당 최대 컬럼 수. 기본값: 512. */
     var maxColumns: Int = 512
 
+    /** 헤더와 데이터 레코드의 컬럼 수 일치 여부를 검증할지 여부. reader 전용이며 기본값은 `false`. */
+    var strictRowWidth: Boolean = false
+
     /** 내부 읽기 버퍼 크기(바이트). 기본값: 8192. */
     var bufferSize: Int = 8192
 
@@ -63,6 +66,7 @@ class CsvReaderConfig {
         detectBom = detectBom,
         maxCharsPerColumn = maxCharsPerColumn,
         maxColumns = maxColumns,
+        strictRowWidth = strictRowWidth,
         bufferSize = bufferSize,
     )
 }

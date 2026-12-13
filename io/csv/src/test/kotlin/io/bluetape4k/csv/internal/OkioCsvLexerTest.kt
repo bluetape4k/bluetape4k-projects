@@ -2,6 +2,7 @@ package io.bluetape4k.csv.internal
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.csv.CsvSettings
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.utils.Resourcex
@@ -65,6 +66,37 @@ class OkioCsvLexerTest {
             ).use { lexer ->
                 lexer.next()
             }
+        }
+    }
+
+    @Test
+    fun `Okio lexer applies strict row width to UTF-8 fast path`() {
+        val settings = CsvSettings(strictRowWidth = true)
+        val exception = assertFailsWith<ParseException> {
+            OkioCsvLexer(
+                "name,age\nAlice\nBob,30".byteInputStream().source().buffer(),
+                settings,
+                skipHeaders = true,
+            ).use { lexer ->
+                lexer.next()
+            }
+        }
+
+        exception.rowNumber shouldBeEqualTo 1L
+        exception.expectedColumns shouldBeEqualTo 2
+        exception.actualColumns shouldBeEqualTo 1
+        exception.message!!.contains("record=1") shouldBeEqualTo true
+    }
+
+    @Test
+    fun `Okio lexer keeps lenient default for ragged rows`() {
+        OkioCsvLexer(
+            "name,age\nAlice".byteInputStream().source().buffer(),
+            CsvSettings.DEFAULT,
+            skipHeaders = true,
+        ).use { lexer ->
+            lexer.next().size shouldBeEqualTo 1
+            lexer.hasNext().shouldBeFalse()
         }
     }
 

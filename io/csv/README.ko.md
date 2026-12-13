@@ -43,6 +43,7 @@ v1.5.0부터 내부 엔진이 univocity-parsers에서 자체 구현 상태 기�
 | `trimValues`        | `false`    | `false`    | 앞뒤 공백 제거 여부 (reader 전용) |
 | `emptyValueAsNull`  | `true`     | `true`     | 인용 없는 빈 필드 → `null`        |
 | `maxCharsPerColumn` | 100,000    | 100,000    | 컬럼당 최대 문자 수               |
+| `strictRowWidth`    | `false`    | V2: `false` | 헤더와 데이터 행의 컬럼 수 일치 검증 (reader 전용, V1 TSV 제외) |
 
 ### null vs 빈 문자열
 
@@ -91,9 +92,17 @@ val settings = CsvSettings(
     trimValues = true,
     emptyValueAsNull = false,
     maxCharsPerColumn = 500_000,
+    strictRowWidth = true,
 )
 val reader = CsvRecordReader(settings)
 ```
+
+`strictRowWidth = true`는 `skipHeaders = true`일 때 헤더와 각 데이터 행의 컬럼 수가
+다르면 `ParseException`을 발생시킵니다. 오류에는 논리 데이터 레코드 번호와 기대/실제
+컬럼 수가 포함됩니다. 기본값 `false`에서는 ragged CSV를 그대로 읽으며,
+`maxColumns` 자원 상한과는 별개의 정책입니다.
+V2 `tsvReader`는 공통 CSV lexer를 사용하므로 이 옵션을 지원하지만, V1
+`TsvRecordReader`에는 적용되지 않습니다.
 
 ### CSV 쓰기
 

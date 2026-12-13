@@ -9,6 +9,10 @@
 
 ### 추가
 
+- `bluetape4k-csv`에 `strictRowWidth` reader 옵션을 추가해 헤더가 있는 입력의
+  데이터 행 컬럼 수를 선택적으로 검증한다. 기본 lenient 동작과 `maxColumns` 자원
+  상한은 유지하며, 불일치 오류에는 논리 레코드 번호와 기대/실제 컬럼 수를 포함한다
+  ([#1951](https://github.com/bluetape4k/bluetape4k-projects/issues/1951)).
 - `bluetape4k-probabilistic`에 Redis 없이 JVM 안에서 distinct cardinality를 추정하는
   dependency-free `HyperLogLog`를 추가했다. precision별 메모리·오차 조정,
   small-range 보정, 호환 가능한 sketch 병합과 thread-safety 경계를 문서화했다
@@ -71,6 +75,10 @@
 
 ### 마이그레이션
 
+- `CsvSettings`를 전체 인자를 받는 JVM 생성자로 직접 호출하는 Java 소비자는
+  `strictRowWidth` trailing 인자를 포함하도록 재컴파일해야 한다. Kotlin의 기본값/
+  named 호출과 기존 lenient 동작은 유지되며, V1 `TsvRecordReader`에는 이 옵션이
+  적용되지 않는다.
 - `ConcurrentReducer.add()`가 반환한 promise를 취소하면 해당 호출이 반환한 source
   `CompletionStage.toCompletableFuture()`에 취소를 요청한다. 원본 stage가 bridge의
   취소를 전파하지 않으면 source terminal 전까지 active permit이 유지된다. 여러 호출이

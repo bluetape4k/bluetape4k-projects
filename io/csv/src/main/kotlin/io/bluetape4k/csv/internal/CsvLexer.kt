@@ -81,6 +81,7 @@ internal class CsvLexer(
     private val emptyQuotedAsNull: Boolean = settings.emptyQuotedAsNull
     private val maxCharsPerColumn: Int = settings.maxCharsPerColumn
     private val maxColumns: Int = settings.maxColumns
+    private val strictRowWidth: Boolean = settings.strictRowWidth
     private val bufferSize: Int = settings.bufferSize
 
     // ────────────────────────────────────────
@@ -194,6 +195,7 @@ internal class CsvLexer(
             if (fields.isEmpty()) {
                 if (skipEmptyLines) continue
                 // skipEmptyLines=false일 때는 단일 null/empty 필드로 취급
+                validateRowWidth(1)
                 rowNumber++
                 return ArrayRecord(
                     rawValues = arrayOfNulls(1),
@@ -202,6 +204,7 @@ internal class CsvLexer(
                     rowNumber = rowNumber,
                 )
             }
+            validateRowWidth(fields.size)
             rowNumber++
             return ArrayRecord(
                 rawValues = fields.toTypedArray(),
@@ -210,6 +213,21 @@ internal class CsvLexer(
                 rowNumber = rowNumber,
             )
         }
+    }
+
+    /** 헤더 기반 strict row-width 정책을 적용한다. */
+    private fun validateRowWidth(actualColumns: Int) {
+        val expectedColumns = headers?.size ?: return
+        if (!strictRowWidth || expectedColumns == actualColumns) return
+
+        throw ParseException(
+            message = "헤더와 행의 컬럼 수가 일치하지 않습니다 " +
+                    "(record=${rowNumber + 1}, expected=$expectedColumns, actual=$actualColumns)",
+            rowNumber = rowNumber + 1,
+            columnNumber = actualColumns,
+            expectedColumns = expectedColumns,
+            actualColumns = actualColumns,
+        )
     }
 
     /**

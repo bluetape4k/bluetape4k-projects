@@ -19,6 +19,10 @@ import java.nio.file.Path
  * }
  * ```
  *
+ * 헤더를 사용하는 경우 `CsvReaderConfig.strictRowWidth = true`로 설정하면
+ * 헤더와 데이터 레코드의 컬럼 수가 다른 입력을 `ParseException`으로 거부할 수 있습니다.
+ * 기본값은 `false`이며, ragged CSV를 허용하는 기존 동작을 유지합니다.
+ *
  * @see csvReader
  * @see tsvReader
  */
