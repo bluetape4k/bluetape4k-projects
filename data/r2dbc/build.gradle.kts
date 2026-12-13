@@ -114,6 +114,12 @@ tasks.matching { it.name in poolAcquireBenchmarkTaskNames }.configureEach {
     timeout.set(poolAcquireBenchmarkTaskTimeout)
 }
 
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    providers.gradleProperty("r2dbcDynamicRegistryExtended").orNull?.let { value ->
+        systemProperty("r2dbcDynamicRegistryExtended", value)
+    }
+}
+
 dependencies {
     implementation(platform(bt4k.spring.boot4.dependencies))
     api(project(":bluetape4k-core"))

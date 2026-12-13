@@ -9,6 +9,11 @@
 
 ### 추가
 
+- `bluetape4k-r2dbc`에 실행 중 tenant route를 등록·교체·해제할 수 있는
+  `DynamicTenantConnectionPoolRegistry`를 추가했다. explicit lease와
+  `owned`/`borrowed` ownership으로 in-flight 사용을 drain한 뒤 pool lifecycle을
+  정리하며, 기존 static registry API와 raw pool/dispatcher 노출은 변경하지 않는다
+  ([#1954](https://github.com/bluetape4k/bluetape4k-projects/issues/1954)).
 - `testing/junit5`에 명시 seed, invocation별 generator 격리, 실패 seed 재현을 제공하는 `@RandomSeed`와 strict
   benchmark 계약을 추가했다. 기존 `@RandomizedTest`/`@RandomValue` API와 Java 소비자 signature는 유지한다
   ([#1949](https://github.com/bluetape4k/bluetape4k-projects/issues/1949)).

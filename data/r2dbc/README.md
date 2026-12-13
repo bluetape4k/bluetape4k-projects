@@ -181,6 +181,53 @@ try {
 Pool creation, tenant parsing, request context, authentication, transactions, and framework lifecycle callbacks remain caller responsibilities. Pool cleanup continues after a failure: the first failure is rethrown and later failures are attached as suppressed exceptions. Dynamic `register`/`unregister` is not part of this static registry API. Lookups after `close()` starts fail with
 `IllegalStateException`; lifecycle adapters must serialize in-flight lookups against shutdown. Because `close()` is synchronous, invoke it from a blocking lifecycle executor rather than an event loop, or use `closeSuspending()` from a coroutine. The suspending path completes cleanup in a non-cancellable boundary, then propagates caller cancellation. Concurrent `close()` calls serialize with a `ReentrantLock` rather than a JVM monitor until the first close completes and observe the same failure. JVM `Error` values propagate immediately instead of entering the recoverable cleanup aggregation. Discard routing maps obtained before `close()` because they can still reference disposed pools.
 
+#### Dynamic tenant connection registry
+
+`DynamicTenantConnectionPoolRegistry<K>` is the opt-in route-mutation API for trusted control planes that onboard, replace, or remove tenant pools while requests are running. It is separate from the static registries above, so existing `TenantConnectionPoolRegistry` behavior and ABI do not change. `register`, `replace`, and `unregister` publish an immutable route snapshot; `acquire` returns a lease whose `connectionFactory` is a delegating `ConnectionFactory`, never a raw `ConnectionPool`.
+
+```kotlin
+suspend fun routeTenant(
+    registry: DynamicTenantConnectionPoolRegistry<String>,
+    canonicalTenant: String,
+    pool: ConnectionPool,
+) {
+    // The trusted control plane performs canonicalization, authentication,
+    // authorization, readiness, and isolation checks before this call.
+    registry.register(canonicalTenant, TenantConnectionPoolEntry.owned(pool))
+
+    val lease = registry.acquire(canonicalTenant)
+    try {
+        lease.connectionFactory.create()
+    } finally {
+        lease.close()
+    }
+
+    val replacement = TenantConnectionPoolEntry.owned(newPoolFor(canonicalTenant))
+    val retirement = registry.replace(canonicalTenant, replacement)
+    retirement.await()
+    registry.unregister(canonicalTenant)?.await()
+    registry.closeSuspending()
+}
+```
+
+`owned(pool)` transfers disposal responsibility to the dynamic registry after the route and all generation leases drain. `borrowed(pool)` keeps disposal with the caller. Always close a lease; use `withPool` for a suspend callback, and keep an explicit lease when a `Publisher` or another asynchronous operation outlives the callback. Unknown keys fail with `NoSuchElementException`, stale expected generations fail with `ConcurrentModificationException`, and mutations after `close()` starts fail with `IllegalStateException`. A close timeout only bounds the caller's wait: the registry remains `CLOSING` and finishes shared cleanup after outstanding leases close.
+
+Shared pool identity is rejected by default. Enable it only after the trusted control plane has proved that every alias belongs to the same isolation domain:
+
+```kotlin
+val sameIsolationDomain = verifyTenantIsolation(tenantA, tenantB)
+val limits = DynamicTenantConnectionPoolRegistryLimits(allowSharedPool = sameIsolationDomain)
+val registry = DynamicTenantConnectionPoolRegistry(
+    initialEntries = mapOf(
+        tenantA to TenantConnectionPoolEntry.owned(sharedPool),
+        tenantB to TenantConnectionPoolEntry.owned(sharedPool),
+    ),
+    limits = limits,
+)
+```
+
+If dynamic onboarding is unavailable or must be rolled back, route new requests to a separately prepared static registry first, then drain and close the dynamic registry. Do not re-register a disposed old pool; create a new pool or keep the static fallback. The dynamic API does not expose a caller-selected dispatcher or pool disposal capability.
+
 ### 2. Executing SQL with DatabaseClient
 
 ```kotlin
