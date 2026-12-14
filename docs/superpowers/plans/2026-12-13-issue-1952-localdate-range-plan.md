@@ -896,3 +896,15 @@
 - SPW-04 spec-to-plan traceability: PASS
 - SPW-05 final Markdown read-back: PASS
 - KO-01~KO-07: PASS (audit command는 계획 파일 저장 후 실행)
+
+## Step 7 lesson gate
+
+- lesson: `docs/lessons/2026-12-14-issue-1952-localdate-range.md`
+- SPW-01~SPW-05: PASS (Issue #1952, 변경 source, ABI manifest, 검증 명령과
+  unresolved independent re-review 상태를 원문과 대조했다.)
+- KO-01~KO-07: PASS (`audit-korean-terms.mjs` findings `0`, Markdown
+  read-back과 `git diff --check` 통과)
+- A-09: PASS 조건을 충족하도록 lesson을 tracked commit으로 PR 전에 기록한다.
+- 리뷰 provenance: 초기 독립 리뷰의 P1은 수정·재검증했지만, 수정 후 독립
+  재리뷰는 응답을 반환하지 않았다. 최종 판단에는 main-session inline fallback만
+  사용하며 독립 최종 attestation은 확보하지 않았다.
