@@ -15,6 +15,18 @@ Spring Boot 4.x 기반 공통 기능 통합 모듈입니다.
 - Spring Boot AutoConfiguration 지원
 - Jakarta Annotation API 통합
 
+### Virtual Thread Task Executor
+
+- 애플리케이션이 `AsyncTaskExecutor`를 제공하지 않을 때
+  `VirtualThreadAutoConfiguration`이 가상 스레드 executor를 등록합니다.
+- `bluetape4k.spring.virtualthread.concurrency-limit`으로 활성 task 수를
+  선택적으로 제한하며, 생략하면 기존 무제한 동작을 유지합니다.
+- 한도에 도달하면 기본적으로 제출 caller가 block되고,
+  `reject-tasks-when-limit-reached=true`이면 `TaskRejectedException`으로
+  실패합니다.
+- 0 이하의 한도는 애플리케이션 context binding 단계에서 거부하며,
+  사용자가 제공한 `AsyncTaskExecutor`가 항상 우선합니다.
+
 ### Spring WebFlux + Coroutines
 
 - Coroutines 기반 WebFlux 핸들러 유틸리티
@@ -262,6 +274,26 @@ class TaskExecutionConfiguration {
 ```
 
 decorator는 executor를 생성하거나 닫지 않으며 자동 bean을 등록하지 않습니다. caller MDC가 비어 있으면 task 실행 중 stale worker 값을 숨기고, task가 추가한 key는 이전 context를 복원할 때 제거됩니다.
+
+### Virtual Thread Task Executor 설정
+
+`VirtualThreadAutoConfiguration`은 한도를 설정하지 않으면 기존의 무제한
+가상 스레드 executor를 유지합니다. 이 한도는 애플리케이션 수준의
+backpressure 제어이며 가상 스레드 사용 자체를 바꾸지 않습니다.
+
+```yaml
+bluetape4k:
+  spring:
+    virtualthread:
+      concurrency-limit: 32
+      # false (기본값): 한도가 차면 제출 caller를 block
+      # true: 대신 TaskRejectedException 발생
+      reject-tasks-when-limit-reached: false
+```
+
+한도는 양의 정수여야 합니다. 애플리케이션이 `AsyncTaskExecutor` bean을
+제공하면 기본 bean은 생성되지 않으므로, 다른 lifecycle이나 executor 정책이
+필요한 애플리케이션은 해당 bean을 직접 소유할 수 있습니다.
 
 ### WebFlux 컨트롤러 (Coroutines)
 

@@ -32,6 +32,11 @@
   `owned`/`borrowed` ownership으로 in-flight 사용을 drain한 뒤 pool lifecycle을
   정리하며, 기존 static registry API와 raw pool/dispatcher 노출은 변경하지 않는다
   ([#1954](https://github.com/bluetape4k/bluetape4k-projects/issues/1954)).
+- `bluetape4k-spring-boot-core`의 virtual-thread `AsyncTaskExecutor`에 선택적
+  `concurrency-limit`과 한도 도달 시 caller block/reject 정책을 추가했다. 설정을
+  생략하면 기존 무제한 동작을 유지하고, 사용자가 등록한 executor와 양수 한도
+  검증은 그대로 보존한다
+  ([#1953](https://github.com/bluetape4k/bluetape4k-projects/issues/1953)).
 - `testing/junit5`에 명시 seed, invocation별 generator 격리, 실패 seed 재현을 제공하는 `@RandomSeed`와 strict
   benchmark 계약을 추가했다. 기존 `@RandomizedTest`/`@RandomValue` API와 Java 소비자 signature는 유지한다
   ([#1949](https://github.com/bluetape4k/bluetape4k-projects/issues/1949)).

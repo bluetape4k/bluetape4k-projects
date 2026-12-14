@@ -15,6 +15,17 @@ A unified module providing common features for Spring Boot 4.x applications.
 - Spring Boot AutoConfiguration support
 - Jakarta Annotation API integration
 
+### Virtual Thread Task Executor
+
+- `VirtualThreadAutoConfiguration` registers a virtual-thread `AsyncTaskExecutor`
+  when the application does not provide one
+- `bluetape4k.spring.virtualthread.concurrency-limit` optionally limits active
+  tasks while preserving the existing unlimited default when omitted
+- Reaching the limit blocks the submitting caller by default; set
+  `reject-tasks-when-limit-reached=true` to fail with `TaskRejectedException`
+- Non-positive limits are rejected during application-context binding, and a
+  user-provided `AsyncTaskExecutor` always takes precedence
+
 ### Spring WebFlux + Coroutines
 
 - Coroutines-based WebFlux handler utilities
@@ -260,6 +271,26 @@ class TaskExecutionConfiguration {
 ```
 
 The decorator does not create or close the executor and does not register an automatic bean. An empty caller MDC hides stale worker values for the task, and task-local keys are removed when the worker's previous context is restored.
+
+### Virtual Thread Task Executor Configuration
+
+`VirtualThreadAutoConfiguration` keeps the historical unlimited virtual-thread
+executor unless a limit is configured. The limit is an application-level
+backpressure control; it does not change the virtual-thread requirement.
+
+```yaml
+bluetape4k:
+  spring:
+    virtualthread:
+      concurrency-limit: 32
+      # false (default): block the submitting caller while the limit is full
+      # true: throw TaskRejectedException instead
+      reject-tasks-when-limit-reached: false
+```
+
+The limit must be a positive integer. Supplying an `AsyncTaskExecutor` bean
+disables this default bean, so applications that need a different lifecycle or
+executor policy can keep owning that bean explicitly.
 
 ### WebFlux Controller (Coroutines)
 
