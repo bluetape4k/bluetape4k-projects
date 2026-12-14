@@ -9,6 +9,11 @@
 
 ### 추가
 
+- `bluetape4k-javatimes`에 `LocalDate` closed/open named factory와 단일 단위
+  `Period` generic progression을 추가했다. 기존 `Duration` 경로와 JVM ABI는
+  유지하며, 사용자 정의 `TemporalAmount`는 생성 시 거부하므로 호출자는
+  `Duration` 또는 단일 단위 `Period`로 전환해야 한다
+  ([#1952](https://github.com/bluetape4k/bluetape4k-projects/issues/1952)).
 - `bluetape4k-csv`에 `strictRowWidth` reader 옵션을 추가해 헤더가 있는 입력의
   데이터 행 컬럼 수를 선택적으로 검증한다. 기본 lenient 동작과 `maxColumns` 자원
   상한은 유지하며, 불일치 오류에는 논리 레코드 번호와 기대/실제 컬럼 수를 포함한다
@@ -27,6 +32,11 @@
   `owned`/`borrowed` ownership으로 in-flight 사용을 drain한 뒤 pool lifecycle을
   정리하며, 기존 static registry API와 raw pool/dispatcher 노출은 변경하지 않는다
   ([#1954](https://github.com/bluetape4k/bluetape4k-projects/issues/1954)).
+- `bluetape4k-spring-boot-core`의 virtual-thread `AsyncTaskExecutor`에 선택적
+  `concurrency-limit`과 한도 도달 시 caller block/reject 정책을 추가했다. 설정을
+  생략하면 기존 무제한 동작을 유지하고, 사용자가 등록한 executor와 양수 한도
+  검증은 그대로 보존한다
+  ([#1953](https://github.com/bluetape4k/bluetape4k-projects/issues/1953)).
 - `testing/junit5`에 명시 seed, invocation별 generator 격리, 실패 seed 재현을 제공하는 `@RandomSeed`와 strict
   benchmark 계약을 추가했다. 기존 `@RandomizedTest`/`@RandomValue` API와 Java 소비자 signature는 유지한다
   ([#1949](https://github.com/bluetape4k/bluetape4k-projects/issues/1949)).
