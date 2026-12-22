@@ -2,17 +2,49 @@ package io.bluetape4k.coroutines.support
 
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.trace
+import io.bluetape4k.support.requireZeroOrPositiveNumber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.consumeEach
+import kotlinx.coroutines.channels.consumeTo
 import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * 채널이 정상적으로 닫힐 때까지 수신한 원소를 순서대로 최대 [maxSize]개까지 저장합니다.
+ * 상한에 도달하면 채널 종료 또는 다음 원소를 기다립니다. 초과한 첫 원소는 수신하지만 저장하지 않습니다.
+ * 소비를 시작한 뒤에는 실패하거나 취소되어도 채널을 취소하므로 다른 수신자와 공유하지 마세요.
+ *
+ * ```kotlin
+ * val events = channel.consumeToListBounded(maxSize = 100)
+ * ```
+ *
+ * @throws IllegalArgumentException [maxSize]가 음수인 경우 채널을 소비하기 전에 발생합니다.
+ * @throws IllegalStateException 수신한 원소 수가 [maxSize]를 초과한 경우
+ */
+suspend fun <E> ReceiveChannel<E>.consumeToListBounded(maxSize: Int): List<E> {
+    maxSize.requireZeroOrPositiveNumber("maxSize")
+    val context = currentCoroutineContext()
+    val result = mutableListOf<E>()
+    consumeTo(object: MutableCollection<E> by result {
+        override fun add(element: E): Boolean {
+            // 버퍼에서 바로 수신하면 코루틴이 중단되지 않아 취소 확인을 건너뛸 수 있습니다.
+            context.ensureActive()
+            check(result.size < maxSize) { "Channel exceeds maxSize=$maxSize" }
+            return result.add(element)
+        }
+    })
+    context.ensureActive()
+    return result
+}
 
 /**
  * 연속 중복 값을 제거한 `ReceiveChannel`을 생성합니다.

@@ -160,6 +160,27 @@ suspend fun collectSales() {
 }
 ```
 
+#### Bounded channel collection and first subscription
+
+At capacity, `consumeToListBounded` waits for closure or one more element. Overflow fails the collection and cancels the channel. Use a dedicated receiver.
+
+`onFirstSubscription` initializes after registration. Concurrent subscribers wait and then receive the latest state. If initialization fails or is cancelled, a waiting or future subscriber can retry. Each returned instance initializes successfully only once.
+
+```kotlin
+import io.bluetape4k.coroutines.flow.extensions.onFirstSubscription
+import io.bluetape4k.coroutines.support.consumeToListBounded
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+
+suspend fun loadEvents(channel: ReceiveChannel<String>) {
+    val events = channel.consumeToListBounded(maxSize = 100)
+    val count = MutableStateFlow(0)
+    val state = count.onFirstSubscription { count.value = events.size }
+    check(state.first() == events.size)
+}
+```
+
 #### Rx/Reactor-style parity (selected contracts)
 
 The selected parity operators add only contracts that are not already covered by standard Flow operators:

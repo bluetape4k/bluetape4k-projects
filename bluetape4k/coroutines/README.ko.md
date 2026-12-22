@@ -160,6 +160,27 @@ suspend fun collectSales() {
 }
 ```
 
+#### 채널 수집 상한과 첫 구독 초기화
+
+`consumeToListBounded`는 상한에 도달하면 종료 또는 초과 원소 한 건을 기다립니다. 초과하면 실패하고 채널을 취소하므로 다른 수신자와 공유하지 마세요.
+
+`onFirstSubscription`은 구독자가 등록된 뒤 초기화합니다. 동시 구독자는 초기화가 끝난 후 최신 상태를 받습니다. 실패하거나 취소되면 대기 중인 구독자나 다음 구독자가 재시도합니다. 성공한 초기화는 반환된 인스턴스마다 한 번만 실행됩니다.
+
+```kotlin
+import io.bluetape4k.coroutines.flow.extensions.onFirstSubscription
+import io.bluetape4k.coroutines.support.consumeToListBounded
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+
+suspend fun loadEvents(channel: ReceiveChannel<String>) {
+    val events = channel.consumeToListBounded(maxSize = 100)
+    val count = MutableStateFlow(0)
+    val state = count.onFirstSubscription { count.value = events.size }
+    check(state.first() == events.size)
+}
+```
+
 #### Rx/Reactor 스타일 대응 (선택한 계약)
 
 표준 Flow 연산자가 이미 제공하는 기능은 중복 wrapper를 만들지 않고, 호출자에게 필요한 경계·취소 계약만 추가합니다.
