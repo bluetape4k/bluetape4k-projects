@@ -142,6 +142,26 @@ val source = inputStream.asSource()
 val sink = outputStream.asSink()
 ```
 
+#### UTF-8 줄 읽기 제한
+
+외부 로그를 읽을 때는 `maxLineBytes`로 줄마다 허용할 본문 바이트 수를 지정합니다. LF와 CRLF는 제외하고 단독 CR은 포함합니다. 마지막 개행은 선택 사항입니다. 한도 0은 빈 줄만 허용하고, 음수는 호출 즉시 `IllegalArgumentException`으로 거부합니다.
+
+한도를 넘으면 `IOException`이 발생합니다. 이미 반환한 줄은 소비됐지만 초과한 줄은 같은 `BufferedSource`에서 다시 읽을 수 있습니다. Okio는 하위 소스에서 데이터를 미리 읽을 수 있습니다. 호출자가 소스를 닫아야 하며, 인자 없는 기존 함수는 길이를 제한하지 않습니다.
+
+```kotlin
+import io.bluetape4k.okio.readUtf8Lines
+import io.bluetape4k.okio.readUtf8LinesAsFlow
+import kotlinx.coroutines.flow.toList
+import okio.Buffer
+
+suspend fun readLogLines() {
+    val text = "가\r\nabc"
+    val lines = Buffer().writeUtf8(text).readUtf8Lines(maxLineBytes = 3).toList()
+    val events = Buffer().writeUtf8(text).readUtf8LinesAsFlow(maxLineBytes = 3).toList()
+    check(lines == listOf("가", "abc") && events == lines)
+}
+```
+
 ### 3. NIO 채널 지원
 
 Java NIO `ReadableByteChannel`/`WritableByteChannel`/`FileChannel`을 Okio와 통합합니다.
