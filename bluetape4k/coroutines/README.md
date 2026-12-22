@@ -140,6 +140,26 @@ Useful entry points:
 - `amb`, `race`, `withLatestFrom`
 - `groupBy`, `publish`, `replay`
 
+#### Collecting a Flow into a Map
+
+Use `associateByUnique` to fail on the first duplicate key or `associateByMerging` to combine values in arrival order.
+`toMapBounded` limits distinct keys and still accepts updates at capacity. All three operators return their results when the upstream flow completes normally.
+
+```kotlin
+import io.bluetape4k.coroutines.flow.extensions.associateByMerging
+import io.bluetape4k.coroutines.flow.extensions.associateByUnique
+import io.bluetape4k.coroutines.flow.extensions.toMapBounded
+import kotlinx.coroutines.flow.flowOf
+
+suspend fun collectSales() {
+    val byId = flowOf("A", "BB").associateByUnique { it.length }
+    val sales = flowOf("A" to 2, "B" to 4, "A" to 3)
+    val totals = sales.associateByMerging({ it.first }, { it.second }) { sum, amount -> sum + amount }
+    val latest = sales.toMapBounded(maxKeys = 2)
+    check(byId[1] == "A" && totals["A"] == 5 && latest["A"] == 3)
+}
+```
+
 #### Rx/Reactor-style parity (selected contracts)
 
 The selected parity operators add only contracts that are not already covered by standard Flow operators:
