@@ -1,5 +1,6 @@
 package io.bluetape4k.csv.v2
 
+import io.bluetape4k.csv.CsvHeaderValidation
 import io.bluetape4k.csv.CsvSettings
 import io.bluetape4k.csv.MAX_CHARS_PER_COLUMN
 
@@ -51,6 +52,9 @@ class CsvReaderConfig {
     /** 헤더와 데이터 레코드의 컬럼 수 일치 여부를 검증할지 여부. reader 전용이며 기본값은 `false`. */
     var strictRowWidth: Boolean = false
 
+    /** 헤더 이름 검사 정책. null이면 비활성화하며 설정 시 skipHeaders=true가 필요합니다. */
+    var headerValidation: CsvHeaderValidation? = null
+
     /** 내부 읽기 버퍼 크기(바이트). 기본값: 8192. */
     var bufferSize: Int = 8192
 
@@ -67,6 +71,7 @@ class CsvReaderConfig {
         maxCharsPerColumn = maxCharsPerColumn,
         maxColumns = maxColumns,
         strictRowWidth = strictRowWidth,
+        headerValidation = headerValidation,
         bufferSize = bufferSize,
     )
 }

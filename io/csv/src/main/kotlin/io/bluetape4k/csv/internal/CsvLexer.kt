@@ -142,7 +142,14 @@ internal class CsvLexer(
     // Iterator / Closeable
     // ────────────────────────────────────────
 
+    // use 범위 안에서 첫 데이터 행을 파싱하기 전에 헤더만 있는 입력까지 검사한다.
+    private var pendingValidation = settings.headerValidation
+
     override fun hasNext(): Boolean {
+        pendingValidation?.let {
+            it.validate(skipHeaders, headers, headerIndex)
+            pendingValidation = null
+        }
         if (exhausted) return nextRecord != null
         if (nextRecord != null) return true
         nextRecord = readNextRecord()
