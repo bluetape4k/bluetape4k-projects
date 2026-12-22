@@ -140,6 +140,26 @@ suspend fun flowExample() {
 - `amb`, `race`, `withLatestFrom`
 - `groupBy`, `publish`, `replay`
 
+#### Flow를 Map으로 수집하기
+
+키가 유일해야 하면 `associateByUnique`를 사용합니다. 중복 키를 만나면 즉시 실패합니다.
+같은 키의 값을 누적하려면 `associateByMerging`을 사용합니다. `toMapBounded`는 고유 키 개수만 제한하고 기존 키의 값은 계속 갱신합니다. 세 연산자는 상류가 정상 종료될 때 결과를 반환합니다.
+
+```kotlin
+import io.bluetape4k.coroutines.flow.extensions.associateByMerging
+import io.bluetape4k.coroutines.flow.extensions.associateByUnique
+import io.bluetape4k.coroutines.flow.extensions.toMapBounded
+import kotlinx.coroutines.flow.flowOf
+
+suspend fun collectSales() {
+    val byId = flowOf("A", "BB").associateByUnique { it.length }
+    val sales = flowOf("A" to 2, "B" to 4, "A" to 3)
+    val totals = sales.associateByMerging({ it.first }, { it.second }) { sum, amount -> sum + amount }
+    val latest = sales.toMapBounded(maxKeys = 2)
+    check(byId[1] == "A" && totals["A"] == 5 && latest["A"] == 3)
+}
+```
+
 #### Rx/Reactor 스타일 대응 (선택한 계약)
 
 표준 Flow 연산자가 이미 제공하는 기능은 중복 wrapper를 만들지 않고, 호출자에게 필요한 경계·취소 계약만 추가합니다.
