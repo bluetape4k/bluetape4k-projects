@@ -1,0 +1,14 @@
+package io.bluetape4k.http.okhttp3
+
+import io.bluetape4k.http.RETRY_AFTER_HEADER
+import io.bluetape4k.http.parseRetryAfterOrNull
+import okhttp3.Response
+import java.time.Clock
+import java.time.Duration
+
+/**
+ * 응답 본문을 읽거나 닫지 않고 Retry-After 헤더 하나를 [clock] 기준 대기 시간으로 변환합니다.
+ * 상태 코드와 무관하며 헤더가 없거나 여러 개이거나 해석할 수 없으면 null을 반환합니다.
+ */
+fun Response.retryAfterOrNull(clock: Clock = Clock.systemUTC()): Duration? =
+    parseRetryAfterOrNull(headers(RETRY_AFTER_HEADER).singleOrNull(), clock)
