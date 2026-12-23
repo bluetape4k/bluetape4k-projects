@@ -217,6 +217,30 @@ USD.isCurrencyConversionAvailable    // true
 "AAA".isCurrencyConversionAvailable  // false
 ```
 
+### 주문 할인액과 환불 정산
+
+세 상품에 할인액을 균등하게 나누거나 상품별 가중치에 따라 배분합니다.
+아래 예제에서 5센트는 2센트, 3센트, 0센트로 나뉩니다. 환불은 같은 순서로 부호만 바뀝니다.
+
+```kotlin
+import io.bluetape4k.money.*
+import java.math.BigDecimal
+
+val discounts = moneyOf(10_000, KRW).split(3)
+check(discounts.map { it.intValue } == listOf(3334, 3333, 3333))
+
+val weights = listOf(1L, 2L, 0L)
+val charge = moneyOf(BigDecimal("0.05"), USD)
+val shares = charge.allocate(weights)
+val refunds = charge.negate().allocate(weights)
+check(shares.sumOf { it.bigDecimalValue }.compareTo(charge.bigDecimalValue) == 0)
+```
+
+두 함수는 통화의 기본 소수 자릿수를 기준으로 계산하고 같은 통화의 `Money`를 입력 순서로 반환합니다.
+남은 최소 단위는 소수 잔여분이 큰 항목부터 하나씩 배정하며 동률이면 앞선 항목이 우선합니다.
+최소 단위가 정의되지 않았거나 금액을 정확히 나타낼 수 없으면(예: USD 0.001) 반올림하지 않고
+`IllegalArgumentException`을 던집니다. 분할 수는 양수여야 하며, 가중치는 음수 없이 하나 이상이 양수여야 합니다.
+
 ## 주요 파일
 
 | 파일                           | 설명                                               |
@@ -224,6 +248,7 @@ USD.isCurrencyConversionAvailable    // true
 | `CurrencySupport.kt`           | 통화 단위 생성 및 캐시 (KRW, USD, EUR, CNY, JPY)   |
 | `MoneySupport.kt`              | Money 인스턴스 생성 확장 함수                      |
 | `FastMoneySupport.kt`          | FastMoney 인스턴스 생성 확장 함수                  |
+| `MoneyAllocation.kt`           | 균등 분할과 가중치 배분 |
 | `MoneyAmountSupport.kt`        | 산술 연산자, 값 추출, 반올림, 환전, 합산 확장 함수 |
 | `CurrencyConverter.kt`         | 환율 변환기 (ECB, IMF 데이터 사용)                 |
 | `CurrencyConversionSupport.kt` | 환전 가능 여부 확인 확장 함수                      |
