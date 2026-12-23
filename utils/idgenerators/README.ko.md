@@ -137,6 +137,27 @@ check(a < b)
 
 ![ULID (Universally Unique Lexicographically Sortable Identif. diagram](../../docs/images/readme-diagrams/utils-idgenerators-diagram-05.png)
 
+#### 생성 시각으로 ULID 조회하기
+
+`ULID.lowerBound(timestampMillis)`는 지정한 밀리초의 가장 작은 ULID를 만듭니다.
+아래 쿼리는 시작 밀리초에 생성된 모든 주문을 포함하고 종료 밀리초의 주문부터 제외합니다.
+시작과 종료가 같으면 결과는 비어 있습니다. 무작위 값을 포함하는 `nextULID`를 시작 키로 쓰면 일부 주문이 빠질 수 있습니다.
+
+```kotlin
+import io.bluetape4k.idgenerators.ulid.ULID
+
+val startKey = ULID.lowerBound(1_700_000_000_000L).toString()
+val endKey = ULID.lowerBound(1_700_000_001_000L).toString()
+```
+
+```sql
+SELECT * FROM orders WHERE id >= :startKey AND id < :endKey
+```
+
+26자리 표준 대문자 ULID 문자열을 저장하고 컬럼과 인덱스에 ASCII 사전순을 보존하는 정렬 규칙(예: 이진 정렬)을 사용하세요.
+허용 범위는 Unix 시간 0~281,474,976,710,655밀리초입니다. 최댓값까지 포함하려면 상한을 생략하고 `WHERE id >= :startKey`만 사용하세요.
+같은 입력은 항상 같은 키를 반환하므로 새 레코드의 고유 ID로 쓰지 마세요.
+
 ### KSUID (K-Sortable Unique ID)
 
 ```kotlin
