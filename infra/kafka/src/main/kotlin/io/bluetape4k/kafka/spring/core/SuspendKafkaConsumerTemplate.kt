@@ -486,6 +486,34 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
             it.endOffsets(partitions.asList())
         }
 
+    /**
+     * 소비 위치를 이동하거나 커밋하지 않고 그룹의 커밋 기준 지연을 조회합니다.
+     * 활성 수신 세션에서 커밋과 끝 오프셋을 순서대로 조회하므로 단일 시점의 값은 아닙니다.
+     * 커밋이 끝보다 크면 원본을 유지하고 지연만 0으로 제한합니다.
+     *
+     * ```kotlin
+     * val result = consumer.consumerLag(setOf(TopicPartition("orders", 0)))
+     * println(result.totalLag)
+     * println(result.uncommittedPartitions)
+     * ```
+     *
+     * @param partitions 조회 대상. 비어 있으면 Kafka를 호출하지 않습니다.
+     * @return 미커밋 파티션의 지연을 null로 표시하고 합계에서 제외한 결과
+     * @throws IllegalStateException 끝 오프셋이 누락된 경우
+     * @throws ArithmeticException 차이 또는 합계가 Long 범위를 벗어난 경우
+     */
+    suspend fun consumerLag(partitions: Set<TopicPartition>): ConsumerLag {
+        val requested = partitions.toSet()
+        if (requested.isEmpty()) return ConsumerLag(emptyMap())
+
+        val commits = committed(requested)
+        val ends = endOffsets(*requested.toTypedArray())
+        return ConsumerLag(requested.associateWith { partition ->
+            val end = checkNotNull(ends[partition]) { "Missing end offset for $partition" }
+            PartitionLag(end, commits[partition]?.offset())
+        })
+    }
+
     override fun close() {
         doClose()
     }

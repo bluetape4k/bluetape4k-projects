@@ -98,6 +98,46 @@ class EventPublisher(
 
 Spring Kafka 4 uses non-null key/value generic boundaries more strictly than the Kafka 3 line. Prefer non-null value types in templates and factories unless your application has an explicit tombstone/null-value contract.
 
+## Consumer lag from committed offsets
+
+Call `consumer.consumerLag(partitions)` during active consumption with permission to read the group offsets. The two batch reads are not an atomic snapshot. Neither changes the consumer position or commits offsets.
+
+With an end offset of 120 and a commit of 100, `result.partitions.getValue(partition).lag` is 20. If the commit is ahead, both offsets are preserved and lag is clamped to zero. Uncommitted partitions have null lag and are excluded from `totalLag`. Check `uncommittedPartitions` even when the total is zero. Empty input returns a zero total without querying Kafka.
+
+In an application using Micrometer, retain one instance per registry and call `refresh` periodically. The gauges avoid topic and partition tags. They show NaN before the first successful refresh. Failures and cancellation propagate and leave the previous sample in place, so check the last successful refresh time in Unix seconds.
+
+```kotlin
+import io.bluetape4k.kafka.spring.core.ConsumerLag
+import io.bluetape4k.kafka.spring.core.SuspendKafkaConsumerTemplate
+import io.micrometer.core.instrument.MeterRegistry
+import org.apache.kafka.common.TopicPartition
+import java.time.Instant
+
+class LagGauges(registry: MeterRegistry) {
+    private data class Sample(val result: ConsumerLag, val updatedAt: Long)
+
+    @Volatile
+    private var latest: Sample? = null
+
+    init {
+        registry.gauge("kafka.consumer.lag", this) {
+            it.latest?.result?.totalLag?.toDouble() ?: Double.NaN
+        }
+        registry.gauge("kafka.consumer.uncommitted", this) {
+            it.latest?.result?.uncommittedPartitions?.size?.toDouble() ?: Double.NaN
+        }
+        registry.gauge("kafka.consumer.lag.updated.seconds", this) {
+            it.latest?.updatedAt?.toDouble() ?: Double.NaN
+        }
+    }
+
+    suspend fun refresh(consumer: SuspendKafkaConsumerTemplate<*, *>, partitions: Set<TopicPartition>) {
+        val result = consumer.consumerLag(partitions)
+        latest = Sample(result, Instant.now().epochSecond)
+    }
+}
+```
+
 ## Jackson 3 Codec
 
 ```kotlin
