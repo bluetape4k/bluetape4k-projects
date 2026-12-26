@@ -25,6 +25,23 @@ class CsvLexerTest {
     // ────────────────────────────────────────
 
     @Test
+    fun `prefetch preserves row numbers and independent V1 header arrays`() {
+        lexerOf("id,name\n1,A\n2,B", skipHeaders = true).use { lexer ->
+            lexer.hasNext().shouldBeTrue()
+            lexer.hasNext().shouldBeTrue()
+            val first = lexer.next()
+            first.rowNumber shouldBeEqualTo 1L
+            checkNotNull(first.headers)[0] = "changed"
+            val second = lexer.next()
+            second.rowNumber shouldBeEqualTo 2L
+            second.headers?.first() shouldBeEqualTo "id"
+            second.getString("id") shouldBeEqualTo "2"
+            lexer.hasNext().shouldBeFalse()
+            assertFailsWith<NoSuchElementException> { lexer.next() }
+        }
+    }
+
+    @Test
     fun `parse simple CSV row`() {
         val lexer = lexerOf("a,b,c")
         lexer.hasNext().shouldBeTrue()

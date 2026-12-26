@@ -1,6 +1,7 @@
 package io.bluetape4k.csv.v2
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEmpty
@@ -24,6 +25,21 @@ class FlowCsvReaderTest {
     private fun streamOf(csv: String) = ByteArrayInputStream(csv.toByteArray(Charsets.UTF_8))
 
     // ── DSL builder ──────────────────────────────────────
+
+    @Test
+    fun `headers are read only and shared only within one input`() = runSuspendIO {
+        val reader = csvReader()
+        val input = "id,name\n1,A\n2,B"
+        val first = reader.read(streamOf(input), skipHeaders = true).toList()
+        val second = reader.read(streamOf(input), skipHeaders = true).toList()
+        val reversed = reader.read(streamOf("name,id\nC,3"), skipHeaders = true).toList().single()
+        val headers = checkNotNull(first.first().headers)
+        first.last().headers shouldBeSameInstanceAs headers
+        (headers === second.first().headers) shouldBeEqualTo false
+        (headers is MutableList<*>) shouldBeEqualTo false
+        reversed.getInt("id") shouldBeEqualTo 3
+        first.last().getInt("id") shouldBeEqualTo 2
+    }
 
     @Test
     fun `csvReader default settings`() = runSuspendIO {
@@ -167,6 +183,7 @@ class FlowCsvReaderTest {
         file.toFile().writeText("name,age\nAlice,30\nBob,25", Charsets.UTF_8)
 
         val rows = csvReader().readFile(file, skipHeaders = true).toList()
+        rows[1].headers shouldBeSameInstanceAs rows[0].headers
 
         rows shouldHaveSize 2
         rows[0].headers.shouldNotBeNull()

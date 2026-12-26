@@ -5,8 +5,13 @@ import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
+import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.logging.KLogging
+import kotlinx.coroutines.flow.toList
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.math.BigDecimal
 
 class CsvRowTest {
@@ -18,6 +23,52 @@ class CsvRowTest {
         headers: List<String>? = null,
         rowNumber: Long = 1L,
     ) = CsvRow(values.toList(), headers, rowNumber)
+
+    @Test
+    fun `named lookup keeps the first duplicate and distinguishes case null and empty values`() = runSuspendIO {
+        val input = "id,id,ID,flag,absent,empty,last\n42,99,3.5,true,,\"\"\n1,2"
+        val rows = csvReader().read(input.byteInputStream(), skipHeaders = true).toList()
+        val first = rows.first()
+        first.headers shouldBeEqualTo listOf("id", "id", "ID", "flag", "absent", "empty", "last")
+        first.getInt("id") shouldBeEqualTo 42
+        first.getLong("id") shouldBeEqualTo 42L
+        first.getDouble("ID") shouldBeEqualTo 3.5
+        first.getFloat("ID") shouldBeEqualTo 3.5f
+        first.getBigDecimal("ID") shouldBeEqualTo BigDecimal("3.5")
+        first.getBoolean("flag").shouldBeTrue()
+        first.getString("Id").shouldBeNull()
+        first.getString("absent").shouldBeNull()
+        first.getString("empty") shouldBeEqualTo ""
+        first.getString("last").shouldBeNull()
+        rows.last().getInt("id") shouldBeEqualTo 1
+        rows.last().getString("ID").shouldBeNull()
+        row("42").getString("id").shouldBeNull()
+    }
+
+    @Test
+    fun `direct construction and copy observe changes to supplied headers`() = runSuspendIO {
+        val parsed = csvReader().read("id,name\n1,A".byteInputStream(), skipHeaders = true).toList().single()
+        val headers = mutableListOf("id", "name")
+        val direct = CsvRow(listOf("1", "A"), headers, 1L)
+        val copied = parsed.copy(headers = headers)
+        parsed shouldBeEqualTo direct
+        parsed.hashCode() shouldBeEqualTo direct.hashCode()
+        headers.reverse()
+        copied.getString("id") shouldBeEqualTo "A"
+        direct.getString("id") shouldBeEqualTo "A"
+        parsed.copy(values = listOf("2", "B")).getInt("id") shouldBeEqualTo 2
+        parsed.getString("id") shouldBeEqualTo "1"
+    }
+
+    @Test
+    fun `serialized rows retain header order and first duplicate lookup`() = runSuspendIO {
+        val parsed = csvReader().read("id,id\n1,2".byteInputStream(), skipHeaders = true).toList().single()
+        val bytes = ByteArrayOutputStream()
+        ObjectOutputStream(bytes).use { it.writeObject(parsed) }
+        val restored = ObjectInputStream(bytes.toByteArray().inputStream()).use { it.readObject() as CsvRow }
+        restored shouldBeEqualTo parsed
+        restored.getInt("id") shouldBeEqualTo 1
+    }
 
     @Test
     fun `getString by index`() {

@@ -96,13 +96,14 @@ internal class CsvLexer(
     // ────────────────────────────────────────
 
     /** 1-based 행 번호 (반환된 데이터 레코드 기준). */
-    private var rowNumber: Long = 0L
+    var rowNumber: Long = 0L
+        private set
 
     /** 현재 행 내 column 번호 (human-facing, 1-based). */
     private var columnNumber: Int = 0
 
     /** 다음에 반환할 레코드(prefetch). */
-    private var nextRecord: ArrayRecord? = null
+    private var nextRecord: List<String?>? = null
 
     /** 스트림이 모두 소진되었는지 여부. */
     private var exhausted: Boolean = false
@@ -157,10 +158,16 @@ internal class CsvLexer(
     }
 
     override fun next(): ArrayRecord {
-        if (!hasNext()) throw NoSuchElementException("더 이상 읽을 레코드가 없습니다")
-        val record = nextRecord ?: throw NoSuchElementException("더 이상 읽을 레코드가 없습니다")
+        val values = nextValuesOrNull() ?: throw NoSuchElementException("더 이상 읽을 레코드가 없습니다")
+        return ArrayRecord(values.toTypedArray(), headers, headerIndex, rowNumber)
+    }
+
+    /** 파서가 행마다 새로 만든 목록을 넘긴다. V2는 중간 ArrayRecord와 헤더 복사를 생략한다. */
+    fun nextValuesOrNull(): List<String?>? {
+        if (!hasNext()) return null
+        val values = nextRecord
         nextRecord = null
-        return record
+        return values
     }
 
     override fun close() {
@@ -191,34 +198,19 @@ internal class CsvLexer(
     /**
      * skipEmptyLines 정책을 적용하여 다음 유효한 레코드를 읽는다.
      */
-    private fun readNextRecord(): ArrayRecord? {
+    private fun readNextRecord(): List<String?>? {
         while (true) {
             val fields = parseRow()
             if (fields == null) {
                 exhausted = true
                 return null
             }
-            // 물리적 빈 줄(컬럼 하나도 없음) 처리
-            if (fields.isEmpty()) {
-                if (skipEmptyLines) continue
-                // skipEmptyLines=false일 때는 단일 null/empty 필드로 취급
-                validateRowWidth(1)
-                rowNumber++
-                return ArrayRecord(
-                    rawValues = arrayOfNulls(1),
-                    _headers = headers,
-                    headerIndex = headerIndex,
-                    rowNumber = rowNumber,
-                )
-            }
-            validateRowWidth(fields.size)
+            if (fields.isEmpty() && skipEmptyLines) continue
+            // 빈 줄을 유지할 때는 null 필드 하나로 처리한다.
+            val values = fields.ifEmpty { listOf(null) }
+            validateRowWidth(values.size)
             rowNumber++
-            return ArrayRecord(
-                rawValues = fields.toTypedArray(),
-                _headers = headers,
-                headerIndex = headerIndex,
-                rowNumber = rowNumber,
-            )
+            return values
         }
     }
 
