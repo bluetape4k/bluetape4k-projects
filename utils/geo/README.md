@@ -70,6 +70,31 @@ val neighbors = hash.getAdjacent().map { it.toBase32() }
 - `radius` is in meters and must be non-negative.
 - A negative radius is immediately rejected with `IllegalArgumentException`.
 
+### Delivery route distances
+
+Pass three GPS fixes in chronological order to get two distances in meters, from the first fix to the second and from the second to the third. Append the starting point to include a return trip.
+
+```kotlin
+import io.bluetape4k.geohash.segmentDistancesInMeters
+import io.bluetape4k.geohash.totalDistanceInMeters
+import io.bluetape4k.geohash.wgs84PointOf
+
+val stops = listOf(
+    wgs84PointOf(37.5665, 126.9780),
+    wgs84PointOf(37.5547, 126.9707),
+    wgs84PointOf(37.4979, 127.0276),
+)
+val legs = stops.segmentDistancesInMeters()
+val total = stops.totalDistanceInMeters()
+val firstLeg = stops.asSequence().segmentDistancesInMeters().first()
+```
+
+Fewer than two points produce no segments and a total of zero. Consecutive identical points produce a zero-length segment.
+Across the antimeridian, `distanceInMeters` follows the shorter path. If the Vincenty calculation fails to converge, for example near antipodal points, both that segment and the total are `NaN`.
+
+An `Iterable` returns a list of distances. A `Sequence` computes only the requested segments. Both totals use a single pass without an intermediate list.
+If you need both results from a one-shot source, accumulate the total as you consume `segmentDistancesInMeters()`.
+
 ### Geocode (Google Maps)
 
 Provide Google/Bing Geocode API keys through environment variables instead of resource files.

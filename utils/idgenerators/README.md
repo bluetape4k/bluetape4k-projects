@@ -137,6 +137,27 @@ check(a < b)
 
 ![ULID (Universally Unique Lexicographically Sortable Identif. diagram](../../docs/images/readme-diagrams/utils-idgenerators-diagram-05.png)
 
+#### Query ULIDs by creation time
+
+`ULID.lowerBound(timestampMillis)` returns the smallest ULID for a given millisecond.
+The query includes every order from the start millisecond and excludes all orders from the end millisecond onward.
+Equal bounds produce an empty result. A random start key from `nextULID` can skip orders.
+
+```kotlin
+import io.bluetape4k.idgenerators.ulid.ULID
+
+val startKey = ULID.lowerBound(1_700_000_000_000L).toString()
+val endKey = ULID.lowerBound(1_700_000_001_000L).toString()
+```
+
+```sql
+SELECT * FROM orders WHERE id >= :startKey AND id < :endKey
+```
+
+Store canonical 26-character uppercase ULIDs. Use a collation that preserves ASCII lexicographic order, such as binary collation, for the column and index.
+Valid Unix timestamps range from 0 to 281,474,976,710,655 milliseconds. To include the maximum, omit the upper bound and use only `WHERE id >= :startKey`.
+The same input always returns the same key. Never use it as a unique ID for a new record.
+
 ### KSUID (K-Sortable Unique ID)
 
 ![KSUID Layout diagram](../../docs/images/readme-diagrams/utils-idgenerators-diagram-06.png)

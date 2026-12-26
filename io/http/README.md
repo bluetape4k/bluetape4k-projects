@@ -8,6 +8,31 @@ English | [한국어](./README.ko.md)
 
 It provides a consistent interface for Apache HttpComponents 5, OkHttp3, Vert.x HttpClient, and Ktor Client, with built-in support for Kotlin Coroutines and Virtual Threads.
 
+## Read Retry-After on 429 and 503 responses
+
+Read the delay without consuming or closing the body. The caller decides whether to wait, how often to retry and how to cap the delay.
+
+```kotlin
+import io.bluetape4k.http.jdk.retryAfterOrNull
+import java.net.http.HttpResponse
+import java.time.Clock
+import java.time.Duration
+
+fun serverDelay(response: HttpResponse<*>, clock: Clock): Duration? =
+    when (response.statusCode()) {
+        429, 503 -> response.retryAfterOrNull(clock)
+        else -> null
+    }
+```
+
+For OkHttp use `io.bluetape4k.http.okhttp3.retryAfterOrNull`. For Apache HttpClient 5 use
+`io.bluetape4k.http.hc5.http.retryAfterOrNull`. The extensions do not check the status code.
+
+The shared `io.bluetape4k.http.parseRetryAfterOrNull(value, clock)` accepts unsigned ASCII seconds
+or an HTTP date (IMF-fixdate, RFC 850, asctime). The clock defaults to the system UTC clock.
+Zero and past dates yield `Duration.ZERO`. Missing or repeated headers, invalid formats and
+seconds outside the Long range yield `null`.
+
 ## Strictly bounded complete response bodies
 
 Use the bounded adapters when a complete body is required and an oversized body must fail instead of returning a prefix.

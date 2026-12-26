@@ -43,6 +43,7 @@ v1.5.0부터 내부 엔진이 univocity-parsers에서 자체 구현 상태 기�
 | `trimValues`        | `false`    | `false`    | 앞뒤 공백 제거 여부 (reader 전용) |
 | `emptyValueAsNull`  | `true`     | `true`     | 인용 없는 빈 필드 → `null`        |
 | `maxCharsPerColumn` | 100,000    | 100,000    | 컬럼당 최대 문자 수               |
+| `headerValidation` | `null` | V2: `null` | 첫 데이터 행 전에 헤더 이름 검증 |
 | `strictRowWidth`    | `false`    | V2: `false` | 헤더와 데이터 행의 컬럼 수 일치 검증 (reader 전용, V1 TSV 제외) |
 
 ### null vs 빈 문자열
@@ -103,6 +104,39 @@ val reader = CsvRecordReader(settings)
 `maxColumns` 자원 상한과는 별개의 정책입니다.
 V2 `tsvReader`는 공통 CSV lexer를 사용하므로 이 옵션을 지원하지만, V1
 `TsvRecordReader`에는 적용되지 않습니다.
+
+### 헤더 이름과 행 너비 함께 검증
+
+열 순서는 자유이며 email은 선택 열입니다. 이름은 대소문자를 구분합니다.
+allowed를 생략하면 추가 이름을 허용하며, 지정하면 필수 이름도 포함해야 합니다.
+기본 정책은 null이며 중복 이름이 있으면 첫 열을 사용합니다.
+
+```kotlin
+import io.bluetape4k.csv.CsvHeaderValidation
+import io.bluetape4k.csv.CsvRecordReader
+import io.bluetape4k.csv.CsvSettings
+import io.bluetape4k.csv.v2.csvReader
+
+val policy = CsvHeaderValidation(
+    required = setOf("id", "name"),
+    allowed = setOf("id", "name", "email"),
+    rejectDuplicates = true,
+)
+val settings = CsvSettings(headerValidation = policy, strictRowWidth = true)
+val input = "name,id\nAlice,1".byteInputStream()
+val row = CsvRecordReader(settings).read(input, skipHeaders = true).single()
+check(row.getString("name") == "Alice")
+
+val flowReader = csvReader {
+    headerValidation = policy
+    strictRowWidth = true
+}
+```
+
+정책을 설정하면 `skipHeaders = false`는 `IllegalArgumentException`을 일으킵니다.
+빈 입력, 필수 이름 누락, 거부한 중복, 미등록 이름은 첫 데이터 전달 전에
+`ParseException`을 일으킵니다. 열 번호는 1부터 시작하며 위치가 없으면 -1입니다.
+정상 헤더만 있으면 0건을 반환합니다. 동기·suspend CSV와 V2 CSV/TSV에 적용됩니다.
 
 ### CSV 쓰기
 

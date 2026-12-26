@@ -333,6 +333,27 @@ objectNode.addBoolean(true, "active")
 objectNode.addNull("description")
 ```
 
+#### Update a profile with JSON Merge Patch
+
+`applyMergePatch` follows [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html) and leaves both inputs unchanged.
+This example removes the phone number and replaces the tags array while keeping the name and city.
+
+```kotlin
+import io.bluetape4k.jackson3.Jackson
+import io.bluetape4k.jackson3.applyMergePatch
+
+val mapper = Jackson.defaultJsonMapper
+val profile = mapper.readTree("""{"name":"Kim","contact":{"city":"Seoul","phone":"123"},"tags":["old"]}""")
+val patch = mapper.readTree("""{"contact":{"phone":null},"tags":["new"]}""")
+val updated = profile.applyMergePatch(patch)
+check(updated == mapper.readTree("""{"name":"Kim","contact":{"city":"Seoul"},"tags":["new"]}"""))
+check(profile.at("/contact/phone").asString() == "123")
+```
+
+An object patch merges nested fields and removes fields whose patch value is JSON `null`. A non-object target starts as an empty object.
+An array, scalar, or JSON `null` at the patch root replaces the entire target. Nulls inside arrays are preserved.
+On a server, verify which fields the caller may change before applying the patch.
+
 ## Binary / Text Format Support
 
 > The former `bluetape4k-jackson3-binary` and `bluetape4k-jackson3-text` modules have been merged into this module.
@@ -402,6 +423,7 @@ io.bluetape4k.jackson3
 ├── JacksonSerializer.kt          # JsonSerializer implementation
 ├── JsonMapperSupport.kt          # ObjectMapper extension functions
 ├── JsonNodeExtensions.kt         # JsonNode extension functions
+├── JsonMergePatch.kt             # Non-mutating JSON Merge Patch
 ├── JsonGeneratorExtensions.kt    # JsonGenerator extension functions
 ├── async/                        # Async JSON parsing
 │   ├── AsyncJsonParser.kt        # Callback-based async parser

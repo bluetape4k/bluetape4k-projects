@@ -98,6 +98,46 @@ class EventPublisher(
 
 Spring Kafka 4는 Kafka 3 라인보다 key/value generic의 non-null 경계를 엄격하게 적용합니다. tombstone/null-value 계약이 명확한 경우가 아니라면 template과 factory에는 non-null value type을 우선 사용하세요.
 
+## 커밋 기준 소비 지연
+
+활성 수신 세션에서 `consumer.consumerLag(partitions)`를 호출하면 그룹의 커밋과 끝 오프셋을 일괄 조회합니다. 조회 권한이 필요하며 소비 위치와 커밋은 바뀌지 않습니다. 두 조회는 원자적이지 않으므로 일시적인 차이가 생길 수 있습니다.
+
+끝이 120이고 커밋이 100이면 `result.partitions.getValue(partition).lag`는 20입니다. 커밋이 끝을 앞서면 두 원본 값을 유지하고 지연만 0으로 제한합니다. 미커밋이면 지연은 null이고 `totalLag`에서 제외합니다. 합계가 0이어도 `uncommittedPartitions`를 확인하세요. 빈 입력은 조회 없이 합계 0을 반환합니다.
+
+Micrometer를 쓰는 애플리케이션에서 레지스트리당 아래 객체 하나를 보관하고 주기적으로 `refresh`를 호출하세요. 토픽과 파티션은 태그로 등록하지 않습니다. 첫 성공 전에는 NaN을 표시합니다. 실패나 취소는 호출자에게 전파되고 이전 표본이 남으므로 마지막 성공 시각(Unix 초)을 함께 확인하세요.
+
+```kotlin
+import io.bluetape4k.kafka.spring.core.ConsumerLag
+import io.bluetape4k.kafka.spring.core.SuspendKafkaConsumerTemplate
+import io.micrometer.core.instrument.MeterRegistry
+import org.apache.kafka.common.TopicPartition
+import java.time.Instant
+
+class LagGauges(registry: MeterRegistry) {
+    private data class Sample(val result: ConsumerLag, val updatedAt: Long)
+
+    @Volatile
+    private var latest: Sample? = null
+
+    init {
+        registry.gauge("kafka.consumer.lag", this) {
+            it.latest?.result?.totalLag?.toDouble() ?: Double.NaN
+        }
+        registry.gauge("kafka.consumer.uncommitted", this) {
+            it.latest?.result?.uncommittedPartitions?.size?.toDouble() ?: Double.NaN
+        }
+        registry.gauge("kafka.consumer.lag.updated.seconds", this) {
+            it.latest?.updatedAt?.toDouble() ?: Double.NaN
+        }
+    }
+
+    suspend fun refresh(consumer: SuspendKafkaConsumerTemplate<*, *>, partitions: Set<TopicPartition>) {
+        val result = consumer.consumerLag(partitions)
+        latest = Sample(result, Instant.now().epochSecond)
+    }
+}
+```
+
 ## Jackson 3 Codec
 
 ```kotlin

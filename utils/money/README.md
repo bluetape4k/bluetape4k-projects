@@ -216,6 +216,30 @@ USD.isCurrencyConversionAvailable    // true
 "AAA".isCurrencyConversionAvailable  // false
 ```
 
+### Settle discounts and refunds
+
+Split a discount equally or allocate it by item weight. The five cents below
+become two, three and zero cents. Refunds reverse the signs in the same order.
+
+```kotlin
+import io.bluetape4k.money.*
+import java.math.BigDecimal
+
+val discounts = moneyOf(10_000, KRW).split(3)
+check(discounts.map { it.intValue } == listOf(3334, 3333, 3333))
+
+val weights = listOf(1L, 2L, 0L)
+val charge = moneyOf(BigDecimal("0.05"), USD)
+val shares = charge.allocate(weights)
+val refunds = charge.negate().allocate(weights)
+check(shares.sumOf { it.bigDecimalValue }.compareTo(charge.bigDecimalValue) == 0)
+```
+
+Both functions use the currency's default fraction digits and return `Money` in the original currency and input order.
+Leftover minor units go to the largest fractional remainders first, breaking ties by input order.
+An undefined minor unit or an inexact amount such as USD 0.001 raises `IllegalArgumentException` without rounding.
+The part count must be positive. Weights must be nonnegative with at least one positive entry.
+
 ## Main Files
 
 | File                           | Description                                                                              |
@@ -223,6 +247,7 @@ USD.isCurrencyConversionAvailable    // true
 | `CurrencySupport.kt`           | create and cache currency units (KRW, USD, EUR, CNY, JPY)                                |
 | `MoneySupport.kt`              | extensions for creating `Money` instances                                                |
 | `FastMoneySupport.kt`          | extensions for creating `FastMoney` instances                                            |
+| `MoneyAllocation.kt`           | Equal splits and weighted allocation |
 | `MoneyAmountSupport.kt`        | arithmetic operators, value extraction, rounding, conversion, and aggregation extensions |
 | `CurrencyConverter.kt`         | currency converter using ECB and IMF data                                                |
 | `CurrencyConversionSupport.kt` | extensions for checking whether conversion is available                                  |

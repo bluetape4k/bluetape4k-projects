@@ -8,6 +8,30 @@
 
 Apache HttpComponents 5, OkHttp3, Vert.x HttpClient, Ktor Client 등을 일관된 방식으로 사용할 수 있으며, Kotlin Coroutines와 Virtual Threads를 기본 지원합니다.
 
+## 429·503 응답의 Retry-After 읽기
+
+응답에서 대기 시간만 얻습니다. 본문을 읽거나 닫지 않으며 실제 대기, 재시도 횟수와 상한은 호출자가 정합니다.
+
+```kotlin
+import io.bluetape4k.http.jdk.retryAfterOrNull
+import java.net.http.HttpResponse
+import java.time.Clock
+import java.time.Duration
+
+fun serverDelay(response: HttpResponse<*>, clock: Clock): Duration? =
+    when (response.statusCode()) {
+        429, 503 -> response.retryAfterOrNull(clock)
+        else -> null
+    }
+```
+
+OkHttp는 `io.bluetape4k.http.okhttp3.retryAfterOrNull`, Apache HttpClient 5는
+`io.bluetape4k.http.hc5.http.retryAfterOrNull`을 사용합니다. 확장 함수 자체는 상태 코드를 검사하지 않습니다.
+
+공통 함수 `io.bluetape4k.http.parseRetryAfterOrNull(value, clock)`은 부호 없는 ASCII 정수 초와
+HTTP 날짜(IMF-fixdate, RFC 850, asctime)를 받습니다. 시계를 생략하면 시스템 UTC 시계를 사용합니다.
+0초와 과거 날짜는 `Duration.ZERO`, 누락·중복 헤더, 잘못된 형식, Long 초 범위 초과는 `null`입니다.
+
 ## 엄격한 상한을 적용한 전체 응답 본문
 
 전체 본문이 필요하고 상한 초과 시 prefix를 반환하지 않고 실패해야 한다면 bounded adapter를 사용합니다.

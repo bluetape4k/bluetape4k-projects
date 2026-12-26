@@ -39,6 +39,7 @@ import java.io.Serializable
  * @param maxCharsPerColumn 컬럼 하나에 허용되는 최대 문자 수. 기본값은 [MAX_CHARS_PER_COLUMN].
  * @param maxColumns 레코드당 최대 컬럼 수. 기본값은 512.
  * @param bufferSize 내부 읽기 버퍼 크기(바이트). 기본값은 8192.
+ * @param headerValidation 헤더 이름 검사 정책입니다. null이면 검사하지 않습니다.
  * @param strictRowWidth `true`이면 헤더를 읽은 뒤 각 데이터 레코드의 컬럼 수가 헤더와 같은지 검증합니다. 기본값은 `false`.
  */
 data class CsvSettings(
@@ -81,7 +82,51 @@ data class CsvSettings(
     val bufferSize: Int = 8192,
     /** 헤더와 데이터 레코드의 컬럼 수 일치 여부를 검증할지 여부. reader 전용이며 기본값은 `false`. */
     val strictRowWidth: Boolean = false,
+    /** 헤더 이름 검사 정책. 설정하면 skipHeaders=true가 필요합니다. */
+    val headerValidation: CsvHeaderValidation? = null,
 ): Serializable {
+
+    /** 기존에 컴파일된 Kotlin 호출의 기본 인자 마스크를 유지합니다. */
+    constructor(
+        delimiter: Char = ',',
+        quote: Char = '"',
+        quoteEscape: Char = '"',
+        lineSeparator: String = "\r\n",
+        trimValues: Boolean = false,
+        skipEmptyLines: Boolean = true,
+        emptyValueAsNull: Boolean = true,
+        emptyQuotedAsNull: Boolean = false,
+        detectBom: Boolean = true,
+        maxCharsPerColumn: Int = MAX_CHARS_PER_COLUMN,
+        maxColumns: Int = 512,
+        bufferSize: Int = 8192,
+        strictRowWidth: Boolean = false,
+    ): this(
+        delimiter, quote, quoteEscape, lineSeparator, trimValues, skipEmptyLines,
+        emptyValueAsNull, emptyQuotedAsNull, detectBom, maxCharsPerColumn,
+        maxColumns, bufferSize, strictRowWidth, null,
+    )
+
+    /** 기존 바이너리가 설정을 복사해도 새 정책을 유지합니다. */
+    fun copy(
+        delimiter: Char = this.delimiter,
+        quote: Char = this.quote,
+        quoteEscape: Char = this.quoteEscape,
+        lineSeparator: String = this.lineSeparator,
+        trimValues: Boolean = this.trimValues,
+        skipEmptyLines: Boolean = this.skipEmptyLines,
+        emptyValueAsNull: Boolean = this.emptyValueAsNull,
+        emptyQuotedAsNull: Boolean = this.emptyQuotedAsNull,
+        detectBom: Boolean = this.detectBom,
+        maxCharsPerColumn: Int = this.maxCharsPerColumn,
+        maxColumns: Int = this.maxColumns,
+        bufferSize: Int = this.bufferSize,
+        strictRowWidth: Boolean = this.strictRowWidth,
+    ): CsvSettings = CsvSettings(
+        delimiter, quote, quoteEscape, lineSeparator, trimValues, skipEmptyLines,
+        emptyValueAsNull, emptyQuotedAsNull, detectBom, maxCharsPerColumn,
+        maxColumns, bufferSize, strictRowWidth, headerValidation,
+    )
 
     companion object: KLogging() {
         private const val serialVersionUID = 1L

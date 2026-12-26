@@ -43,6 +43,7 @@ Since v1.5.0 the internal engine has been replaced from univocity-parsers to a s
 | `trimValues`        | `false`     | `false`      | Trim leading/trailing whitespace (reader) |
 | `emptyValueAsNull`  | `true`      | `true`       | Empty unquoted field → `null`             |
 | `maxCharsPerColumn` | 100,000     | 100,000      | Per-column character limit                |
+| `headerValidation` | `null` | V2: `null` | Validate header names before the first data row |
 | `strictRowWidth`    | `false`     | V2: `false`  | Validate header/data row column count (reader only; V1 TSV excluded) |
 
 ### null vs Empty String
@@ -105,6 +106,39 @@ record number and expected/actual column counts. The default `false` keeps ragge
 input lenient, and this policy is independent from the `maxColumns` resource limit.
 V2 `tsvReader` uses the shared CSV lexer and supports this option; the V1
 `TsvRecordReader` does not.
+
+### Validate header names and row width together
+
+Columns can appear in any order and email is optional. Names are case-sensitive.
+Omit allowed to accept additional names, or include all required names in it.
+The default null policy keeps the first column for duplicate names.
+
+```kotlin
+import io.bluetape4k.csv.CsvHeaderValidation
+import io.bluetape4k.csv.CsvRecordReader
+import io.bluetape4k.csv.CsvSettings
+import io.bluetape4k.csv.v2.csvReader
+
+val policy = CsvHeaderValidation(
+    required = setOf("id", "name"),
+    allowed = setOf("id", "name", "email"),
+    rejectDuplicates = true,
+)
+val settings = CsvSettings(headerValidation = policy, strictRowWidth = true)
+val input = "name,id\nAlice,1".byteInputStream()
+val row = CsvRecordReader(settings).read(input, skipHeaders = true).single()
+check(row.getString("name") == "Alice")
+
+val flowReader = csvReader {
+    headerValidation = policy
+    strictRowWidth = true
+}
+```
+
+With a policy, `skipHeaders = false` throws `IllegalArgumentException`.
+Empty input, missing required names, rejected duplicates and unknown names raise
+`ParseException` before the first data row. Columns start at 1, or -1 if unknown.
+A valid header alone yields zero rows. This applies to sync and suspend CSV and V2 CSV/TSV.
 
 ### Writing CSV
 

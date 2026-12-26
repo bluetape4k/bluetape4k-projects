@@ -153,6 +153,26 @@ val source = inputStream.asSource()
 val sink = outputStream.asSink()
 ```
 
+#### Bounded UTF-8 lines
+
+Use `maxLineBytes` to limit the UTF-8 payload of each line. LF and CRLF are excluded, while a lone CR counts. The final newline is optional. Zero permits only empty lines. Negative limits throw `IllegalArgumentException` immediately.
+
+An oversized line raises `IOException`. Earlier lines have been consumed, but the offending line remains available through the same `BufferedSource`. Okio may prefetch bytes from the underlying source. The caller owns and closes the source. The no-argument overloads remain unlimited.
+
+```kotlin
+import io.bluetape4k.okio.readUtf8Lines
+import io.bluetape4k.okio.readUtf8LinesAsFlow
+import kotlinx.coroutines.flow.toList
+import okio.Buffer
+
+suspend fun readLogLines() {
+    val text = "가\r\nabc"
+    val lines = Buffer().writeUtf8(text).readUtf8Lines(maxLineBytes = 3).toList()
+    val events = Buffer().writeUtf8(text).readUtf8LinesAsFlow(maxLineBytes = 3).toList()
+    check(lines == listOf("가", "abc") && events == lines)
+}
+```
+
 ### 3. NIO Channel Support
 
 Integrates Java NIO `ReadableByteChannel`/`WritableByteChannel`/`FileChannel` with Okio.

@@ -4,7 +4,9 @@ import io.bluetape4k.idgenerators.ulid.internal.ULIDFactory
 import io.bluetape4k.idgenerators.ulid.internal.ULIDMonotonic
 import io.bluetape4k.idgenerators.ulid.internal.ULIDMonotonic.Companion.DefaultMonotonic
 import io.bluetape4k.idgenerators.ulid.internal.ULIDStatefulMonotonic
+import io.bluetape4k.idgenerators.ulid.internal.ULIDValue
 import io.bluetape4k.idgenerators.ulid.internal.currentTimeMillis
+import io.bluetape4k.idgenerators.ulid.internal.requireTimestamp
 import kotlin.random.Random
 
 /**
@@ -201,6 +203,25 @@ interface ULID: Comparable<ULID> {
     }
 
     companion object: Factory by ULIDFactory.Default {
+        /**
+         * 지정한 밀리초의 하위 80비트를 0으로 채운 최소 ULID를 반환합니다.
+         * 같은 시각에는 같은 값이 나오므로 조회 경계로만 사용하세요.
+         *
+         * ```kotlin
+         * val start = ULID.lowerBound(1000L)
+         * val end = ULID.lowerBound(2000L)
+         * val id = ULID.nextULID(1000L)
+         * check(id >= start && id < end)
+         * ```
+         *
+         * @param timestampMillis Unix 시간(밀리초). 0부터 2⁴⁸ − 1까지 허용합니다.
+         * @throws IllegalArgumentException 시각이 48비트 범위를 벗어날 때
+         */
+        fun lowerBound(timestampMillis: Long): ULID {
+            requireTimestamp(timestampMillis)
+            return ULIDValue(timestampMillis shl Short.SIZE_BITS, 0L)
+        }
+
         /**
          * 커스텀 [Random]을 사용하는 [Factory]를 생성합니다.
          *
