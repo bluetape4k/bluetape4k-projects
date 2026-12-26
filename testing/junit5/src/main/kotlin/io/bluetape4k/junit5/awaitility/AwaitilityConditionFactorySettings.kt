@@ -26,13 +26,35 @@ internal data class AwaitilityConditionFactorySettings(
     val failFastCondition: FailFastCondition?,
 )
 
+// 팩토리별 값은 매번 읽고, 클래스가 살아 있는 동안 필드 접근 정보만 공유한다.
+private val settingsFields = object: ClassValue<SettingsFields>() {
+    override fun computeValue(type: Class<*>): SettingsFields = SettingsFields(type)
+}
+
+private class SettingsFields(type: Class<*>) {
+    val waitConstraint: Field
+    val pollInterval: Field
+    val pollDelay: Field
+    val exceptionIgnorer: Field
+    val failFastCondition: Field
+
+    init {
+        val lookup = AwaitilityFieldLookup(type)
+        waitConstraint = lookup.resolve("waitConstraint", "timeoutConstraint")
+        pollInterval = lookup.resolve("pollInterval")
+        pollDelay = lookup.resolve("pollDelay")
+        exceptionIgnorer = lookup.resolve("exceptionsIgnorer", "exceptionIgnorer")
+        failFastCondition = lookup.resolve("failFastCondition")
+    }
+}
+
 internal fun ConditionFactory.readAwaitilityConditionSettings(): AwaitilityConditionFactorySettings {
-    val waitConstraint = readRequiredField<WaitConstraint>("waitConstraint", "timeoutConstraint")
-    val pollInterval = readRequiredField<PollInterval>("pollInterval")
-    val configuredPollDelay = readNullableField<Duration>("pollDelay")
-    val pollDelay = configuredPollDelay ?: defaultPollDelay(pollInterval)
-    val exceptionIgnorer = readRequiredField<ExceptionIgnorer>("exceptionsIgnorer", "exceptionIgnorer")
-    val failFastCondition = readNullableField<FailFastCondition>("failFastCondition")
+    val fields = settingsFields.get(javaClass)
+    val waitConstraint = fields.waitConstraint.readRequired<WaitConstraint>(this)
+    val pollInterval = fields.pollInterval.readRequired<PollInterval>(this)
+    val pollDelay = fields.pollDelay.readNullable<Duration>(this) ?: defaultPollDelay(pollInterval)
+    val exceptionIgnorer = fields.exceptionIgnorer.readRequired<ExceptionIgnorer>(this)
+    val failFastCondition = fields.failFastCondition.readNullable<FailFastCondition>(this)
 
     return AwaitilityConditionFactorySettings(
         maxWaitTime = waitConstraint.getMaxWaitTime(),
@@ -52,48 +74,45 @@ private fun defaultPollDelay(pollInterval: PollInterval): Duration =
         Duration.ZERO
     }
 
-private inline fun <reified T: Any> Any.readRequiredField(vararg names: String): T {
-    val value = readRawField(names)
-    return value as? T ?: throw IllegalStateException(
-        "Awaitility ConditionFactory field ${names.joinToString("/")} has incompatible type " +
-                (value?.javaClass?.name ?: "null"),
-    )
-}
+internal class AwaitilityFieldLookup(type: Class<*>) {
+    private val hierarchy = ArrayList<Array<Field>>()
 
-private inline fun <reified T: Any> Any.readNullableField(vararg names: String): T? {
-    val value = readRawField(names) ?: return null
-    return value as? T ?: throw IllegalStateException(
-        "Awaitility ConditionFactory field ${names.joinToString("/")} has incompatible type ${value.javaClass.name}",
-    )
-}
+    init {
+        var current: Class<*>? = type
+        while (current != null && current != Any::class.java) {
+            hierarchy.add(current.declaredFields)
+            current = current.superclass
+        }
+    }
 
-private fun Any.readRawField(names: Array<out String>): Any? {
-    val field = findDeclaredField(names)
-        ?: throw IllegalStateException(
+    fun resolve(vararg names: String): Field {
+        // 하위 클래스의 별칭이 상위 클래스의 기본 이름보다 우선한다.
+        val field = hierarchy.firstNotNullOfOrNull { fields ->
+            names.firstNotNullOfOrNull { name -> fields.firstOrNull { it.name == name } }
+        } ?: throw IllegalStateException(
             "Unsupported Awaitility ConditionFactory: none of ${names.joinToString(", ")} is available",
         )
-
-    return runCatching {
-        field.isAccessible = true
-        field.get(this)
-    }.getOrElse { cause ->
-        throw inaccessibleField(field, cause)
+        runCatching { field.isAccessible = true }.getOrElse { throw inaccessibleField(field, it) }
+        return field
     }
 }
+
+internal inline fun <reified T: Any> Field.readRequired(factory: Any): T =
+    readNullable<T>(factory)
+        ?: throw IllegalStateException("Awaitility ConditionFactory field $name has incompatible type null")
+
+internal inline fun <reified T: Any> Field.readNullable(factory: Any): T? {
+    val value = readValue(factory) ?: return null
+    return value as? T ?: throw IllegalStateException(
+        "Awaitility ConditionFactory field $name has incompatible type ${value.javaClass.name}",
+    )
+}
+
+internal fun Field.readValue(factory: Any): Any? =
+    runCatching { get(factory) }.getOrElse { throw inaccessibleField(this, it) }
 
 private fun inaccessibleField(field: Field, cause: Throwable): IllegalStateException =
     IllegalStateException(
         "Cannot access Awaitility ConditionFactory field ${field.name}; refusing to use defaults",
         cause,
     )
-
-private fun Any.findDeclaredField(names: Array<out String>): Field? {
-    var type: Class<*>? = javaClass
-    while (type != null) {
-        names.forEach { name ->
-            type.declaredFields.firstOrNull { it.name == name }?.let { return it }
-        }
-        type = type.superclass
-    }
-    return null
-}
