@@ -2,12 +2,14 @@ package io.bluetape4k.junit5.awaitility
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.awaitility.Durations
 import org.awaitility.core.ConditionFactory
 import org.awaitility.core.ConditionTimeoutException
 import java.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 internal val DEFAULT_POLL_INTERVAL: Duration = Durations.ONE_HUNDRED_MILLISECONDS
 internal val DEFAULT_TIMEOUT: Duration = Durations.TEN_SECONDS
@@ -70,58 +72,40 @@ suspend infix fun ConditionFactory.untilSuspending(
     block: suspend () -> Boolean,
 ) = withContext(Dispatchers.IO) {
     val settings = readAwaitilityConditionSettings()
-    val timeout = settings.maxWaitTime
-    val timeoutNanos = timeout.toNanosSafely()
-    val initialPollDelay = settings.pollDelay
-    val initialPollDelayNanos = initialPollDelay.toNanosSafely()
-
-    var pollCount = 0
-    var lastInterval: Duration = initialPollDelay
+    val timeoutNanos = settings.maxWaitTime.toNanosSafely()
     var lastThrowable: Throwable? = null
-    var firstSatisfiedAtNanos: Long? = null
     val startNanos = System.nanoTime()
 
-    if (initialPollDelayNanos > 0) {
-        val delayNanos = minOf(initialPollDelayNanos, timeoutNanos)
-        delay(nanosToMillisCeil(delayNanos).milliseconds)
-    }
+    // 전체 대기의 만료만 null로 변환한다. 조건 내부의 타임아웃과 부모 취소는 전파한다.
+    val completed = withTimeoutOrNull(timeoutNanos.nanoseconds) {
+        val holdNanos = settings.holdPredicateTime.toNanosSafely()
+        var pollCount = 0
+        var interval = settings.pollDelay
+        var firstSatisfiedAtNanos: Long? = null
 
-    while (true) {
-        val remainingNanos = timeoutNanos - (System.nanoTime() - startNanos)
-        if (remainingNanos <= 0L) {
-            throw conditionTimeoutException(timeout, lastThrowable)
-        }
+        delay(interval.toNanosSafely().nanoseconds)
+        while (System.nanoTime() - startNanos < timeoutNanos) {
+            ensureActive()
+            evaluateFailFastCondition(settings.failFastCondition)
 
-        evaluateFailFastCondition(settings.failFastCondition)
-
-        val poll = evaluatePoll(block, remainingNanos, timeout, settings.exceptionIgnorer, lastThrowable)
-        lastThrowable = poll.lastThrowable
-
-        val evaluatedAtNanos = System.nanoTime()
-        if (poll.satisfied) {
-            if (firstSatisfiedAtNanos == null) {
-                firstSatisfiedAtNanos = evaluatedAtNanos
-            }
-
-            if (isHoldSatisfied(firstSatisfiedAtNanos, evaluatedAtNanos, settings.holdPredicateTime)) {
-                val elapsedNanos = evaluatedAtNanos - startNanos
-                if (elapsedNanos < settings.minWaitTime.toNanosSafely()) {
-                    throw minimumWaitTimeoutException(elapsedNanos, settings.minWaitTime)
+            val poll = settings.exceptionIgnorer.evaluatePoll { block() }
+            lastThrowable = poll.exceptionOrNull()
+            val now = System.nanoTime()
+            val elapsed = now - startNanos
+            if (elapsed >= timeoutNanos) break
+            firstSatisfiedAtNanos = if (poll.getOrDefault(false)) firstSatisfiedAtNanos ?: now else null
+            if (firstSatisfiedAtNanos != null && now - firstSatisfiedAtNanos >= holdNanos) {
+                if (elapsed < settings.minWaitTime.toNanosSafely()) {
+                    throw minimumWaitTimeoutException(elapsed, settings.minWaitTime)
                 }
-                return@withContext
+                return@withTimeoutOrNull true
             }
-        } else {
-            firstSatisfiedAtNanos = null
+            interval = settings.pollInterval.next(++pollCount, interval)
+            delay(interval.toNanosSafely().nanoseconds)
         }
-
-        val nextInterval = settings.pollInterval.next(++pollCount, lastInterval)
-        lastInterval = nextInterval
-
-        val sleepNanos = minOf(nextInterval.toNanosSafely(), timeoutNanos - (System.nanoTime() - startNanos))
-        if (sleepNanos > 0) {
-            delay(nanosToMillisCeil(sleepNanos).milliseconds)
-        }
+        false
     }
+    if (completed != true) throw conditionTimeoutException(settings.maxWaitTime, lastThrowable)
 }
 
 /**
