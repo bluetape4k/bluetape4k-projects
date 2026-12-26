@@ -330,6 +330,27 @@ objectNode.addBoolean(true, "active")
 objectNode.addNull("description")
 ```
 
+#### JSON Merge Patch로 프로필 일부 수정하기
+
+`applyMergePatch`는 [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396.html)에 따라 원본과 패치를 보존하고 병합 결과를 반환합니다.
+아래 예제에서는 전화번호를 삭제하고 태그 배열을 교체합니다. 이름과 도시는 유지됩니다.
+
+```kotlin
+import io.bluetape4k.jackson3.Jackson
+import io.bluetape4k.jackson3.applyMergePatch
+
+val mapper = Jackson.defaultJsonMapper
+val profile = mapper.readTree("""{"name":"Kim","contact":{"city":"Seoul","phone":"123"},"tags":["old"]}""")
+val patch = mapper.readTree("""{"contact":{"phone":null},"tags":["new"]}""")
+val updated = profile.applyMergePatch(patch)
+check(updated == mapper.readTree("""{"name":"Kim","contact":{"city":"Seoul"},"tags":["new"]}"""))
+check(profile.at("/contact/phone").asString() == "123")
+```
+
+객체 패치는 중첩 필드를 병합하고 값이 JSON `null`인 필드를 삭제합니다. 대상이 객체가 아니면 빈 객체에서 시작합니다.
+패치 자체가 배열, 스칼라 또는 JSON `null`이면 대상 전체를 교체합니다. 배열 안의 `null`은 그대로 남습니다.
+서버에서는 패치를 적용하기 전에 호출자가 수정할 수 있는 필드를 확인하세요.
+
 ## 바이너리 / 텍스트 포맷 지원
 
 > 구 `bluetape4k-jackson3-binary`, `bluetape4k-jackson3-text` 모듈이 이 모듈에 통합되었습니다.
@@ -398,6 +419,7 @@ io.bluetape4k.jackson3
 ├── JacksonSerializer.kt          # JsonSerializer 구현체
 ├── JsonMapperSupport.kt          # ObjectMapper 확장 함수
 ├── JsonNodeExtensions.kt         # JsonNode 확장 함수
+├── JsonMergePatch.kt             # 원본을 보존하는 JSON Merge Patch
 ├── JsonGeneratorExtensions.kt    # JsonGenerator 확장 함수
 ├── async/                        # 비동기 JSON 파싱
 │   ├── AsyncJsonParser.kt        # 콜백 기반 비동기 파서
