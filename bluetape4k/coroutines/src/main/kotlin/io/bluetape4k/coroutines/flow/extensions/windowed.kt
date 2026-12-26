@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.map
  * - `partialWindow=true`면 마지막 불완전 윈도우도 추가 방출합니다.
  *   단, `step < size`이면 남은 요소들이 `step` 간격으로 여러 개의 부분 윈도우로 방출될 수 있습니다.
  *   예) `size=3, step=1`, 잔여 요소=[4,5] → `[4,5]`, `[5]` 두 개 방출.
- * - 윈도우마다 `ArrayList`를 생성해 방출합니다.
+ * - 첫 원소가 도착하면 버퍼를 만들고 입력에 맞춰 확장합니다.
+ * - 각 윈도우는 독립된 `ArrayList`로 방출하며 이후에 변경하지 않습니다.
  *
  * ```kotlin
  * val result = flowOf(1, 2, 3, 4).windowed(size = 3, step = 2, partialWindow = true).toList()
@@ -50,6 +51,8 @@ fun <T> Flow<T>.windowed(size: Int, step: Int = 1, partialWindow: Boolean = fals
 fun <T> Flow<T>.windowedFlow(size: Int, step: Int, partialWindow: Boolean = false): Flow<Flow<T>> =
     windowedInternal(size, step, partialWindow).map { it.asFlow() }
 
+private const val MAX_INITIAL_WINDOW_CAPACITY = 1024
+
 private fun <T> Flow<T>.windowedInternal(
     size: Int,
     step: Int = 1,
@@ -59,32 +62,33 @@ private fun <T> Flow<T>.windowedInternal(
     step.requireGt(0, "step")
     size.requireGe(step, "step")
 
-    var elements: MutableList<T> = ArrayList(size)
-    var counter = 0
-
+    var elements: ArrayList<T>? = null
     this@windowedInternal.collect { element ->
-        elements.add(element)
-        counter++
-        if (counter == size) {
-            emit(elements)
-            val next = ArrayList<T>(size)
-            for (i in step until elements.size) {
-                next.add(elements[i])
-            }
-            elements = next
-            counter -= step
+        val previous = elements
+        // 다음 원소가 도착해야 방출한 창을 복사한다. 짧은 입력은 크기 전체를 미리 할당하지 않는다.
+        val window = when {
+            previous == null      -> ArrayList<T>(minOf(size, MAX_INITIAL_WINDOW_CAPACITY))
+            previous.size == size -> previous.copyWindow(step, size)
+            else                  -> previous
         }
+        window.add(element)
+        elements = window
+        if (window.size == size) emit(window)
     }
 
     if (partialWindow) {
-        while (counter > 0) {
-            emit(elements)
-            val next = ArrayList<T>(size)
-            for (i in step until elements.size) {
-                next.add(elements[i])
-            }
-            elements = next
-            counter -= step
+        val last = elements ?: return@flow
+        if (last.size < size) emit(last)
+        for (start in step until last.size step step) {
+            emit(last.copyWindow(start, last.size - start))
         }
     }
+}
+
+private fun <T> List<T>.copyWindow(start: Int, capacity: Int): ArrayList<T> {
+    val window = ArrayList<T>(capacity)
+    for (index in start until size) {
+        window.add(this[index])
+    }
+    return window
 }
