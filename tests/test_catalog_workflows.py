@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import tomllib
 import unittest
@@ -130,6 +131,18 @@ class CatalogWorkflowsTest(unittest.TestCase):
             ),
             errors,
         )
+
+    def test_rejects_dependency_submission_tag_instead_of_commit(self) -> None:
+        invalid, replacements = re.subn(
+            r"gradle/actions/dependency-submission@[0-9a-f]{40}",
+            "gradle/actions/dependency-submission@v6",
+            self.submission,
+        )
+        self.assertEqual(replacements, 1)
+
+        errors = verifier.validate_workflows(self.ci, invalid)
+
+        self.assertIn("dependency-submission must use the pinned graph action", errors)
 
     def test_rejects_writable_dependabot_parser_caches(self) -> None:
         invalid = self.ci.replace(

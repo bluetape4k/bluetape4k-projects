@@ -2376,7 +2376,7 @@ def validate_workflows(ci_text: str, submission_text: str) -> list[str]:
         gradle_setup_steps = [
             step
             for step in _step_blocks(governance)
-            if _step_value(step, "uses") == "gradle/actions/setup-gradle@v6.4.1"
+            if _step_value(step, "uses") == "gradle/actions/setup-gradle@v6.5.0"
         ]
         if len(gradle_setup_steps) != 1 or _step_value(gradle_setup_steps[0], "cache-read-only") != "true":
             errors.append(
@@ -2824,7 +2824,7 @@ def validate_workflows(ci_text: str, submission_text: str) -> list[str]:
                 "dependency-submission verification step must run and fail closed"
             )
         if _step_value(graph_step, "uses") != (
-            "gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c"
+            "gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb"
         ):
             errors.append("dependency-submission must use the pinned graph action")
         if _indented_values(graph_step, "if", 8) or _indented_values(
