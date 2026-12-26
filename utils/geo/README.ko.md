@@ -69,6 +69,31 @@ val neighbors = hash.getAdjacent().map { it.toBase32() }
 - 반경 (`radius`)은 meter 단위이며 0 이상이어야 합니다.
 - 음수 반경은 `IllegalArgumentException`으로 즉시 거부됩니다.
 
+### 배송 경로의 구간 거리와 총거리
+
+GPS 기록 세 개를 시간순으로 전달하면 첫 번째와 두 번째, 두 번째와 세 번째 위치 사이의 거리를 미터로 계산합니다. 출발점으로 돌아오는 구간이 필요하면 마지막에 출발점을 한 번 더 넣으세요.
+
+```kotlin
+import io.bluetape4k.geohash.segmentDistancesInMeters
+import io.bluetape4k.geohash.totalDistanceInMeters
+import io.bluetape4k.geohash.wgs84PointOf
+
+val stops = listOf(
+    wgs84PointOf(37.5665, 126.9780),
+    wgs84PointOf(37.5547, 126.9707),
+    wgs84PointOf(37.4979, 127.0276),
+)
+val legs = stops.segmentDistancesInMeters()
+val total = stops.totalDistanceInMeters()
+val firstLeg = stops.asSequence().segmentDistancesInMeters().first()
+```
+
+좌표가 두 개 미만이면 구간은 없고 총거리는 0입니다. 같은 위치가 이어지면 해당 구간의 거리는 0입니다.
+날짜변경선을 건널 때도 기존 `distanceInMeters`로 짧은 쪽 거리를 계산합니다. 거의 지구 반대편에 있는 두 점처럼 Vincenty 계산이 수렴하지 않으면 해당 구간과 총거리는 `NaN`입니다.
+
+`Iterable`은 구간 목록을 반환하고 `Sequence`는 요청한 구간만 계산합니다. 총거리는 두 경우 모두 중간 목록 없이 한 번에 계산합니다.
+한 번만 읽을 수 있는 입력에서 구간과 합계가 모두 필요하면 `segmentDistancesInMeters()`를 순회하면서 거리를 더하세요.
+
 ### Geocode (Google Maps)
 
 Google/Bing Geocode API 키는 리소스 파일에 두지 않고 환경변수로 제공합니다.
