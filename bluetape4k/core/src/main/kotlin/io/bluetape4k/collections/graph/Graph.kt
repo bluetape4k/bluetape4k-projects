@@ -2,8 +2,6 @@ package io.bluetape4k.collections.graph
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.toList
 
 /**
  * Graph 타입을 제공합니다.
@@ -105,10 +103,14 @@ object Graph {
                 val currentNode = toScan.removeFirst()
                 yield(currentNode)
 
-                val nextNodes = adjacents(currentNode).filter { visited.add(it) }
+                val neighbors = adjacents(currentNode)
                 when (order) {
-                    TraversalOrder.DFS -> nextNodes.toList().sortedDescending().forEach { toScan.addFirst(it) }
-                    TraversalOrder.BFS -> nextNodes.forEach { toScan.addLast(it) }
+                    TraversalOrder.DFS -> {
+                        val nextNodes = neighbors.filterTo(ArrayList()) { visited.add(it) }
+                        nextNodes.sortDescending()
+                        nextNodes.forEach { toScan.addFirst(it) }
+                    }
+                    TraversalOrder.BFS -> neighbors.forEach { if (visited.add(it)) toScan.addLast(it) }
                 }
             }
         }
@@ -139,10 +141,15 @@ object Graph {
             val current = toScan.removeFirst()
             emit(current)
 
-            val nextNodes = adjacents(current).filter { visited.add(it) }.toList()
+            val neighbors = adjacents(current)
             when (order) {
-                TraversalOrder.DFS -> nextNodes.sortedDescending().forEach { toScan.addFirst(it) }
-                TraversalOrder.BFS -> nextNodes.forEach { toScan.addLast(it) }
+                TraversalOrder.DFS -> {
+                    val nextNodes = ArrayList<T>()
+                    neighbors.collect { if (visited.add(it)) nextNodes.add(it) }
+                    nextNodes.sortDescending()
+                    nextNodes.forEach { toScan.addFirst(it) }
+                }
+                TraversalOrder.BFS -> neighbors.collect { if (visited.add(it)) toScan.addLast(it) }
             }
         }
     }
