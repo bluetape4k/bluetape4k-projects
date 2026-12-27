@@ -23,6 +23,8 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class TimeLineMomentCollectionTest: AbstractPeriodTest() {
 
@@ -30,6 +32,58 @@ class TimeLineMomentCollectionTest: AbstractPeriodTest() {
 
     private val start = zonedDateTimeOf(2024, 1, 1)
     private val end = zonedDateTimeOf(2024, 1, 10)
+
+    private fun TimeLineMomentCollection.assertLookups(vararg probes: ZonedDateTime) {
+        val times = map { it.moment }
+        times shouldBeEqualTo times.distinct().sorted()
+        probes.forEach { time ->
+            val expected = times.indexOf(time)
+            val candidate = TimeLineMoment(time)
+            find(time)?.moment shouldBeEqualTo times.getOrNull(expected)
+            contains(time) shouldBeEqualTo (expected >= 0)
+            contains(candidate) shouldBeEqualTo (expected >= 0)
+            indexOf(candidate) shouldBeEqualTo expected
+            lastIndexOf(candidate) shouldBeEqualTo times.lastIndexOf(time)
+        }
+    }
+
+    @Test
+    fun `timestamp lookup matches linear search across shared boundaries and mutations`() {
+        val collection = TimeLineMomentCollection()
+        val middle = start.plusDays(4)
+        val left = TimeRange(start, middle)
+        val right = TimeRange(middle, end)
+        val probes = arrayOf(start.minusNanos(1), start, middle.minusNanos(1), middle, end, end.plusNanos(1))
+
+        collection.assertLookups(*probes)
+        collection.add(right)
+        collection.assertLookups(*probes)
+        collection.addAll(listOf(left, TimeRange(start, end)))
+        collection.assertLookups(*probes)
+        collection.find(middle)?.startCount shouldBeEqualTo 1
+        collection.find(middle)?.endCount shouldBeEqualTo 1
+        collection.remove(right)
+        collection.assertLookups(*probes)
+        collection.remove(left)
+        collection.assertLookups(*probes)
+        collection.find(middle).shouldBeNull()
+    }
+
+    @Test
+    fun `lookup distinguishes overlapping local times and different zones at the same instant`() {
+        val zone = ZoneId.of("America/New_York")
+        val early = ZonedDateTime.of(2024, 11, 3, 1, 30, 0, 0, zone).withEarlierOffsetAtOverlap()
+        val late = early.withLaterOffsetAtOverlap()
+        val utc = early.withZoneSameInstant(ZoneId.of("UTC"))
+        val collection = TimeLineMomentCollection()
+        collection.add(TimeRange(early, late))
+        collection shouldHaveSize 2
+        collection.assertLookups(early, late, utc, early.plusMinutes(15))
+        collection.find(utc).shouldBeNull()
+        collection.add(TimeRange(utc, utc.plusHours(2)))
+        collection.assertLookups(early, late, utc, late.withZoneSameInstant(utc.zone))
+        collection.find(utc)?.moment shouldBeEqualTo utc
+    }
 
     @Test
     fun `empty collection has size zero`() {

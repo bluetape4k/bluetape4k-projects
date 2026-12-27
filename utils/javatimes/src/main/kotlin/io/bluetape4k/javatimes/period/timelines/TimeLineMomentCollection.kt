@@ -25,6 +25,8 @@ import java.util.function.UnaryOperator
  * timeline 불변식을 유지하면서 내부 상태를 변경합니다. `MutableList` mutation은 기존 ABI를
  * 위해 남아 있지만 상태 변경이나 callback 호출 전에 [UnsupportedOperationException]을 던집니다.
  *
+ * 시각 조회는 정렬된 목록을 이진 검색합니다. 같은 순간이라도 시간대가 다르면 구분합니다.
+ *
  * Protected constructor와 [addPeriod], [removePeriod]를 사용하는 subclass도 전체 endpoint pair를
  * 원자적으로 추가·제거하는 동일한 계약을 따릅니다.
  *
@@ -72,22 +74,22 @@ open class TimeLineMomentCollection private constructor(
     }
 
     override fun find(moment: ZonedDateTime): ITimeLineMoment? =
-        storage.mutable.find { it.moment == moment }
+        storage.mutable.getOrNull(storage.indexOf(moment))
 
     override fun contains(moment: ZonedDateTime): Boolean =
-        storage.mutable.any { it.moment == moment }
+        storage.indexOf(moment) >= 0
 
     override fun contains(element: ITimeLineMoment): Boolean =
-        storage.indexOf(element) >= 0
+        storage.indexOf(element.moment) >= 0
 
     override fun containsAll(elements: Collection<ITimeLineMoment>): Boolean =
         (elements as Collection<*>).all { it is ITimeLineMoment && contains(it) }
 
     override fun indexOf(element: ITimeLineMoment): Int =
-        storage.indexOf(element)
+        storage.indexOf(element.moment)
 
     override fun lastIndexOf(element: ITimeLineMoment): Int =
-        storage.lastIndexOf(element)
+        storage.indexOf(element.moment)
 
     override fun removeIf(filter: Predicate<in ITimeLineMoment>): Boolean {
         throw unsupportedMutation()
@@ -157,11 +159,10 @@ private class TimeLineMomentCollectionStorage(
         }
     }
 
-    fun indexOf(moment: ITimeLineMoment): Int =
-        mutable.indexOfFirst { it.moment == moment.moment }
-
-    fun lastIndexOf(moment: ITimeLineMoment): Int =
-        mutable.indexOfLast { it.moment == moment.moment }
+    // rebuildMoments가 ZonedDateTime의 자연 순서로 정렬하고 같은 시각을 하나로 묶는다.
+    // 삽입 위치를 나타내는 음수는 List의 조회 실패 값인 -1로 통일한다.
+    fun indexOf(moment: ZonedDateTime): Int =
+        mutable.binarySearchBy(moment) { it.moment }.coerceAtLeast(-1)
 
     private fun validateAndSnapshot(initialMoments: Collection<ITimeLineMoment>): List<StoredPeriod> {
         require(initialMoments.distinctBy { it.moment }.size == initialMoments.size) {
