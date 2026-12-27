@@ -98,19 +98,20 @@ object Graph {
                 }
             }
             val visited = mutableSetOf(source)
+            val nextNodes = if (order == TraversalOrder.DFS) ArrayList<T>() else null
 
             while (toScan.isNotEmpty()) {
                 val currentNode = toScan.removeFirst()
                 yield(currentNode)
 
                 val neighbors = adjacents(currentNode)
-                when (order) {
-                    TraversalOrder.DFS -> {
-                        val nextNodes = neighbors.filterTo(ArrayList()) { visited.add(it) }
-                        nextNodes.sortDescending()
-                        nextNodes.forEach { toScan.addFirst(it) }
-                    }
-                    TraversalOrder.BFS -> neighbors.forEach { if (visited.add(it)) toScan.addLast(it) }
+                if (nextNodes == null) {
+                    neighbors.forEach { if (visited.add(it)) toScan.addLast(it) }
+                } else {
+                    neighbors.filterTo(nextNodes) { visited.add(it) }
+                    nextNodes.sortDescending()
+                    for (index in nextNodes.indices) toScan.addFirst(nextNodes[index])
+                    nextNodes.clear()
                 }
             }
         }
@@ -136,20 +137,20 @@ object Graph {
             }
         }
         val visited = mutableSetOf(source)
+        val nextNodes = if (order == TraversalOrder.DFS) ArrayList<T>() else null
 
         while (toScan.isNotEmpty()) {
             val current = toScan.removeFirst()
             emit(current)
 
             val neighbors = adjacents(current)
-            when (order) {
-                TraversalOrder.DFS -> {
-                    val nextNodes = ArrayList<T>()
-                    neighbors.collect { if (visited.add(it)) nextNodes.add(it) }
-                    nextNodes.sortDescending()
-                    nextNodes.forEach { toScan.addFirst(it) }
-                }
-                TraversalOrder.BFS -> neighbors.collect { if (visited.add(it)) toScan.addLast(it) }
+            if (nextNodes == null) {
+                neighbors.collect { if (visited.add(it)) toScan.addLast(it) }
+            } else {
+                neighbors.collect { if (visited.add(it)) nextNodes.add(it) }
+                nextNodes.sortDescending()
+                for (index in nextNodes.indices) toScan.addFirst(nextNodes[index])
+                nextNodes.clear()
             }
         }
     }
