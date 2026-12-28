@@ -11,7 +11,7 @@ import io.bluetape4k.logging.trace
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Callable
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.StructuredTaskScope
 import java.util.concurrent.ThreadFactory
@@ -218,7 +218,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
     private class Jdk25AllScope(
         private val delegate: StructuredTaskScope<Any?, Void>,
     ): StructuredTaskScopeAll {
-        private val subtasks = CopyOnWriteArrayList<Jdk25Subtask<*>>()
+        private val subtasks = ConcurrentLinkedQueue<Jdk25Subtask<*>>()
 
         // awaitAllSuccessfulOrThrow()는 subtask 실패 시 join()에서 예외를 직접 던진다.
         // 기존 API 패턴(join().throwIfFailed()) 유지를 위해 예외를 저장했다가 throwIfFailed에서 재발생
@@ -227,7 +227,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         override fun <T> fork(task: () -> T): StructuredSubtask<T> {
             log.trace { "Add sub task..." }
             val subtask = Jdk25Subtask(delegate.fork(Callable { task() }))
-            subtasks += subtask
+            subtasks.add(subtask)
             return subtask
         }
 
@@ -356,12 +356,12 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
     private class Jdk25SupervisedScope<T>(
         private val delegate: StructuredTaskScope<T, Void>,
     ): StructuredTaskScopeSupervised<T> {
-        private val subtasks = CopyOnWriteArrayList<Jdk25Subtask<T>>()
+        private val subtasks = ConcurrentLinkedQueue<Jdk25Subtask<T>>()
 
         override fun fork(task: () -> T): StructuredSubtask<T> {
             log.trace { "Add supervised sub task..." }
             val subtask = Jdk25Subtask(delegate.fork(Callable { task() }))
-            subtasks += subtask
+            subtasks.add(subtask)
             return subtask
         }
 
@@ -375,7 +375,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
             return this
         }
 
-        override fun results(): List<Result<T>> = subtasks.map { subtask ->
+        override fun results(): List<Result<T>> = subtasks.mapTo(ArrayList()) { subtask ->
             when (subtask.state()) {
                 StructuredTaskScope.Subtask.State.SUCCESS ->
                     Result.success(subtask.get())

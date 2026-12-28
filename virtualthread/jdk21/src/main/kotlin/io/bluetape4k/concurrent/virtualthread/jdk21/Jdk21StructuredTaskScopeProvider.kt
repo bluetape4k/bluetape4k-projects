@@ -9,7 +9,7 @@ import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.trace
 import java.util.concurrent.Callable
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.StructuredTaskScope
 import java.util.concurrent.ThreadFactory
 
@@ -191,7 +191,7 @@ class Jdk21StructuredTaskScopeProvider: StructuredTaskScopeProvider {
      *
      * ## 동작/계약
      * - `Jdk21SupervisedTaskScope`는 [StructuredTaskScope]를 직접 상속하고 [StructuredTaskScope.handleComplete]를
-     *   오버라이드하여 성공/실패 결과를 `CopyOnWriteArrayList`에 thread-safe하게 수집합니다.
+     *   오버라이드하여 성공/실패 결과를 `ConcurrentLinkedQueue`에 thread-safe하게 수집합니다.
      * - 실패한 subtask가 있어도 scope를 종료하지 않고 모든 subtask가 완료될 때까지 기다립니다.
      *
      * ```kotlin
@@ -224,7 +224,7 @@ class Jdk21StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         name: String?,
         factory: ThreadFactory,
     ): StructuredTaskScope<T>(name, factory) {
-        private val _results = CopyOnWriteArrayList<Result<T>>()
+        private val _results = ConcurrentLinkedQueue<Result<T>>()
 
         override fun handleComplete(subtask: StructuredTaskScope.Subtask<out T>) {
             when (subtask.state()) {
@@ -234,7 +234,7 @@ class Jdk21StructuredTaskScopeProvider: StructuredTaskScopeProvider {
             }
         }
 
-        fun results(): List<Result<T>> = _results.toList()
+        fun results(): List<Result<T>> = _results.asSequence().toList()
     }
 
     private class Jdk21SupervisedScope<T>(
