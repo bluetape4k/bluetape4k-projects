@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `multicast`, `publish`, `replay` 결과가 끝나면 대기 중인 원본 수집을 취소한다
+  ([#2153](https://github.com/bluetape4k/bluetape4k-projects/issues/2153)).
+
 - `bluetape4k-coroutines`에서 `startCollectOn`과 `onBackpressureDrop`의 생산자가 자체 취소되면 대기 중인 수집자에게 원인을 전파한다
   ([#2152](https://github.com/bluetape4k/bluetape4k-projects/issues/2152)).
 
