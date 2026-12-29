@@ -67,6 +67,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-vertx`에서 RateLimiter 허가를 기다리는 동안 이벤트 루프가 다른 작업을 처리할 수 있도록 수정했다
+  ([#2350](https://github.com/bluetape4k/bluetape4k-projects/issues/2350)).
+
 - `bluetape4k-vertx`의 단건·일괄 SQL 매핑에서 getter가 던진 예외와 취소를 null로 바꾸지 않고
   그대로 전파한다 ([#2489](https://github.com/bluetape4k/bluetape4k-projects/issues/2489)).
 
