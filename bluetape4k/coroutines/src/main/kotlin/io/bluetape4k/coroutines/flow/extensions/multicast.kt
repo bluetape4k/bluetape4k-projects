@@ -4,13 +4,16 @@
 package io.bluetape4k.coroutines.flow.extensions
 
 import io.bluetape4k.coroutines.flow.extensions.subject.SubjectApi
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -18,7 +21,7 @@ import kotlinx.coroutines.launch
  *
  * ## 동작/계약
  * - `subjectSupplier`가 제공한 Subject에 source 값을 전달하고, `transform(subject)` 결과를 최종 방출합니다.
- * - 결과 Flow가 완료되면 source 전달 코루틴을 취소하기 위해 내부 `cancelled` 플래그를 사용합니다.
+ * - 결과 Flow가 종료되면 다음 값을 기다리지 않고 원본 수집을 취소하고 정리합니다.
  * - source 예외는 `subject.emitError`로 전달되고, selector 쪽 예외는 최종 하류로 전파됩니다.
  * - 내부적으로 source 처리/selector 처리 코루틴을 각각 1개씩 실행합니다.
  *
@@ -42,7 +45,7 @@ internal fun <T, R> multicastInternal(
     transform: suspend (Flow<T>) -> Flow<R>,
 ): Flow<R> = flow {
     coroutineScope {
-        val state = MulticastState()
+        val resultDone = CompletableDeferred<Unit>()
         val subject = subjectSupplier()
         val result = transform(subject)
 
@@ -50,10 +53,10 @@ internal fun <T, R> multicastInternal(
 
         launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                result.onCompletion { state.cancelled.value = true }
-                    .collect {
-                        inner.next(it)
-                    }
+                this@coroutineScope.propagateInnerCancellation {
+                    result.onCompletion { resultDone.complete(Unit) }
+                        .collect { inner.next(it) }
+                }
                 inner.complete()
             } catch (e: CancellationException) {
                 throw e
@@ -63,18 +66,17 @@ internal fun <T, R> multicastInternal(
         }
 
         launch(start = CoroutineStart.UNDISPATCHED) {
+            val producer = coroutineContext.job
+            resultDone.invokeOnCompletion { producer.cancel() }
             try {
+                ensureActive()
                 source.collect {
-                    if (state.cancelled.value) {
-                        throw CancellationException()
-                    }
+                    ensureActive()
                     subject.emit(it)
-                    if (state.cancelled.value) {
-                        throw CancellationException()
-                    }
                 }
                 subject.complete()
             } catch (e: CancellationException) {
+                if (!resultDone.isCompleted) this@coroutineScope.cancel(e)
                 throw e
             } catch (e: Throwable) {
                 subject.emitError(e)
@@ -83,8 +85,4 @@ internal fun <T, R> multicastInternal(
 
         inner.drain(this@flow)
     }
-}
-
-private class MulticastState {
-    val cancelled = atomic(false)
 }
