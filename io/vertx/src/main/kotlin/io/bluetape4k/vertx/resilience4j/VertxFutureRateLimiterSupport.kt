@@ -12,6 +12,8 @@ import io.vertx.core.Future
  * // future.result() == "Hello World"
  * ```
  *
+ * 이벤트 루프에서 대기 시간이 설정된 경우 허가는 워커에서 요청하고 공급자는 원래 컨텍스트에서 실행합니다.
+ *
  * @param supplier Vert.x [Future]를 생성하는 함수
  * @return [Future] 객체
  */
@@ -31,6 +33,8 @@ inline fun <T> RateLimiter.executeVertxFuture(
  * // future.result() == "Hello World"
  * ```
  *
+ * 이벤트 루프에서 대기 시간이 설정된 경우 허가는 워커에서 요청하고 공급자는 원래 컨텍스트에서 실행합니다.
+ *
  * @param supplier Vert.x [Future]를 생성하는 함수
  * @return [supplier] 를 [RateLimiter]로 decorate 한 함수
  */
@@ -38,8 +42,10 @@ inline fun <T> RateLimiter.decorateVertxFuture(
     crossinline supplier: () -> Future<T>,
 ): () -> Future<T> = {
     try {
-        RateLimiter.waitForPermission(this, 1)
-        supplier.invoke()
+        withVertxPermission(
+            canWait = !rateLimiterConfig.timeoutDuration.isZero,
+            acquire = { RateLimiter.waitForPermission(this, 1) },
+        ) { supplier.invoke() }
             .onSuccess { Future.succeededFuture(it) }
             .onFailure { Future.failedFuture<T>(it) }
     } catch (e: Throwable) {
