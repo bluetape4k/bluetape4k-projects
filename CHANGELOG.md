@@ -67,6 +67,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-vertx`에서 Bulkhead 허가 대기 중에도 이벤트 루프를 진행하고 공급자 종료 시 허가를 한 번 반환한다
+  ([#2351](https://github.com/bluetape4k/bluetape4k-projects/issues/2351)).
+
 - `bluetape4k-vertx`에서 RateLimiter 허가를 기다리는 동안 이벤트 루프가 다른 작업을 처리할 수 있도록 수정했다
   ([#2350](https://github.com/bluetape4k/bluetape4k-projects/issues/2350)).
 

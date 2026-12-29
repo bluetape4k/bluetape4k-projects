@@ -3,11 +3,15 @@ package io.bluetape4k.vertx.resilience4j
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
+import io.github.resilience4j.bulkhead.Bulkhead
+import io.github.resilience4j.bulkhead.BulkheadFullException
+import io.github.resilience4j.kotlin.bulkhead.BulkheadConfig
 import io.github.resilience4j.kotlin.ratelimiter.RateLimiterConfig
 import io.github.resilience4j.ratelimiter.RateLimiter
 import io.github.resilience4j.ratelimiter.RequestNotPermitted
 import io.vertx.core.Context
 import io.vertx.core.Future
+import io.vertx.core.Promise
 import io.vertx.core.Vertx
 import io.vertx.junit5.VertxTestContext
 import org.junit.jupiter.api.Test
@@ -63,5 +67,79 @@ class VertxPermissionTest: AbstractVertxFutureTest() {
                 }
             })
         }
+    }
+
+    private fun bulkhead() = Bulkhead.of("event-loop", BulkheadConfig {
+        maxConcurrentCalls(1)
+        maxWaitDuration(Duration.ofMillis(250))
+    })
+
+    @Test
+    fun `Bulkhead 포화 시 이벤트 루프가 진행되고 시간 초과 후 허가를 추가하지 않는다`(
+        vertx: Vertx, test: VertxTestContext,
+    ) {
+        val bulkhead = bulkhead()
+        bulkhead.tryAcquirePermission().shouldBeTrue()
+        val context = vertx.orCreateContext
+        context.runOnContext {
+            var progressed = false
+            var calls = 0
+            context.runOnContext { progressed = true }
+            bulkhead.executeVertxFuture { Future.succeededFuture(++calls) }.onComplete { result ->
+                test.verify {
+                    progressed.shouldBeTrue()
+                    (result.cause() is BulkheadFullException).shouldBeTrue()
+                    calls shouldBeEqualTo 0
+                    bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 0
+                    bulkhead.onComplete()
+                    test.completeNow()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `Bulkhead 대기 중 같은 컨텍스트에서 반환한 허가로 공급자를 실행한다`(
+        vertx: Vertx, test: VertxTestContext,
+    ) {
+        val bulkhead = bulkhead()
+        bulkhead.tryAcquirePermission().shouldBeTrue()
+        val context = vertx.orCreateContext
+        context.runOnContext {
+            var calls = 0
+            val result = bulkhead.executeVertxFuture {
+                Vertx.currentContext() shouldBeSameInstanceAs context
+                Context.isOnEventLoopThread().shouldBeTrue()
+                Future.succeededFuture(++calls)
+            }
+            context.runOnContext { bulkhead.onComplete() }
+            result.onComplete(test.succeeding { value ->
+                test.verify {
+                    value shouldBeEqualTo 1
+                    calls shouldBeEqualTo 1
+                    bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 1
+                    test.completeNow()
+                }
+            })
+        }
+    }
+
+    @Test
+    fun `Bulkhead는 동기 예외와 비동기 실패마다 허가를 정확히 한 번 반환한다`() {
+        val bulkhead = bulkhead()
+        var finished = 0
+        bulkhead.eventPublisher.onCallFinished { finished++ }
+        val failure = IllegalStateException("실패")
+        bulkhead.executeVertxFuture<Int> { throw failure }.cause() shouldBeSameInstanceAs failure
+        finished shouldBeEqualTo 1
+        bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 1
+
+        val promise = Promise.promise<Int>()
+        val result = bulkhead.executeVertxFuture { promise.future() }
+        bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 0
+        promise.fail(failure)
+        result.cause() shouldBeSameInstanceAs failure
+        finished shouldBeEqualTo 2
+        bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 1
     }
 }

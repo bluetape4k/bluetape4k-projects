@@ -15,7 +15,11 @@ internal inline fun <T> withVertxPermission(
     return if (context != null) {
         context.executeBlocking({ acquire() }, false).compose { _: Unit? -> supplier() }
     } else {
-        acquire()
+        try {
+            acquire()
+        } catch (failure: Exception) {
+            return Future.failedFuture(failure)
+        }
         supplier()
     }
 }

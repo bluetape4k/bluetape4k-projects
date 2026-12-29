@@ -13,6 +13,8 @@ import io.vertx.core.Future
  * // future.result() == "Hello World"
  * ```
  *
+ * 이벤트 루프에서 대기 시간이 설정된 경우 허가는 워커에서 요청하고 공급자는 원래 컨텍스트에서 실행합니다.
+ *
  * @param supplier Vert.x [Future]를 생성하는 함수
  * @return [Future] 객체
  */
@@ -32,28 +34,36 @@ inline fun <T> Bulkhead.executeVertxFuture(
  * // future.result() == "Hello World"
  * ```
  *
+ * 이벤트 루프에서 대기 시간이 설정된 경우 허가는 워커에서 요청하고 공급자는 원래 컨텍스트에서 실행합니다.
+ *
  * @param supplier Vert.x [Future]를 생성하는 함수
  * @return [supplier] 를 [Bulkhead]로 decorate 한 함수
  */
 inline fun <T> Bulkhead.decorateVertxFuture(
     crossinline supplier: () -> Future<T>,
 ): () -> Future<T> = {
-    if (!tryAcquirePermission()) {
-        Future.failedFuture(BulkheadFullException.createBulkheadFullException(this@decorateVertxFuture))
-    } else {
-        try {
+    withVertxPermission(
+        canWait = !bulkheadConfig.maxWaitDuration.isZero,
+        acquire = {
+            if (!tryAcquirePermission()) {
+                throw BulkheadFullException.createBulkheadFullException(this@decorateVertxFuture)
+            }
+        },
+    ) {
+        val future = try {
             supplier.invoke()
-                .onComplete { ar ->
-                    onComplete()
-                    if (ar.succeeded()) {
-                        Future.succeededFuture(ar.result())
-                    } else {
-                        Future.failedFuture(ar.cause())
-                    }
-                }
-        } catch (e: Exception) {
+        } catch (failure: Throwable) {
             onComplete()
-            Future.failedFuture(e)
+            if (failure !is Exception) throw failure
+            return@withVertxPermission Future.failedFuture(failure)
+        }
+        future.onComplete { ar ->
+            onComplete()
+            if (ar.succeeded()) {
+                Future.succeededFuture(ar.result())
+            } else {
+                Future.failedFuture(ar.cause())
+            }
         }
     }
 }
