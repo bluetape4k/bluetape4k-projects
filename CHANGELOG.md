@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 비교자를 쓰는 `ReceiveChannel.distinctUntilChanged`가 첫 수신 전 실패와 취소를 전파한다
+  ([#2147](https://github.com/bluetape4k/bluetape4k-projects/issues/2147)).
+
 - `bluetape4k-coroutines`에서 채널 변환이 출력 버퍼가 차기 전에 결과 채널을 반환하고 소비 중단 시 입력을 정리한다
   ([#2145](https://github.com/bluetape4k/bluetape4k-projects/issues/2145)).
 

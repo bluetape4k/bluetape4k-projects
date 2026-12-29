@@ -121,7 +121,7 @@ suspend fun <E> ReceiveChannel<E>.distinctUntilChanged(
  * ## 동작/계약
  * - 첫 원소는 항상 전달하고, 이후에는 `equalOperator(received, prev)`가 `false`일 때만 전달합니다.
  * - 원본 채널을 mutate 하지 않고 새 채널을 생성해 반환합니다.
- * - 입력 채널이 비어 있으면 빈 채널을 반환합니다.
+ * - 첫 원소 없이 정상 종료하면 빈 채널을 반환하고 실패 또는 취소되면 해당 원인을 전파합니다.
  *
  * ```kotlin
  * val out = flowOf("A", "a", "B").asChannel().distinctUntilChanged { a, b -> a.equals(b, true) }
@@ -139,6 +139,7 @@ suspend inline fun <E> ReceiveChannel<E>.distinctUntilChanged(
         val producer = this
         val firstResult = self.receiveCatching()
         if (firstResult.isClosed) {
+            firstResult.exceptionOrNull()?.let { throw it }
             return@transformChannel
         }
         var prev: E = firstResult.getOrThrow()
