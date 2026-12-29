@@ -6,7 +6,12 @@ import java.sql.SQLException
 /**
  * JDBC transaction 안에서 [block]을 실행합니다.
  *
- * connection의 `autoCommit`, isolation level, read-only flag는 원래 값으로
+ * `autoCommit=false`이면 호출자가 트랜잭션을 소유합니다. 기존 격리 수준과
+ * [isolationLevel]이 같을 때만 Savepoint를 만들고, 실패 시 해당 지점까지만
+ * 롤백합니다. Savepoint를 지원하지 않으면 블록을 실행하지 않습니다.
+ * 블록은 직접 커밋하거나 연결 상태를 바꾸지 않아야 합니다.
+ *
+ * 직접 시작한 트랜잭션에서는 connection의 `autoCommit`, isolation level, read-only flag는 원래 값으로
  * 각각 복구됩니다. 블록 또는 commit 경로의 [Throwable]은 rollback을 실행한
  * 뒤 변경 없이 다시 던집니다. rollback 또는 복구 실패는 원래 예외에 suppressed
  * 예외로 추가됩니다. rollback이 실패하면 끝나지 않은 transaction이 암묵적으로
@@ -32,6 +37,33 @@ import java.sql.SQLException
  */
 inline fun <T> Connection.withTransaction(
     isolationLevel: Int = Connection.TRANSACTION_READ_COMMITTED,
+    block: (Connection) -> T,
+): T {
+    if (autoCommit) return withOwnedTransaction(isolationLevel, block)
+    if (transactionIsolation != isolationLevel) {
+        throw SQLException("기존 트랜잭션의 격리 수준을 변경할 수 없습니다.")
+    }
+
+    val savepoint = setSavepoint()
+    var primaryFailure: Throwable? = null
+    try {
+        return block(this)
+    } catch (failure: Throwable) {
+        primaryFailure = failure
+        try {
+            rollback(savepoint)
+        } catch (rollbackFailure: Throwable) {
+            failure.addSuppressed(rollbackFailure)
+        }
+        throw failure
+    } finally {
+        restoreConnectionState(primaryFailure) { releaseSavepoint(savepoint) }
+    }
+}
+
+@PublishedApi
+internal inline fun <T> Connection.withOwnedTransaction(
+    isolationLevel: Int,
     block: (Connection) -> T,
 ): T {
     val originalAutoCommit = this.autoCommit
@@ -79,9 +111,8 @@ inline fun <T> Connection.withTransaction(
 /**
  * read-only JDBC transaction 안에서 [block]을 실행합니다.
  *
- * connection의 원래 read-only flag는 [withTransaction]이 복구하므로
- * callers that provide an already read-only connection keep that state after the
- * transaction finishes.
+ * 직접 시작한 트랜잭션은 종료 시 기존 읽기 전용 설정을 복구합니다.
+ * 기존 트랜잭션은 이미 읽기 전용인 경우에만 참여합니다.
  *
  * ```kotlin
  * val users = dataSource.withReadOnlyTransaction { conn ->
@@ -100,9 +131,14 @@ inline fun <T> Connection.withReadOnlyTransaction(
     isolationLevel: Int = Connection.TRANSACTION_READ_COMMITTED,
     block: (Connection) -> T,
 ): T =
-    withTransaction(isolationLevel) { conn ->
-        conn.isReadOnly = true
-        block(conn)
+    if (autoCommit) {
+        withOwnedTransaction(isolationLevel) { conn ->
+            conn.isReadOnly = true
+            block(conn)
+        }
+    } else {
+        if (!isReadOnly) throw SQLException("기존 트랜잭션을 읽기 전용으로 변경할 수 없습니다.")
+        withTransaction(isolationLevel, block)
     }
 
 @PublishedApi

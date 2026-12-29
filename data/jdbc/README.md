@@ -334,7 +334,13 @@ val batchResults = dataSource.executeBatch(
 
 ### 9. Transaction Management
 
-Declarative transaction management:
+`DataSource.withTransaction` commits or rolls back work on the connection it acquires.
+When `autoCommit=false`, `Connection.withTransaction` joins the caller's transaction.
+It releases the savepoint on success and rolls back to it on failure. The caller owns
+the final commit or rollback. The default isolation level is `READ_COMMITTED`. For
+other levels, use `conn.withTransaction(conn.transactionIsolation) { ... }`.
+An isolation mismatch or failure to create a savepoint prevents block execution.
+Nested `withReadOnlyTransaction` requires an already read-only connection.
 
 ```kotlin
 // Basic transaction

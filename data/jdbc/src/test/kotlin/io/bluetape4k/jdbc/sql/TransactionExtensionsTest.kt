@@ -107,17 +107,16 @@ class TransactionExtensionsTest: AbstractJdbcSqlTest() {
     }
 
     @Test
-    fun `withTransaction restores pre existing autoCommit false and isolation state`() {
+    fun `기존 트랜잭션과 격리 수준이 다르면 연결 상태를 변경하기 전에 거부한다`() {
         val recording = RecordingConnection(
             autoCommit = false,
             isolation = Connection.TRANSACTION_SERIALIZABLE,
         )
 
-        recording.connection.withTransaction { conn ->
-            conn.autoCommit.shouldBeFalse()
-            conn.transactionIsolation shouldBeEqualTo Connection.TRANSACTION_READ_COMMITTED
+        assertFailsWith<SQLException> {
+            recording.connection.withTransaction { error("실행 금지") }
         }
-
+        recording.calls.isEmpty().shouldBeTrue()
         recording.autoCommit.shouldBeFalse()
         recording.isolation shouldBeEqualTo Connection.TRANSACTION_SERIALIZABLE
     }
