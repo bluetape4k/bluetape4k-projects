@@ -34,7 +34,6 @@ class GlobalSequencerTest: AbstractSequencerTest() {
 
     /**
      * 매우 빠른 연속 호출에서도 GlobalSequencer가 유일한 ID를 생성하는지 검증합니다.
-     * machineId가 MAX_MACHINE_ID에 도달하면 다음 밀리초를 기다리는 동작을 포함합니다.
      */
     @Test
     fun `global sequencer generates unique ids under high throughput`() {
