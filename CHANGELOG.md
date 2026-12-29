@@ -82,6 +82,11 @@
 
 ### 버그 수정
 
+- `bufferTimeout`과 `windowTimeout`이 첫 원소를 받은 시점부터 최대 대기 시간을 계산한다 (#2013).
+- `bufferUntilChanged`가 null 키 다음에 다른 키가 오면 새 그룹을 시작한다 (#2014).
+- `bufferedSliding`에서 큰 창의 초기 할당과 앞쪽 삭제를 없애고 읽기 전용 스냅샷을 방출한다 (#2004).
+- `pairwise`와 `zipWithNext`가 인접 쌍마다 만들던 임시 목록을 제거했다 (#2018).
+
 - `flowRangeOf`와 별칭이 최댓값까지 방출하고 개수가 0 이하이면 빈 Flow를 반환한다.
   마지막 값이 표현 범위를 넘으면 생성 시 `IllegalArgumentException`을 던진다 (#2156).
 - `charFlowOf`에서 큰 간격으로 이동할 때 문자가 순환하는 문제를 수정했다 (#2157).
