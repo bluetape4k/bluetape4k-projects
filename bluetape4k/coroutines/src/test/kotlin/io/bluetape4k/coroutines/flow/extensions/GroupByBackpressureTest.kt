@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.Test
 
 class GroupByBackpressureTest {
@@ -63,5 +64,21 @@ class GroupByBackpressureTest {
         started.await()
         consumer.await().cancelAndJoin()
         withTimeout(100) { producer.join() }
+    }
+
+    @Test
+    fun `소비자가 준비되거나 양보해도 키별 신호가 중복되거나 유실되지 않는다`() = runTest {
+        for (keys in listOf(1, 8)) {
+            val counts = IntArray(keys)
+            (0 until 10_000).asFlow().groupBy { it % keys }
+                .flatMapMerge { group ->
+                    group.onEach { value ->
+                        value shouldBeEqualTo group.key + keys * counts[group.key]++
+                        if (value % 10 == 0) yield()
+                    }
+                }
+                .collect {}
+            counts.sum() shouldBeEqualTo 10_000
+        }
     }
 }
