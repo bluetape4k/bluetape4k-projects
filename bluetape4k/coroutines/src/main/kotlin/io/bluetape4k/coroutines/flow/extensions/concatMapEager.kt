@@ -1,8 +1,9 @@
 package io.bluetape4k.coroutines.flow.extensions
 
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
@@ -15,7 +16,7 @@ import kotlinx.coroutines.sync.Semaphore
  * - source 요소마다 `transform`을 즉시 실행해 inner 수집 코루틴을 시작합니다.
  * - inner 수집은 동시 실행되지만 출력은 source 순서의 큐를 순차 비우며 방출합니다.
  * - 각 내부 Flow는 최대 64개 값을 보관합니다. 작업 수까지 제한하려면 `concatMapEager(maxConcurrency, bufferCapacity, transform)`을 사용합니다.
- * - source/inner 예외 처리 규칙은 `channelFlow`와 코루틴 취소 규칙을 따릅니다.
+ * - 내부 Flow가 스스로 취소되면 원래 취소 원인을 전파하고 형제 작업도 취소합니다.
  *
  * ```kotlin
  * val out = flowOf(1, 2).concatMapEager { v -> flowOf(v, v * 10) }.toList()
@@ -36,8 +37,7 @@ fun <T: Any, R: Any> Flow<T>.concatMapEager(transform: suspend (T) -> Flow<R>): 
  *   inner producer가 suspend됩니다. `0`은 rendezvous queue입니다.
  * - downstream 방출은 source 순서를 유지합니다. 앞선 inner가 느려도 뒤 inner의
  *   값은 자신의 bounded queue까지만 누적됩니다.
- * - transform/inner 실패는 원래 예외로 전달되고, 모든 child와 permit는
- *   structured cancellation과 `finally`에서 정리됩니다.
+ * - 변환 또는 내부 수집이 실패하거나 취소되면 원인을 전파하고 나머지 수집 작업을 취소합니다.
  *
  * ```kotlin
  * val out = source.concatMapEager(maxConcurrency = 4, bufferCapacity = 8) { load(it) }
@@ -60,7 +60,7 @@ fun <T: Any, R: Any> Flow<T>.concatMapEager(
 
 internal fun <T: Any, R: Any> Flow<T>.concatMapEagerInternal(
     transform: suspend (T) -> Flow<R>,
-): Flow<R> = collectEagerly(null, 64, CoroutineStart.DEFAULT, transform)
+): Flow<R> = collectEagerly(null, EAGER_FLOW_BUFFER_CAPACITY, CoroutineStart.DEFAULT, transform)
 
 internal fun <T: Any, R: Any> Flow<T>.collectEagerly(
     maxConcurrency: Int?,
@@ -73,19 +73,15 @@ internal fun <T: Any, R: Any> Flow<T>.collectEagerly(
     val permits = maxConcurrency?.let { Semaphore(it) }
     launch(start = CoroutineStart.UNDISPATCHED) {
         try {
-            collect { item ->
-                permits?.acquire()
-                val inner = transform(item)
-                val values = Channel<R>(bufferCapacity)
-                pending.send(values)
-                launch(start = start) {
-                    try {
-                        inner.collect { values.send(it) }
-                    } catch (cause: CancellationException) {
-                        values.close(cause)
-                        throw cause
-                    } finally {
-                        values.close()
+            this@channelFlow.propagateInnerCancellation {
+                collect { item ->
+                    ensureActive()
+                    permits?.acquire()
+                    val inner = transform(item)
+                    val values = Channel<R>(bufferCapacity)
+                    pending.send(values)
+                    launch(start = start) {
+                        this@channelFlow.collectInner(inner, values)
                     }
                 }
             }
@@ -97,5 +93,15 @@ internal fun <T: Any, R: Any> Flow<T>.collectEagerly(
         for (value in values) send(value)
         // 수집이 끝나도 출력 순서를 기다리는 채널은 동시성 한도에 포함한다.
         permits?.release()
+    }
+}
+
+private suspend fun <R: Any> CoroutineScope.collectInner(inner: Flow<R>, values: Channel<R>) {
+    try {
+        propagateInnerCancellation {
+            inner.collect { values.send(it) }
+        }
+    } finally {
+        values.close()
     }
 }

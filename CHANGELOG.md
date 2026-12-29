@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 eager concat과 merge가 내부 Flow의 자체 취소 원인을 전파하고 형제 작업을 정리한다
+  ([#2155](https://github.com/bluetape4k/bluetape4k-projects/issues/2155)).
+
 - `bluetape4k-coroutines`에서 그룹 수가 동시 수집 한도를 넘을 때 세 가지 맵 집계 함수가 멈추던 문제를 수정했다
   ([#2012](https://github.com/bluetape4k/bluetape4k-projects/issues/2012)).
 
