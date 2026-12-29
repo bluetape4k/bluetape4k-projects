@@ -142,4 +142,18 @@ class VertxPermissionTest: AbstractVertxFutureTest() {
         finished shouldBeEqualTo 2
         bulkhead.metrics.availableConcurrentCalls shouldBeEqualTo 1
     }
+
+    @Test
+    fun `대기 없는 RateLimiter는 공급자의 결과와 실패 원인을 보존한다`() {
+        val limiter = RateLimiter.of("direct", RateLimiterConfig {
+            limitForPeriod(3)
+            timeoutDuration(Duration.ZERO)
+        })
+        val success = Future.succeededFuture(42)
+        limiter.executeVertxFuture { success } shouldBeSameInstanceAs success
+        val failure = IllegalStateException("실패")
+        val failed = Future.failedFuture<Int>(failure)
+        limiter.executeVertxFuture { failed } shouldBeSameInstanceAs failed
+        limiter.executeVertxFuture<Int> { throw failure }.cause() shouldBeSameInstanceAs failure
+    }
 }

@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-vertx`에서 RateLimiter와 Bulkhead 완료 콜백이 사용하지 않는 Future를 생성하던 코드를 제거했다
+  ([#2353](https://github.com/bluetape4k/bluetape4k-projects/issues/2353)).
+
 - `bluetape4k-vertx`에서 SQL 레코드 프로퍼티를 `ClassValue`로 캐시해 임시 클래스 로더를
   전역 맵에 계속 보관하지 않도록 변경했다 ([#2494](https://github.com/bluetape4k/bluetape4k-projects/issues/2494)).
 

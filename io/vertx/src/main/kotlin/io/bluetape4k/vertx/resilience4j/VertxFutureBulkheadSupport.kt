@@ -57,13 +57,6 @@ inline fun <T> Bulkhead.decorateVertxFuture(
             if (failure !is Exception) throw failure
             return@withVertxPermission Future.failedFuture(failure)
         }
-        future.onComplete { ar ->
-            onComplete()
-            if (ar.succeeded()) {
-                Future.succeededFuture(ar.result())
-            } else {
-                Future.failedFuture(ar.cause())
-            }
-        }
+        future.onComplete { onComplete() }
     }
 }
