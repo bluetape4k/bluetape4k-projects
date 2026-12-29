@@ -166,7 +166,7 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * 오류 종료 상태로 전환합니다.
      *
      * ## 동작/계약
-     * - terminal에 [ex]를 저장하고 대기 중 collector를 깨웁니다.
+     * - 첫 종료 신호만 반영합니다. [ex]가 null이면 정상 종료합니다.
      * - collector는 남은 큐를 소비한 뒤 [ex]를 받습니다.
      * - 이후 재수집은 허용되지 않습니다.
      *
@@ -178,15 +178,16 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param ex 종료 원인 예외입니다.
      */
     override suspend fun emitError(ex: Throwable?) {
-        terminal.value = ex ?: terminated
-        resumable.resume()
+        if (terminal.compareAndSet(null, ex ?: terminated)) {
+            resumable.resume()
+        }
     }
 
     /**
      * 정상 완료 상태로 전환합니다.
      *
      * ## 동작/계약
-     * - terminal을 내부 완료 sentinel로 설정하고 대기 중 collector를 깨웁니다.
+     * - 이미 확정된 종료 원인은 바꾸지 않습니다.
      * - collector는 남은 큐를 소비한 뒤 정상 종료합니다.
      * - 이후 재수집은 허용되지 않습니다.
      *
@@ -196,8 +197,5 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * // collect 결과 == [1]
      * ```
      */
-    override suspend fun complete() {
-        terminal.value = terminated
-        resumable.resume()
-    }
+    override suspend fun complete() = emitError(null)
 }

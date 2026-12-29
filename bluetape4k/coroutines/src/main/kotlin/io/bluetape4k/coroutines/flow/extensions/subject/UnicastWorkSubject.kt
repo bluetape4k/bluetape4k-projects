@@ -119,26 +119,24 @@ class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * 오류 종료 표식을 설정하고 대기 중 collector를 깨웁니다.
      *
      * ## 동작/계약
-     * - `terminal`에 예외를 저장한 뒤 collector 루프를 재개시킵니다.
+     * - 첫 종료 신호만 반영하고 대기 중인 구독자를 깨웁니다.
      * - 큐가 비는 시점에 저장된 예외가 collect 쪽으로 전파됩니다.
-     * - `ex`가 `null`이면 종료 표식이 설정되지 않아 즉시 종료로 이어지지 않습니다.
+     * - [ex]가 null이면 정상 종료합니다.
      *
      * @param ex 종료 시 전파할 예외입니다.
      */
     override suspend fun emitError(ex: Throwable?) {
-        terminal.value = ex ?: terminated
-        resumable.resume()
+        if (terminal.compareAndSet(null, ex ?: terminated)) {
+            resumable.resume()
+        }
     }
 
     /**
      * 정상 종료 표식을 설정하고 대기 중 collector를 깨웁니다.
      *
      * ## 동작/계약
-     * - 내부적으로 `terminal = terminated`를 기록합니다.
+     * - 이미 확정된 종료 원인은 바꾸지 않습니다.
      * - 큐에 남은 값이 모두 소비된 뒤 collect가 정상 종료됩니다.
      */
-    override suspend fun complete() {
-        terminal.value = terminated
-        resumable.resume()
-    }
+    override suspend fun complete() = emitError(null)
 }
