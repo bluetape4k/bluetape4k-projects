@@ -74,7 +74,7 @@ fun flowWithDelay(initialDelayMillis: Long): Flow<Long> = delayedFlow(initialDel
  * 지정한 지연 후 `0L`을 방출하는 기본 구현입니다.
  *
  * ## 동작/계약
- * - [Duration]을 밀리초로 변환해 [delayedFlow](`Long`)에 위임합니다.
+ * - [Duration]을 그대로 전달하므로 1밀리초 미만의 양수도 지연됩니다.
  * - 음수 duration은 `0ms`로 보정됩니다.
  * - 새 cold Flow를 반환합니다.
  *
@@ -84,7 +84,7 @@ fun flowWithDelay(initialDelayMillis: Long): Flow<Long> = delayedFlow(initialDel
  * ```
  * @param delay 지연 시간입니다.
  */
-fun delayedFlow(delay: Duration): Flow<Long> = delayedFlow(delay.inWholeMilliseconds)
+fun delayedFlow(delay: Duration): Flow<Long> = delayedFlow(0L, delay)
 
 /**
  * 지정한 밀리초 지연 후 `0L`을 1건 방출합니다.
@@ -100,10 +100,7 @@ fun delayedFlow(delay: Duration): Flow<Long> = delayedFlow(delay.inWholeMillisec
  * ```
  * @param delayMillis 지연 시간(밀리초)입니다.
  */
-fun delayedFlow(delayMillis: Long): Flow<Long> = flow {
-    delay(delayMillis.coerceAtLeast(0L).milliseconds)
-    emit(0L)
-}
+fun delayedFlow(delayMillis: Long): Flow<Long> = delayedFlow(0L, delayMillis.milliseconds)
 
 /**
  * 지정한 값을 지연 후 1건 방출하는 Flow를 생성합니다.
@@ -143,7 +140,7 @@ fun <T> flowWithDelay(value: T, initialDelayMillis: Long): Flow<T> = delayedFlow
  * 지정한 값을 [Duration] 지연 후 1건 방출합니다.
  *
  * ## 동작/계약
- * - [Duration]을 밀리초로 변환해 [delayedFlow](`value`, `Long`)에 위임합니다.
+ * - [Duration]을 그대로 전달하므로 1밀리초 미만의 양수도 지연됩니다.
  * - 음수 duration은 `0ms`로 보정됩니다.
  * - 새 cold Flow를 반환합니다.
  *
@@ -154,7 +151,10 @@ fun <T> flowWithDelay(value: T, initialDelayMillis: Long): Flow<T> = delayedFlow
  * @param value 지연 후 방출할 값입니다.
  * @param duration 지연 시간입니다.
  */
-fun <T> delayedFlow(value: T, duration: Duration): Flow<T> = delayedFlow(value, duration.inWholeMilliseconds)
+fun <T> delayedFlow(value: T, duration: Duration): Flow<T> = flow {
+    delay(duration)
+    emit(value)
+}
 
 /**
  * 지정한 값을 밀리초 지연 후 1건 방출합니다.
@@ -171,7 +171,4 @@ fun <T> delayedFlow(value: T, duration: Duration): Flow<T> = delayedFlow(value, 
  * @param value 지연 후 방출할 값입니다.
  * @param delayMillis 지연 시간(밀리초)입니다.
  */
-fun <T> delayedFlow(value: T, delayMillis: Long): Flow<T> = flow {
-    delay(delayMillis.coerceAtLeast(0).milliseconds)
-    emit(value)
-}
+fun <T> delayedFlow(value: T, delayMillis: Long): Flow<T> = delayedFlow(value, delayMillis.milliseconds)
