@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ChannelResult
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.consumeEach
@@ -15,13 +16,13 @@ import kotlinx.coroutines.channels.consumeTo
 import kotlinx.coroutines.channels.produce
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 채널이 정상적으로 닫힐 때까지 수신한 원소를 순서대로 최대 [maxSize]개까지 저장합니다.
@@ -262,16 +263,19 @@ suspend fun <E> concat(
 ): ReceiveChannel<E> = first.concatWith(second, context)
 
 /**
- * 지정한 지연 구간에서 마지막 원소만 전달하도록 디바운스 채널을 생성합니다.
+ * 연속 입력의 첫 원소와 마지막 원소를 전달하는 디바운스 채널을 생성합니다.
  *
  * ## 동작/계약
  * - `waitDuration`이 음수면 `require` 검증으로 예외가 발생합니다.
- * - 지연 구간 내에 여러 값이 들어오면 중간 값은 버리고 가장 최신 값만 전달합니다.
+ * - 첫 값은 즉시 전달합니다. 이후 값을 받을 때마다 대기 시간을 갱신합니다.
+ * - 마지막 수신 후 [waitDuration] 동안 새 값이 없으면 대기 중인 최신 값을 한 번 전달합니다.
+ * - 정상 종료 시 대기 중인 값을 즉시 전달하고, 실패 시 대기 중인 값을 버리고 원인을 전파합니다.
+ * - 지연이 0이면 모든 값을 순서대로 전달합니다.
  * - 원본 채널을 소비하고 결과는 새 채널로 반환합니다.
  *
  * ```kotlin
  * val out = flowOf(1, 2, 3).asChannel().debounce(1.seconds)
- * // out == [3]
+ * // out == [1, 3]
  * ```
  * @param waitDuration 디바운스 지연 시간입니다. 0 이상이어야 합니다.
  * @param context 내부 producer를 실행할 코루틴 컨텍스트입니다.
@@ -284,27 +288,23 @@ suspend fun <E> ReceiveChannel<E>.debounce(
     require(!waitDuration.isNegative()) { "waitDuration must be zero or positive value." }
 
     return transformChannel(context) {
-        val producer = this@transformChannel
-        val waitMillis = waitDuration.inWholeMilliseconds
-        var nextTime = 0L
-        self.consumeEach { received ->
-            val currentTime = System.currentTimeMillis()
-            if (currentTime < nextTime) {
-                // 지연시키기
-                delay(minOf(nextTime - currentTime, waitMillis).milliseconds)
-                var mostRecent = received
-                // channel에 요소가 있다면 가장 최신의 요소를 얻기 위해 계속 수신합니다. (중간 요소들은 모두 무시됩니다)
-                while (true) {
-                    val next = self.tryReceive()
-                    next.exceptionOrNull()?.let { throw it }
-                    if (!next.isSuccess) break
-                    mostRecent = next.getOrThrow()
+        for (first in self) {
+            send(first)
+            if (waitDuration == Duration.ZERO) continue
+
+            var pending: ChannelResult<E>? = null
+            while (true) {
+                val next = select<ChannelResult<E>?> {
+                    onTimeout(waitDuration) { null }
+                    self.onReceiveCatching { it }
                 }
-                nextTime += waitMillis
-                producer.send(mostRecent)
-            } else {
-                nextTime = currentTime + waitMillis
-                producer.send(received)
+                if (next == null || next.isClosed) {
+                    next?.exceptionOrNull()?.let { throw it }
+                    pending?.let { send(it.getOrThrow()) }
+                    if (next != null) return@transformChannel
+                    break
+                }
+                pending = next
             }
         }
     }

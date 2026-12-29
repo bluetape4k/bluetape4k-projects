@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 채널 `debounce`가 첫 값을 즉시 전달하고 마지막 수신을 기준으로 대기 시간을 갱신한다
+  ([#2149](https://github.com/bluetape4k/bluetape4k-projects/issues/2149)).
+
 - `bluetape4k-coroutines`에서 채널 `debounce`가 수신 실패와 null을 구분하고 마지막 null을 보존한다
   ([#2148](https://github.com/bluetape4k/bluetape4k-projects/issues/2148)).
 
