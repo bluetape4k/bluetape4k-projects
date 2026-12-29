@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
  * 소비자가 준비되지 않은 동안 들어온 값을 드롭하는 backpressure 전략을 적용합니다.
  *
  * ## 동작/계약
+ * - 생산자가 자체 취소되면 대기 중인 수집자에게 취소 원인을 전파합니다.
  * - 소비자 준비 플래그가 `true`일 때만 값을 슬롯에 저장하고 방출 준비 신호를 보냅니다.
  * - 소비자가 바쁠 때 들어온 값은 버퍼링하지 않고 폐기됩니다.
  * - upstream 예외는 그대로 전파되고, 정상 완료 시 마지막 전달값 이후 종료됩니다.
@@ -34,11 +35,13 @@ internal fun <T> onBackpressureDropInternal(source: Flow<T>): Flow<T> = flow {
 
         launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                source.collect { item ->
-                    if (state.consumerReady.value) {
-                        state.value.lazySet(item)
-                        state.consumerReady.value = false
-                        producerReady.resume()
+                this@coroutineScope.propagateInnerCancellation {
+                    source.collect { item ->
+                        if (state.consumerReady.value) {
+                            state.value.lazySet(item)
+                            state.consumerReady.value = false
+                            producerReady.resume()
+                        }
                     }
                 }
                 state.done.value = true
