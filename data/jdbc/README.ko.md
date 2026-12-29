@@ -336,7 +336,13 @@ val batchResults = dataSource.executeBatch(
 
 ### 9. 트랜잭션 관리
 
-선언적 트랜잭션 관리:
+`DataSource.withTransaction`은 직접 빌린 연결의 작업을 커밋하거나 롤백합니다.
+`Connection.withTransaction`은 `autoCommit=false`이면 기존 트랜잭션에 참여합니다.
+성공하면 Savepoint만 해제하고 실패하면 해당 지점까지만 롤백합니다. 최종 커밋과
+롤백은 호출자 책임입니다. 기본 격리 수준은 `READ_COMMITTED`이므로 기존 수준이
+다르면 `conn.withTransaction(conn.transactionIsolation) { ... }`로 명시하세요.
+격리 수준이 다르거나 Savepoint를 만들 수 없으면 블록 실행 전에 실패합니다.
+중첩 `withReadOnlyTransaction`은 이미 읽기 전용인 연결에서만 사용할 수 있습니다.
 
 ```kotlin
 // 기본 트랜잭션
@@ -360,7 +366,7 @@ dataSource.withTransaction(Connection.TRANSACTION_SERIALIZABLE) { conn ->
     }
 }
 
-// Connection에서 직접 사용
+// 자동 커밋 연결에서 직접 사용
 dataSource.connection.use { conn ->
     conn.withTransaction { connection ->
         connection.executeUpdate("INSERT INTO users (name) VALUES (?)", "Alice")

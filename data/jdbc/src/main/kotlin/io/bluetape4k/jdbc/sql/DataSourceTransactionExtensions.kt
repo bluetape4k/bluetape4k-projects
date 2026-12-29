@@ -28,7 +28,7 @@ inline fun <T> javax.sql.DataSource.withTransaction(
     crossinline block: (Connection) -> T,
 ): T =
     withConnect { conn ->
-        conn.withTransaction(isolationLevel) { block(it) }
+        conn.withOwnedTransaction(isolationLevel) { block(it) }
     }
 
 /**
@@ -52,7 +52,10 @@ inline fun <T> javax.sql.DataSource.withReadOnlyTransaction(
     crossinline block: (Connection) -> T,
 ): T =
     withConnect { conn ->
-        conn.withReadOnlyTransaction(isolationLevel) { block(it) }
+        conn.withOwnedTransaction(isolationLevel) {
+            it.isReadOnly = true
+            block(it)
+        }
     }
 
 /**
