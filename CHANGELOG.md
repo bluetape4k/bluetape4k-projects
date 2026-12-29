@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `takeUntil`이 첫 알림을 받으면 다음 원소를 기다리지 않고 원본 수집을 취소한다
+  ([#2150](https://github.com/bluetape4k/bluetape4k-projects/issues/2150)).
+
 - `bluetape4k-coroutines`에서 `ParallelFlow`의 한 작업이 자체 취소되면 나머지 작업을 취소하고 수집자에게 원인을 전파한다
   ([#2162](https://github.com/bluetape4k/bluetape4k-projects/issues/2162)).
 
