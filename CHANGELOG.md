@@ -64,6 +64,10 @@
 
 ### 버그 수정
 
+- `bluetape4k-tink`의 Lettuce·Redisson 저장소가 활성 버전 정보가 손상되거나 누락됐을 때
+  기존 Keyset 이력을 덮어쓰지 않도록 수정했다
+  ([#2354](https://github.com/bluetape4k/bluetape4k-projects/issues/2354)).
+
 - `bluetape4k-jdbc`의 `Connection.withTransaction`이 수동 커밋 연결에서 외부 작업까지
   확정하지 않도록 Savepoint를 사용한다. 기존 격리 수준과 요청이 다르면 실행 전에 거부한다.
   인라인 함수를 사용하는 Kotlin 호출부는 재컴파일해야 수정이 적용된다

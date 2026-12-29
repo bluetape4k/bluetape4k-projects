@@ -289,6 +289,11 @@ val keysetJson = outputStream.toString()
 
 `bluetape4k-tink`는 versioned keyset 추상화와 Redis 기반 저장소를 제공합니다. 저장되는 keyset JSON에는 key material이 포함되므로 Redis는 보호된 secret storage처럼 운영해야 합니다. 접근 제어, 필요한 경우 TLS, 암호화된 백업, 제한된 진단 로그, retention 정책을 key-management 요구 수준에 맞추세요.
 
+Lettuce와 Redisson은 활성 버전과 Keyset·생성 시각 이력이 모두 없을 때만 버전 1을 만듭니다.
+활성 버전이 올바른 양의 정수가 아니거나, 해당 레코드가 불완전하거나, 다음 버전이 이미 존재하면
+`current()`, `rotate()`, `rotateIfDue()`가 실패합니다. 이 경우 자동 초기화를 시도하지 말고
+백업과 두 이력을 대조해 활성 버전을 확인하세요.
+
 ```kotlin
 import com.google.crypto.tink.aead.AesGcmKeyManager
 import io.bluetape4k.tink.keyset.redis.LettuceVersionedKeysetStore

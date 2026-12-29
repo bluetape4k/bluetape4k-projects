@@ -111,6 +111,36 @@ class LettuceVersionedKeysetStoreTest: AbstractTinkTest() {
     }
 
     @Test
+    fun `활성화 직전에 생성 시각이 등록되면 두 이력과 활성 버전을 변경하지 않는다`() {
+        client.connect(StringCodec.UTF8).use { connection ->
+            val commands = connection.sync()
+            val name = randomName()
+            try {
+                commands.set("$name:lock", "owner", SetArgs().px(30_000))
+                commands.set("$name:active", "1")
+                commands.hset("$name:created-at", "2", "123")
+                LettuceVersionedKeysetStore.persistActivatedIfOwned(
+                    commands = commands,
+                    lockKey = "$name:lock",
+                    keysetsKey = "$name:keysets",
+                    createdAtKey = "$name:created-at",
+                    activeVersionKey = "$name:active",
+                    token = "owner",
+                    lockTtlMillis = 30_000L,
+                    version = "2",
+                    keysetJson = "candidate",
+                    createdAtEpochMillis = "456",
+                ).shouldBeFalse()
+                commands.hget("$name:keysets", "2").shouldBeNull()
+                commands.hget("$name:created-at", "2") shouldBeEqualTo "123"
+                commands.get("$name:active") shouldBeEqualTo "1"
+            } finally {
+                commands.del("$name:lock", "$name:active", "$name:keysets", "$name:created-at")
+            }
+        }
+    }
+
+    @Test
     fun `activation write requires live lock token`() {
         val connection = client.connect(StringCodec.UTF8)
         val commands = connection.sync()
