@@ -40,20 +40,34 @@ fun <T> Flow<T>.sliding(size: Int, partialWindow: Boolean = true): Flow<List<T>>
  */
 fun <T> Flow<T>.bufferedSliding(size: Int): Flow<List<T>> = flow {
     size.requireGt(1, "size")
-    val queue = ArrayList<T>(size)
-
+    var window = SlidingSnapshot<T>()
     this@bufferedSliding.collect { element ->
-        if (queue.size >= size) {
-            queue.removeFirst()
-        }
-        queue.add(element)
-        emit(queue.toList())
+        window = window.append(element, size)
+        emit(window)
     }
 
-    while (queue.isNotEmpty()) {
-        queue.removeFirst()
-        if (queue.isNotEmpty()) {
-            emit(queue.toList())
-        }
+    while (window.size > 1) {
+        window = window.dropFirst()
+        emit(window)
     }
+}
+
+/** 방출한 배열을 읽기 전용으로 유지하고 다음 창을 만들 때 필요한 구간만 한 번 복사한다. */
+private class SlidingSnapshot<T>(
+    private val values: Array<Any?> = emptyArray(),
+): AbstractList<T>(), RandomAccess {
+    override val size: Int get() = values.size
+
+    @Suppress("UNCHECKED_CAST")
+    override fun get(index: Int): T = values[index] as T
+
+    fun append(value: T, capacity: Int): SlidingSnapshot<T> {
+        val start = if (size == capacity) 1 else 0
+        // copyOfRange는 끝 인덱스가 배열 길이보다 크면 마지막 칸을 null로 채운다.
+        val next = java.util.Arrays.copyOfRange(values, start, size + 1)
+        next[next.lastIndex] = value
+        return SlidingSnapshot(next)
+    }
+
+    fun dropFirst(): SlidingSnapshot<T> = SlidingSnapshot(values.copyOfRange(1, size))
 }
