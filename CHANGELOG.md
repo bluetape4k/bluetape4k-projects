@@ -70,6 +70,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 그룹 수가 동시 수집 한도를 넘을 때 세 가지 맵 집계 함수가 멈추던 문제를 수정했다
+  ([#2012](https://github.com/bluetape4k/bluetape4k-projects/issues/2012)).
+
 - `bluetape4k-coroutines`에서 `groupBy`의 5초 제한을 최초 구독에만 적용해 느린 소비자의 값 누락을 방지했다
   ([#2011](https://github.com/bluetape4k/bluetape4k-projects/issues/2011)).
 

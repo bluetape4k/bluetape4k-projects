@@ -9,8 +9,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.AbstractFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.flatMapMerge
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.eclipse.collections.api.multimap.list.ListMultimap
@@ -101,6 +102,14 @@ fun <K: Any, V> GroupedFlow<K, V>.toGroupItems(): Flow<GroupItem<K, V>> = flowFr
     GroupItem(key, values)
 }
 
+// 각 그룹은 원본이 끝나야 완료된다. 수집 슬롯을 제한하면 새 그룹과 원본이 서로 기다리게 된다.
+// 그룹별 자식 코루틴이 결과를 보내고, 대상 컬렉션은 한 곳에서만 갱신한다.
+private fun <K: Any, V> Flow<GroupedFlow<K, V>>.groupItems(): Flow<GroupItem<K, V>> = channelFlow {
+    this@groupItems.collect { group ->
+        launch { send(GroupItem(group.key, group.toFastList())) }
+    }
+}
+
 /**
  * 그룹 Flow를 `Map<K, List<V>>`로 수집합니다.
  *
@@ -108,7 +117,7 @@ fun <K: Any, V> GroupedFlow<K, V>.toGroupItems(): Flow<GroupItem<K, V>> = flowFr
  * - 각 그룹을 `key -> values` 엔트리로 [destination]에 저장합니다.
  * - 같은 키 엔트리는 마지막으로 수집된 그룹 결과로 덮어씁니다.
  * - [destination]을 직접 변경(mutate)한 뒤 같은 인스턴스를 반환합니다.
- * - 그룹 값 크기에 비례해 리스트/맵 할당이 발생합니다.
+ * - 활성 그룹마다 수집 코루틴 하나를 사용하고 전체 값 수에 비례해 결과를 저장합니다.
  *
  * ```kotlin
  * val map = flowRangeOf(1, 10).groupBy { it % 2 }.toMap()
@@ -119,11 +128,7 @@ fun <K: Any, V> GroupedFlow<K, V>.toGroupItems(): Flow<GroupItem<K, V>> = flowFr
 suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toMap(
     destination: MutableMap<K, List<V>> = UnifiedMap<K, List<V>>(),
 ): MutableMap<K, List<V>> {
-    this
-        .flatMapMerge { it.toGroupItems() }
-        .collect { groupItem ->
-            destination[groupItem.key] = groupItem.values
-        }
+    groupItems().collect { destination[it.key] = it.values }
     return destination
 }
 
@@ -143,14 +148,7 @@ suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toMap(
  */
 suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toUnifiedMap(
     destination: MutableMap<K, List<V>> = UnifiedMap<K, List<V>>(),
-): MutableMap<K, List<V>> {
-    this
-        .flatMapMerge { it.toGroupItems() }
-        .collect { groupItem ->
-            destination[groupItem.key] = groupItem.values
-        }
-    return destination
-}
+): MutableMap<K, List<V>> = toMap(destination)
 
 /**
  * 그룹 Flow를 Eclipse Collections [ListMultimap]으로 수집합니다.
@@ -159,7 +157,7 @@ suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toUnifiedMap(
  * - 각 그룹 값을 [destination] 멀티맵에 `putAll`로 추가합니다.
  * - [destination]을 직접 변경(mutate)한 뒤 반환합니다.
  * - 같은 키에 여러 값이 누적되며, 그룹 내부 순서를 유지합니다.
- * - 값 수에 비례한 추가 저장 할당이 발생합니다.
+ * - 활성 그룹마다 수집 코루틴 하나를 사용하고 전체 값 수에 비례해 결과를 저장합니다.
  *
  * ```kotlin
  * val mmap = flowRangeOf(1, 10).groupBy { it % 2 }.toListMultiMap()
@@ -170,11 +168,7 @@ suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toUnifiedMap(
 suspend fun <K: Any, V> Flow<GroupedFlow<K, V>>.toListMultiMap(
     destination: MutableListMultimap<K, V> = Multimaps.mutable.list.with<K, V>(),
 ): ListMultimap<K, V> {
-    this
-        .flatMapMerge { it.toGroupItems() }
-        .collect { groupItem ->
-            destination.putAll(groupItem.key, groupItem.values)
-        }
+    groupItems().collect { destination.putAll(it.key, it.values) }
     return destination
 }
 
