@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `Flow.async`가 수집자와 계산의 수명을 분리하는 외부 `Job`을 거부한다
+  ([#2160](https://github.com/bluetape4k/bluetape4k-projects/issues/2160)).
+
 - `bluetape4k-coroutines`에서 크기 및 시간 제한 `ReplaySubject`가 실제 null 원소를 누락 없이 재생한다
   ([#2504](https://github.com/bluetape4k/bluetape4k-projects/issues/2504)).
 

@@ -3,6 +3,7 @@ package io.bluetape4k.coroutines.flow
 import io.bluetape4k.support.requireZeroOrPositiveNumber
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.AbstractFlow
@@ -79,11 +80,13 @@ internal fun requireFlowBufferCapacity(capacity: Int) {
  * ```
  * @param coroutineContext 요소 계산에 사용할 CoroutineContext입니다.
  * @param block 각 요소를 비동기 계산하는 함수입니다.
+ * @throws IllegalArgumentException 수집자의 취소가 계산에 전파되도록 [Job]이 포함된 컨텍스트는 거부합니다.
  */
 inline fun <T, R> Flow<T>.async(
     coroutineContext: CoroutineContext = EmptyCoroutineContext,
     crossinline block: suspend CoroutineScope.(T) -> R,
 ): AsyncFlow<R> {
+    require(coroutineContext[Job] == null) { "AsyncFlow context must not contain a Job." }
     val deferredFlow: Flow<LazyDeferred<R>> = map { input ->
         LazyDeferred(coroutineContext) { block(input) }
     }
