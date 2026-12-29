@@ -1,13 +1,9 @@
 package io.bluetape4k.coroutines.flow.extensions
 
-import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * 여러 Flow를 동시에 수집해 도착 순서대로 병합합니다.
@@ -16,7 +12,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * - 각 source를 별도 코루틴에서 수집하고, 도착한 값을 공용 큐에 넣어 하류로 방출합니다.
  * - source 간 상대 순서는 보장하지 않지만, 개별 source 내부 순서는 유지됩니다.
  * - 모든 source가 끝나고 큐가 비면 종료됩니다.
- * - 내부 큐(`ConcurrentLinkedQueue`)와 동기화용 `Resumable`을 사용합니다.
+ * - 기본 공유 버퍼는 64개이며 가득 차면 생산자가 대기합니다. 인접한 buffer 연산자는 채널과 결합될 수 있습니다.
  *
  * ```kotlin
  * val result = listOf(flowOf(1, 3), flowOf(2, 4)).merge().toList()
@@ -36,40 +32,10 @@ fun <T: Any> Iterable<Flow<T>>.merge(): Flow<T> = mergeInternal(this.toList())
  */
 fun <T: Any> merge(vararg sources: Flow<T>): Flow<T> = mergeInternal(sources.asList())
 
-internal fun <T: Any> mergeInternal(sources: List<Flow<T>>): Flow<T> = flow {
-    val queue = ConcurrentLinkedQueue<T>()
-    val state = MergeState(sources.size)
-    val ready = Resumable()
-
-    coroutineScope {
-        sources.forEach { source ->
-            launch {
-                try {
-                    source.collect {
-                        queue.offer(it)
-                        ready.resume()
-                    }
-                } finally {
-                    state.done.decrementAndGet()
-                    ready.resume()
-                }
-            }
-        }
-
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val isDone = state.done.value == 0
-            val value = queue.poll()
-
-            when {
-                isDone && value == null -> break
-                value != null -> emit(value)
-                else          -> ready.await()
-            }
+internal fun <T: Any> mergeInternal(sources: List<Flow<T>>): Flow<T> = channelFlow {
+    sources.forEach { source ->
+        launch {
+            source.collect { send(it) }
         }
     }
-}
-
-private class MergeState(size: Int) {
-    val done = atomic(size)
-}
+}.buffer(64)
