@@ -64,6 +64,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-vertx`의 단건·일괄 SQL 매핑에서 getter가 던진 예외와 취소를 null로 바꾸지 않고
+  그대로 전파한다 ([#2489](https://github.com/bluetape4k/bluetape4k-projects/issues/2489)).
+
 - `bluetape4k-vertx`의 `toParameters()`에서 서로 다른 행과 속성이 같은 SQL 파라미터 키를 만들면
   값을 덮어쓰기 전에 `IllegalArgumentException`을 던진다
   ([#2488](https://github.com/bluetape4k/bluetape4k-projects/issues/2488)).
