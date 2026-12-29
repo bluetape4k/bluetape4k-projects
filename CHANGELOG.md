@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-vertx`에서 SQL 레코드 프로퍼티를 `ClassValue`로 캐시해 임시 클래스 로더를
+  전역 맵에 계속 보관하지 않도록 변경했다 ([#2494](https://github.com/bluetape4k/bluetape4k-projects/issues/2494)).
+
 - `2.1.0` 정식 배포 후 다음 minor 개발선을 `2.2.0-SNAPSHOT`으로 열었다.
 - 공통 Jakarta Persistence 관리 버전을 기존 catalog의 `3.2.0`으로 정렬해
   Hibernate가 사용하는 `FindOption`의 클래스 누락을 해소했다.

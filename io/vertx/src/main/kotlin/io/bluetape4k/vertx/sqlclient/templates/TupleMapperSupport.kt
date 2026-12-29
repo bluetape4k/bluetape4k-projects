@@ -2,18 +2,15 @@ package io.bluetape4k.vertx.sqlclient.templates
 
 import io.vertx.sqlclient.templates.TupleMapper
 import java.lang.reflect.InvocationTargetException
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.reflect.KClass
 import kotlin.reflect.KProperty1
 import kotlin.reflect.full.memberProperties
 
-private val recordPropertyCache = ConcurrentHashMap<KClass<*>, List<KProperty1<Any, *>>>()
-
-@Suppress("UNCHECKED_CAST")
-private fun propertiesOf(recordType: KClass<*>): List<KProperty1<Any, *>> =
-    recordPropertyCache.computeIfAbsent(recordType) {
-        it.memberProperties.map { property -> property as KProperty1<Any, *> }
-    }
+// 클래스가 언로드되면 해당 클래스의 프로퍼티 정보도 함께 회수할 수 있다.
+private val recordPropertyCache = object: ClassValue<List<KProperty1<Any, *>>>() {
+    @Suppress("UNCHECKED_CAST")
+    override fun computeValue(type: Class<*>): List<KProperty1<Any, *>> =
+        type.kotlin.memberProperties.toList() as List<KProperty1<Any, *>>
+}
 
 private fun KProperty1<Any, *>.readValue(record: Any): Any? =
     try {
@@ -23,7 +20,7 @@ private fun KProperty1<Any, *>.readValue(record: Any): Any? =
     }
 
 private fun recordToParameterMap(record: Any): Map<String, Any?> {
-    val properties = propertiesOf(record::class)
+    val properties = recordPropertyCache.get(record.javaClass)
     return properties.associate { property ->
         property.name to property.readValue(record)
     }
@@ -81,7 +78,7 @@ fun <T: Any> tupleMapperOfRecord(): TupleMapper<T> =
  */
 fun <T: Any> List<T>.toParameters(): Map<String, Any?> = buildMap {
     this@toParameters.forEachIndexed { index, record ->
-        propertiesOf(record::class).forEach { property ->
+        recordPropertyCache.get(record.javaClass).forEach { property ->
             val key = "${property.name}$index"
             require(!containsKey(key)) { "중복된 SQL 파라미터 키 '$key' (행 인덱스 $index)" }
             put(key, property.readValue(record))
