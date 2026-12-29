@@ -79,38 +79,24 @@ class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param collector 큐에서 꺼낸 값을 받을 collector입니다.
      */
     override suspend fun collectSafely(collector: FlowCollector<T>) {
-        while (true) {
-            val curr = current.value
-            if (curr != null) {
-                error("Only one collector allowed.")
-            }
-            if (current.compareAndSet(curr, collector)) {
-                break
-            }
-        }
-
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val t = terminal.value
-            val v = queue.poll()
-
-            if (t != null && v == null) {
-                current.getAndSet(null)
-                if (t != terminated) {
-                    throw t
+        check(current.compareAndSet(null, collector)) { "Only one collector allowed." }
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val end = terminal.value
+                val value = queue.poll()
+                if (value != null) {
+                    collector.emit(value)
+                } else if (end != null) {
+                    if (end !== terminated) throw end
+                    return
+                } else {
+                    resumable.await()
                 }
-                return
             }
-            if (v != null) {
-                try {
-                    collector.emit(v)
-                } catch (e: Throwable) {
-                    current.getAndSet(null)
-                    throw e
-                }
-            } else {
-                resumable.await()
-            }
+        } finally {
+            // 남은 작업은 다음 구독자가 이어받는다.
+            current.value = null
         }
     }
 

@@ -108,7 +108,7 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * - 이미 collector가 있으면 즉시 `IllegalStateException("Only one collector allowed.")`를 던집니다.
      * - 큐에 쌓인 값을 먼저 emit하고, 값이 없으면 [resumable] 신호를 기다립니다.
      * - terminal이 오류면 큐를 모두 보낸 뒤 해당 오류를 던지고 종료합니다.
-     * - collector emit 중 예외가 나면 종료 sentinel로 전환하고 큐를 비운 뒤 예외를 전파합니다.
+     * - 대기 또는 값 전달 중 취소되면 구독을 종료하고 남은 큐를 비웁니다.
      *
      * ```kotlin
      * val us = UnicastSubject<Int>()
@@ -119,40 +119,24 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param collector 값을 수집할 collector입니다.
      */
     override suspend fun collectSafely(collector: FlowCollector<T>) {
-        while (true) {
-            val curr = current.value
-            if (curr != null) {
-                error("Only one collector allowed.")
-            }
-            if (current.compareAndSet(curr, collector)) {
-                break
-            }
-        }
-
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val t = terminal.value
-            val v = queue.poll()
-
-            // 종료되었거나 요소가 없을 때
-            if (t != null && v == null) {
-                current.getAndSet(terminatedCollector as FlowCollector<T>)
-                if (t != terminated) {
-                    throw t
+        check(current.compareAndSet(null, collector)) { "Only one collector allowed." }
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val end = terminal.value
+                val value = queue.poll()
+                if (value != null) {
+                    collector.emit(value)
+                } else if (end != null) {
+                    if (end !== terminated) throw end
+                    return
+                } else {
+                    resumable.await()
                 }
-                return
             }
-            if (v != null) {
-                try {
-                    collector.emit(v)
-                } catch (e: Throwable) {
-                    current.getAndSet(terminatedCollector as FlowCollector<T>)
-                    queue.clear()
-                    throw e
-                }
-            } else {
-                resumable.await()
-            }
+        } finally {
+            current.value = terminatedCollector
+            queue.clear()
         }
     }
 
@@ -172,12 +156,10 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param value 방출할 값입니다.
      */
     override suspend fun emit(value: T) {
-        if (current.value != terminatedCollector) {
-            queue.offer(value)
-            resumable.resume()
-        } else {
-            queue.clear()
-        }
+        if (collectorCancelled) return
+        queue.offer(value)
+        // 등록 확인과 삽입 사이에 구독자가 취소된 경우에도 값을 남기지 않는다.
+        if (collectorCancelled) queue.clear() else resumable.resume()
     }
 
     /**
