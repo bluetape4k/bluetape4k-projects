@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 채널 `debounce`가 수신 실패와 null을 구분하고 마지막 null을 보존한다
+  ([#2148](https://github.com/bluetape4k/bluetape4k-projects/issues/2148)).
+
 - `bluetape4k-coroutines`에서 비교자를 쓰는 `ReceiveChannel.distinctUntilChanged`가 첫 수신 전 실패와 취소를 전파한다
   ([#2147](https://github.com/bluetape4k/bluetape4k-projects/issues/2147)).
 
