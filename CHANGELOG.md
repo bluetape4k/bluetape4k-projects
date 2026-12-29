@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-coroutines`에서 `groupBy` 소비자가 준비된 경우 대기 코루틴을 생성하지 않고 준비 신호를 바로 소비한다
+  ([#2020](https://github.com/bluetape4k/bluetape4k-projects/issues/2020)).
+
 - `bluetape4k-vertx`에서 RateLimiter와 Bulkhead 완료 콜백이 사용하지 않는 Future를 생성하던 코드를 제거했다
   ([#2353](https://github.com/bluetape4k/bluetape4k-projects/issues/2353)).
 

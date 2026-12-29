@@ -334,7 +334,9 @@ private class FlowGroup<K: Any, V>(
 
     suspend fun next(value: V) {
         if (cancelled.value) return
-        if (once.value) {
+        if (consumerReady.tryAcquireReady()) {
+            currentCoroutineContext().ensureActive()
+        } else if (once.value) {
             consumerReady.await()
         } else {
             // 최초 구독만 제한한다. 활성 소비자가 이전 값을 처리하는 시간에는 제한을 두지 않는다.
@@ -347,18 +349,19 @@ private class FlowGroup<K: Any, V>(
                 return
             }
         }
-        if (cancelled.value) return
+        if (!cancelled.value) publish(value)
+    }
+
+    private fun publish(value: V) {
         this.value = value
-        this.hasValue.value = true
+        hasValue.value = true
         valueReady.resume()
     }
 
     fun tryNext(valueProvider: () -> V): Boolean {
         if (cancelled.value || !consumerReady.tryAcquireReady()) return false
 
-        this.value = valueProvider()
-        this.hasValue.value = true
-        valueReady.resume()
+        publish(valueProvider())
         return true
     }
 
