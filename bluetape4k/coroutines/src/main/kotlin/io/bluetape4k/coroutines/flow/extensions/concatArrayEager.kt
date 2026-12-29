@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.toList
  * 여러 Flow를 eager하게 동시 수집하되 source 순서대로 연결해 방출합니다.
  *
  * ## 동작/계약
- * - 모든 source를 즉시 수집 시작합니다.
+ * - 모든 source를 즉시 수집 시작합니다. 내부 취소는 원인을 전파하고 형제 작업을 취소합니다.
  * - 각 source의 값은 source별 큐에 적재되고, 출력은 source 인덱스 순서대로 소비됩니다.
  * - 앞선 source 큐가 비어 있고 아직 완료되지 않았으면 뒤 source 값이 준비돼도 대기합니다.
  * - 소스별 버퍼는 최대 64개이며 소스 수만큼 수집 작업을 시작합니다.
@@ -45,4 +45,4 @@ fun <T: Any> concatArrayEager(vararg sources: Flow<T>): Flow<T> =
     concatArrayEagerInternal(sources.asList())
 
 internal fun <T: Any> concatArrayEagerInternal(sources: List<Flow<T>>): Flow<T> =
-    sources.asFlow().collectEagerly(null, 64, CoroutineStart.UNDISPATCHED) { it }
+    sources.asFlow().collectEagerly(null, EAGER_FLOW_BUFFER_CAPACITY, CoroutineStart.UNDISPATCHED) { it }

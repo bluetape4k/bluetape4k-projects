@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
  * ## 동작/계약
  * - 각 source를 별도 코루틴에서 수집하고, 도착한 값을 공용 큐에 넣어 하류로 방출합니다.
  * - source 간 상대 순서는 보장하지 않지만, 개별 source 내부 순서는 유지됩니다.
+ * - 내부 Flow가 스스로 취소되면 원인을 전파하고 다른 소스 수집도 취소합니다.
  * - 모든 source가 끝나고 큐가 비면 종료됩니다.
  * - 기본 공유 버퍼는 64개이며 가득 차면 생산자가 대기합니다. 인접한 buffer 연산자는 채널과 결합될 수 있습니다.
  *
@@ -35,7 +36,9 @@ fun <T: Any> merge(vararg sources: Flow<T>): Flow<T> = mergeInternal(sources.asL
 internal fun <T: Any> mergeInternal(sources: List<Flow<T>>): Flow<T> = channelFlow {
     sources.forEach { source ->
         launch {
-            source.collect { send(it) }
+            this@channelFlow.propagateInnerCancellation {
+                source.collect { send(it) }
+            }
         }
     }
-}.buffer(64)
+}.buffer(EAGER_FLOW_BUFFER_CAPACITY)

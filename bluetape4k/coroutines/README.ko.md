@@ -445,6 +445,8 @@ suspend fun traceId(): String? =
 
 inner Flow를 즉시 (eager) 동시 실행하되, **출력은 source 순서**를 유지합니다.
 
+기본 `concatMapEager`와 `concatArrayEager`는 모든 내부 Flow를 미리 시작하고 각각 최대 64개 값을 버퍼링합니다. 작업 수도 제한하려면 `concatMapEager(maxConcurrency = 4, bufferCapacity = 8)`을 사용하세요. 앞선 결과를 기다리는 채널도 4개 한도에 포함됩니다.
+
 ![6. concatMapEager eager 병렬 수집과 순서 보장 방출 다이어그램](../../docs/images/readme-diagrams/bluetape4k-coroutines-sequence-06.png)
 
 ---
@@ -476,6 +478,8 @@ inner Flow를 즉시 (eager) 동시 실행하되, **출력은 source 순서**를
 ### 10. `merge(flows)` — 비순서 병합
 
 여러 Flow를 동시 수집해 도착 순서대로 방출합니다.
+
+기본 공유 버퍼는 64개입니다. 가득 차면 생산자가 대기합니다. 내부 Flow의 자체 취소는 eager concat과 merge 모두 형제 작업을 취소하고 원인을 전달합니다.
 
 ![10. merge (flows) 동시 수집과 도착 순서 병합 다이어그램](../../docs/images/readme-diagrams/bluetape4k-coroutines-sequence-10.png)
 

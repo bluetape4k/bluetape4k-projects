@@ -449,6 +449,8 @@ Runs the transform function on up to `parallelism` elements concurrently. Result
 
 Starts inner Flows eagerly and concurrently, but **emits results in source order**.
 
+Default `concatMapEager` and `concatArrayEager` start all inner flows eagerly and buffer up to 64 values per flow. Use `concatMapEager(maxConcurrency = 4, bufferCapacity = 8)` to cap the number of tasks as well. Channels awaiting ordered output count toward the limit of four.
+
 ![6. concatMapEager { } — Order-Preserving Eager Parallel Collection diagram](../../docs/images/readme-diagrams/bluetape4k-coroutines-sequence-06.png)
 
 ---
@@ -480,6 +482,8 @@ Within a fixed window, emits the first element (leading), last element (trailing
 ### 10. `merge(flows)` — Unordered Merge
 
 Collects multiple Flows concurrently and emits values in arrival order.
+
+The shared buffer holds 64 values by default. Producers suspend when it fills. Both eager concat and merge propagate inner cancellation and cancel sibling collectors.
 
 ![10. merge (flows) — Unordered Merge diagram](../../docs/images/readme-diagrams/bluetape4k-coroutines-sequence-10.png)
 
