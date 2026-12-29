@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-coroutines`에서 `merge`의 공유 버퍼를 기본 64개로 제한해 느린 소비자에게 맞춰 생산을 조절한다
+  ([#2016](https://github.com/bluetape4k/bluetape4k-projects/issues/2016)).
+
 - `bluetape4k-coroutines`에서 제한형 `concatMapEager`가 출력 대기 중인 채널까지 동시성 한도에 포함한다
   ([#2015](https://github.com/bluetape4k/bluetape4k-projects/issues/2015)).
 
