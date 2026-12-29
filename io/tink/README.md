@@ -301,6 +301,11 @@ The return value of `encrypt(String)` is a **standard Base64**-encoded ciphertex
 
 `bluetape4k-tink` provides a versioned keyset abstraction and Redis-backed stores. The stored keyset JSON contains key material, so Redis must be operated as protected secret storage: access control, TLS where applicable, encrypted backups, restricted diagnostics, and retention policies should match your key-management requirements.
 
+Lettuce and Redisson create version 1 only when the active pointer and both histories are empty.
+`current()`, `rotate()`, and `rotateIfDue()` fail if the active version is malformed, its record
+is incomplete, or the next version already exists. Check the pointer against both histories and
+your backup before resuming writes.
+
 ```kotlin
 import com.google.crypto.tink.aead.AesGcmKeyManager
 import io.bluetape4k.tink.keyset.redis.LettuceVersionedKeysetStore

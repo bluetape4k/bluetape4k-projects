@@ -6,7 +6,6 @@ import com.google.crypto.tink.RegistryConfiguration
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.support.requireNotBlank
-import io.bluetape4k.support.requireNotNull
 import io.bluetape4k.tink.keyset.VersionedKeysetHandle
 import io.bluetape4k.tink.keyset.VersionedKeysetStore
 import io.bluetape4k.tink.keyset.keysetHandleOf
@@ -48,23 +47,18 @@ class LettuceVersionedKeysetStore(
         registerTink()
     }
 
-    override fun current(): VersionedKeysetHandle {
-        val activeVersion = commands.get(activeVersionKey)?.toLongOrNull()
-        if (activeVersion != null) {
-            return find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
+    override fun current(): VersionedKeysetHandle =
+        readActive(locked = false) ?: withLock { token ->
+            readActive(locked = true) ?: createAndActivate(1L, token)
         }
 
-        return withLock { token ->
-            val reloadedVersion = commands.get(activeVersionKey)?.toLongOrNull()
-            if (reloadedVersion != null) {
-                find(reloadedVersion).requireNotNull { "Missing keyset for activeVersion=$reloadedVersion" }
-            } else {
-                val initial = newVersionedKeyset(1L)
-                persist(initial, activate = true, lockToken = token)
-                initial
-            }
-        }
-    }
+    private fun readActive(locked: Boolean): VersionedKeysetHandle? =
+        readActiveKeyset(
+            rawVersion = commands.get(activeVersionKey),
+            locked = locked,
+            hasHistory = { commands.hlen(keysetsKey) > 0 || commands.hlen(createdAtKey) > 0 },
+            hasVersion = { commands.hexists(keysetsKey, it) || commands.hexists(createdAtKey, it) },
+        )
 
     override fun find(version: Long): VersionedKeysetHandle? {
         val keysetJson = commands.hget(keysetsKey, version.toString()) ?: return null
@@ -78,67 +72,43 @@ class LettuceVersionedKeysetStore(
 
     override fun rotate(): VersionedKeysetHandle =
         withLock { token ->
-            val nextVersion = (commands.get(activeVersionKey)?.toLongOrNull() ?: 0L) + 1L
-            log.debug { "nextVersion=$nextVersion" }
-            val rotated = newVersionedKeyset(nextVersion)
-            persist(rotated, activate = true, lockToken = token)
-            rotated
+            val version = readActive(locked = true)?.version ?: 0L
+            createAndActivate(Math.incrementExact(version), token)
         }
 
     override fun rotateIfDue(rotationPeriod: Duration): VersionedKeysetHandle {
         require(rotationPeriod > Duration.ZERO) { "rotationPeriod must be positive." }
-
         return withLock { token ->
-            // Due 판단은 lock 안에서 다시 읽는다. 여러 caller가 같은 stale active keyset을 보고
-            // 순차적으로 rotate하는 것을 막아 "한 due window당 한 번"만 회전하게 한다.
-            val activeVersion = commands.get(activeVersionKey)?.toLongOrNull()
-            val current = if (activeVersion != null) {
-                find(activeVersion).requireNotNull { "Missing keyset for activeVersion=$activeVersion" }
-            } else {
-                val initial = newVersionedKeyset(1L)
-                persist(initial, activate = true, lockToken = token)
-                initial
-            }
-            val elapsed = Duration.between(current.createdAt, Instant.now(clock))
-            if (elapsed >= rotationPeriod) {
-                log.debug { "rotate if due for rlotationPeriod=$rotationPeriod, elapsed=$elapsed" }
-                val rotated = newVersionedKeyset(current.version + 1L)
-                persist(rotated, activate = true, lockToken = token)
-                rotated
+            val current = readActive(locked = true) ?: return@withLock createAndActivate(1L, token)
+            if (Duration.between(current.createdAt, Instant.now(clock)) >= rotationPeriod) {
+                createAndActivate(Math.incrementExact(current.version), token)
             } else {
                 current
             }
         }
     }
 
-    private fun newVersionedKeyset(version: Long): VersionedKeysetHandle =
-        VersionedKeysetHandle(
+    private fun createAndActivate(version: Long, token: String): VersionedKeysetHandle {
+        val keyset = VersionedKeysetHandle(
             version = version,
             createdAt = Instant.now(clock),
             keysetHandle = KeysetHandle.generateNew(keyTemplate.toParameters(), RegistryConfiguration.get()),
         )
-
-    private fun persist(keyset: VersionedKeysetHandle, activate: Boolean, lockToken: String?) {
-        // active version은 마지막에 갱신한다. reader가 active=N을 봤다면 keyset/createdAt도 이미 기록된 상태여야 한다.
-        if (activate) {
-            val token = requireNotNull(lockToken) { "lockToken is required to activate a keyset" }
-            val persisted = persistActivatedIfOwned(
-                commands = commands,
-                lockKey = lockKey,
-                keysetsKey = keysetsKey,
-                createdAtKey = createdAtKey,
-                activeVersionKey = activeVersionKey,
-                token = token,
-                lockTtlMillis = LOCK_TTL_MILLIS,
-                version = keyset.version.toString(),
-                keysetJson = keyset.keysetHandle.toJsonKeyset(),
-                createdAtEpochMillis = keyset.createdAt.toEpochMilli().toString(),
-            )
-            check(persisted) { "Lost lock ownership for keyring=$keyringName" }
-        } else {
-            commands.hset(keysetsKey, keyset.version.toString(), keyset.keysetHandle.toJsonKeyset())
-            commands.hset(createdAtKey, keyset.version.toString(), keyset.createdAt.toEpochMilli().toString())
-        }
+        val persisted = persistActivatedIfOwned(
+            commands = commands,
+            lockKey = lockKey,
+            keysetsKey = keysetsKey,
+            createdAtKey = createdAtKey,
+            activeVersionKey = activeVersionKey,
+            token = token,
+            lockTtlMillis = LOCK_TTL_MILLIS,
+            version = keyset.version.toString(),
+            keysetJson = keyset.keysetHandle.toJsonKeyset(),
+            createdAtEpochMillis = keyset.createdAt.toEpochMilli().toString(),
+        )
+        check(persisted) { "Keyset 저장 중 잠금 소유권을 잃었거나 버전이 충돌했습니다." }
+        log.debug { "Keyset 활성 버전 변경 완료. version=$version" }
+        return keyset
     }
 
     private inline fun <T> withLock(action: (String) -> T): T {
@@ -180,6 +150,8 @@ class LettuceVersionedKeysetStore(
 
         private const val PERSIST_ACTIVATED_IF_OWNED_SCRIPT: String =
             "if redis.call('get', KEYS[1]) == ARGV[1] then " +
+                    "if redis.call('hexists', KEYS[2], ARGV[3]) == 1 or " +
+                    "redis.call('hexists', KEYS[3], ARGV[3]) == 1 then return 0 end " +
                     "redis.call('pexpire', KEYS[1], ARGV[2]) " +
                     "redis.call('hset', KEYS[2], ARGV[3], ARGV[4]) " +
                     "redis.call('hset', KEYS[3], ARGV[3], ARGV[5]) " +

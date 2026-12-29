@@ -112,6 +112,8 @@ class RedisLockCleanupContractTest: AbstractTinkTest() {
         every { activeVersionBucket.get() } returns null
         every { lock.tryLock(5.seconds) } returns true
         every { lock.isHeldByCurrentThread } returns true
+        every { keysetsMap.fastPutIfAbsent(any(), any()) } returns true
+        every { createdAtMap.fastPutIfAbsent(any(), any()) } returns true
         every { lock.unlock() } throws cleanupFailure
 
         val store = RedissonVersionedKeysetStore(
