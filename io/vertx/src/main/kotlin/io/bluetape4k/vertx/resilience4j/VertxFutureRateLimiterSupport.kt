@@ -46,8 +46,6 @@ inline fun <T> RateLimiter.decorateVertxFuture(
             canWait = !rateLimiterConfig.timeoutDuration.isZero,
             acquire = { RateLimiter.waitForPermission(this, 1) },
         ) { supplier.invoke() }
-            .onSuccess { Future.succeededFuture(it) }
-            .onFailure { Future.failedFuture<T>(it) }
     } catch (e: Throwable) {
         Future.failedFuture(e)
     }

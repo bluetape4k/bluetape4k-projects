@@ -25,6 +25,8 @@ A unified module for async and Coroutines-based development with Vert.x.
 
 ### Resilience4j Integration (formerly `vertx/resilience4j`)
 
+When a wait is configured, RateLimiter and Bulkhead acquire permissions on the shared worker pool for event-loop calls. The supplier runs on the original Vert.x context. Worker queue time can add to the configured wait.
+
 - Vert.x + Resilience4j Circuit Breaker integration
 - Resilience4j Micrometer metrics integration (optional)
 

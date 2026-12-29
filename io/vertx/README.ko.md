@@ -25,6 +25,8 @@ Vert.x 기반 비동기/Coroutines 개발을 위한 단일 통합 모듈입니�
 
 ### Resilience4j 통합 (구 `vertx/resilience4j`)
 
+RateLimiter와 Bulkhead에 대기 시간이 설정되면 이벤트 루프에서 호출한 허가 요청은 공유 워커 풀에서 실행합니다. 공급자는 원래 Vert.x 컨텍스트에서 실행합니다. 워커 풀의 대기 시간은 허가 대기 시간에 추가될 수 있습니다.
+
 - Vert.x + Resilience4j Circuit Breaker 통합
 - Resilience4j Micrometer 메트릭 연동 (선택적)
 
