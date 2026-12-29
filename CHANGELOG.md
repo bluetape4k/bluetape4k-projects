@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `startCollectOn`과 `onBackpressureDrop`의 생산자가 자체 취소되면 대기 중인 수집자에게 원인을 전파한다
+  ([#2152](https://github.com/bluetape4k/bluetape4k-projects/issues/2152)).
+
 - `bluetape4k-coroutines`에서 `onBackpressureDrop`이 정상 종료 직전에 수락한 마지막 값과 null을 전달한다
   ([#2151](https://github.com/bluetape4k/bluetape4k-projects/issues/2151)).
 
