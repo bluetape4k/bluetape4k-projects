@@ -4,10 +4,13 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeLessOrEqualTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
@@ -69,5 +72,47 @@ class FlowBackpressureTest {
         assertFailsWith<IllegalStateException> {
             merge(flow<Int> { error("실패") }).toList()
         }
+    }
+
+    @Test
+    fun `concatArrayEager는 모든 소스를 시작하고 뒤쪽 값의 적재량을 제한한다`() = runTest {
+        checkEager { sources -> sources.concatFlows() }
+    }
+
+    @Test
+    fun `기본 concatMapEager는 모든 소스를 시작하고 뒤쪽 값의 적재량을 제한한다`() = runTest {
+        checkEager { sources -> sources.asFlow().concatMapEager { it } }
+    }
+
+    private suspend fun TestScope.checkEager(
+        combine: (List<Flow<Int>>) -> Flow<Int>,
+    ) {
+        val gate = CompletableDeferred<Unit>()
+        var produced = 0
+        var started = 0
+        val first = flow {
+            started++
+            gate.await()
+            emit(0)
+        }
+        val later = flow {
+            started++
+            repeat(10_000) {
+                emit(it + 1)
+                produced++
+            }
+        }
+        val last = flow {
+            started++
+            emit(10_001)
+        }
+        val result = async { combine(listOf(first, emptyFlow(), later, last)).toList() }
+        runCurrent()
+        val subscriptions = started
+        val ahead = produced
+        gate.complete(Unit)
+        result.await() shouldBeEqualTo (0..10_001).toList()
+        subscriptions shouldBeEqualTo 3
+        ahead shouldBeLessOrEqualTo 64
     }
 }

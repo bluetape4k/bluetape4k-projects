@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-coroutines`에서 기본 `concatMapEager`와 `concatArrayEager`의 즉시 구독을 유지하고 내부 버퍼를 소스별 64개로 제한한다
+  ([#2017](https://github.com/bluetape4k/bluetape4k-projects/issues/2017)).
+
 - `bluetape4k-coroutines`에서 `merge`의 공유 버퍼를 기본 64개로 제한해 느린 소비자에게 맞춰 생산을 조절한다
   ([#2016](https://github.com/bluetape4k/bluetape4k-projects/issues/2016)).
 
