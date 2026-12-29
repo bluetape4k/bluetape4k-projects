@@ -1,5 +1,6 @@
 package io.bluetape4k.coroutines.flow
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
@@ -15,7 +16,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import kotlin.coroutines.ContinuationInterceptor
-import kotlin.test.assertFailsWith
 
 class AsyncFlowOwnershipTest {
 
