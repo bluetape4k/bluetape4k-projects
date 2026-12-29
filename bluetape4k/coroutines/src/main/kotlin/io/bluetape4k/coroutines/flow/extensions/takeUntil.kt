@@ -1,10 +1,11 @@
 package io.bluetape4k.coroutines.flow.extensions
 
-import io.bluetape4k.coroutines.flow.exceptions.STOP
 import io.bluetape4k.coroutines.flow.exceptions.StopFlowException
-import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -16,7 +17,7 @@ import kotlin.time.Duration
  * ## 동작/계약
  * - `other`가 첫 값을 방출하면 즉시 중단 신호를 보내고 수신 Flow 방출을 종료합니다.
  * - `other`가 아무 값도 없이 종료되면 수신 Flow 전체를 그대로 통과시킵니다.
- * - 내부적으로 notifier 수집용 코루틴 1개를 추가로 실행합니다.
+ * - 알림이 오면 대기 중인 원본도 취소하고 정리가 끝난 후 반환합니다.
  *
  * ```kotlin
  * val source = flowOf(1, 2, 3)
@@ -65,34 +66,24 @@ fun <T> Flow<T>.takeUntil(delayMillis: Long): Flow<T> =
     takeUntilInternal(this, delayedFlow(delayMillis))
 
 internal fun <T> takeUntilInternal(source: Flow<T>, notifier: Flow<Any?>): Flow<T> = flow {
-    coroutineScope {
-        val state = TakeUntilState()
-
-        val job = launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
+    val stop = StopFlowException()
+    try {
+        coroutineScope {
+            val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
                 notifier.collect {
-                    throw STOP
+                    this@coroutineScope.cancel(stop)
+                    throw stop
                 }
-            } catch (e: StopFlowException) {
-                state.gate.value = true
+            }
+            try {
+                source.collect { emit(it) }
+            } finally {
+                watcher.cancel()
             }
         }
-
-        try {
-            source.collect {
-                if (state.gate.value) {
-                    throw STOP
-                }
-                emit(it)
-            }
-        } catch (e: StopFlowException) {
-            // Nothing to do
-        } finally {
-            job.cancel(STOP)
-        }
+    } catch (e: StopFlowException) {
+        // 이 수집의 알림만 정상 종료로 처리하고 외부 취소는 보존한다.
+        currentCoroutineContext().ensureActive()
+        if (e !== stop && e.cause !== stop) throw e
     }
-}
-
-private class TakeUntilState {
-    val gate = atomic(false)
 }
