@@ -1,11 +1,11 @@
 package io.bluetape4k.coroutines.flow.extensions.subject
 
 import io.bluetape4k.coroutines.flow.exceptions.FlowOperationException
-import io.bluetape4k.coroutines.flow.extensions.Resumable
 import io.bluetape4k.coroutines.flow.extensions.ResumableCollector
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.AbstractFlow
@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
  * 지정한 collector 수가 준비될 때까지 producer를 대기시키는 multicast Subject입니다.
  *
  * ## 동작/계약
- * - 생성 시 지정한 collector 수(`expectedCollectorSize`)가 모두 등록되기 전까지 `emit`은 suspend 대기합니다.
+ * - 생성 시 지정한 collector 수(`expectedCollectorSize`)가 모두 등록되거나 종료 신호가 올 때까지 `emit`이 대기합니다.
  * - 기준 수를 한 번 충족한 이후에는 이후 `emit` 호출에서 추가 대기를 하지 않습니다.
  * - collector 등록 대기 이후 `emit`/`complete`/`emitError` 신호는 Subject 단위로 직렬화됩니다.
  * - `emit`된 값은 현재 등록된 collector 전원에게 전달되며, 취소된 collector는 제거됩니다.
@@ -56,7 +56,7 @@ class MulticastSubject<T> private constructor(
     @Suppress("UNCHECKED_CAST")
     private val collectors = atomic(EMPTY as Array<ResumableCollector<T>>)
 
-    private val producer = Resumable()
+    private val collectorsReady = CompletableDeferred<Unit>()
 
     private val signalMutex = Mutex()
 
@@ -89,7 +89,7 @@ class MulticastSubject<T> private constructor(
      * 현재 등록된 collector들에게 값을 multicast 전송합니다.
      *
      * ## 동작/계약
-     * - `remainingCollectors > 0`이면 최소 구독자 수가 채워질 때까지 suspend 대기합니다.
+     * - 최소 구독자 수를 채우기 전에 종료하면 대기 중인 모든 생산자가 값을 보내지 않고 반환합니다.
      * - collector 등록 대기 이후 동시 호출은 Subject 단위로 직렬화해 각 collector의 단일 producer 계약을 보존합니다.
      * - 대기 조건이 풀리면 호출 시점 collector 전원에게 `next(value)`를 호출합니다.
      * - 전달 중 `CancellationException`이 난 collector는 목록에서 제거됩니다.
@@ -97,7 +97,7 @@ class MulticastSubject<T> private constructor(
      * @param value 전송할 값입니다.
      */
     override suspend fun emit(value: T) {
-        awaitCollectors()
+        collectorsReady.await()
         signalMutex.withLock {
             collectors.value.forEach { collector ->
                 try {
@@ -131,6 +131,7 @@ class MulticastSubject<T> private constructor(
 
         terminated = ex
         val colls = collectors.getAndSet(TERMINATED as Array<ResumableCollector<T>>)
+        collectorsReady.complete(Unit)
         notifyTerminalCollectors(colls, { error(ex) }, ex)
     }
 
@@ -152,6 +153,7 @@ class MulticastSubject<T> private constructor(
 
         terminated = DONE
         val colls = collectors.getAndSet(TERMINATED as Array<ResumableCollector<T>>)
+        collectorsReady.complete(Unit)
         notifyTerminalCollectors(colls, { complete() }, null)
     }
 
@@ -223,7 +225,7 @@ class MulticastSubject<T> private constructor(
                 }
                 if (remainingCollectors.compareAndSet(a, a - 1)) {
                     if (a == 1) {
-                        producer.resume()
+                        collectorsReady.complete(Unit)
                     }
                     break
                 }
@@ -234,12 +236,6 @@ class MulticastSubject<T> private constructor(
             if (ex != null && ex != DONE) {
                 throw ex
             }
-        }
-    }
-
-    private suspend fun awaitCollectors() {
-        if (remainingCollectors.value > 0) {
-            producer.await()
         }
     }
 
