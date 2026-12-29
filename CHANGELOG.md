@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `onBackpressureDrop`이 정상 종료 직전에 수락한 마지막 값과 null을 전달한다
+  ([#2151](https://github.com/bluetape4k/bluetape4k-projects/issues/2151)).
+
 - `bluetape4k-coroutines`에서 `takeUntil`이 첫 알림을 받으면 다음 원소를 기다리지 않고 원본 수집을 취소한다
   ([#2150](https://github.com/bluetape4k/bluetape4k-projects/issues/2150)).
 
