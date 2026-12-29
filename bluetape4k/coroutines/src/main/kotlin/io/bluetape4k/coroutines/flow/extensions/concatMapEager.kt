@@ -41,7 +41,7 @@ fun <T: Any, R: Any> Flow<T>.concatMapEager(transform: suspend (T) -> Flow<R>): 
  * inner Flow를 eager하게 수집하되 동시 inner 수와 inner별 출력 queue 용량을 제한합니다.
  *
  * ## 동작/계약
- * - 최대 [maxConcurrency]개의 inner만 동시에 수집합니다.
+ * - 출력 대기 중인 채널을 포함해 최대 [maxConcurrency]개까지 내부 Flow를 시작합니다.
  * - 각 inner는 [bufferCapacity] 용량의 `Channel`을 사용하며, queue가 가득 차면
  *   inner producer가 suspend됩니다. `0`은 rendezvous queue입니다.
  * - downstream 방출은 source 순서를 유지합니다. 앞선 inner가 느려도 뒤 inner의
@@ -167,7 +167,6 @@ private fun <T: Any, R: Any> Flow<T>.concatMapEagerBoundedInternal(
                                 throw cause
                             } finally {
                                 queue.channel.close(failure)
-                                permits.release()
                                 resumeOutput.resume()
                             }
                         }
@@ -200,6 +199,8 @@ private fun <T: Any, R: Any> Flow<T>.concatMapEagerBoundedInternal(
                 }
                 current = null
                 result.exceptionOrNull()?.let { throw it }
+                // 완료된 채널도 순서대로 비운 뒤에만 다음 작업을 허용한다.
+                permits.release()
                 continue
             }
             resumeOutput.await()

@@ -54,6 +54,9 @@
 
 ### 변경
 
+- `bluetape4k-coroutines`에서 제한형 `concatMapEager`가 출력 대기 중인 채널까지 동시성 한도에 포함한다
+  ([#2015](https://github.com/bluetape4k/bluetape4k-projects/issues/2015)).
+
 - `bluetape4k-coroutines`에서 `groupBy` 소비자가 준비된 경우 대기 코루틴을 생성하지 않고 준비 신호를 바로 소비한다
   ([#2020](https://github.com/bluetape4k/bluetape4k-projects/issues/2020)).
 
