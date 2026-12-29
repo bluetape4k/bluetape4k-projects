@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `ParallelFlow`의 한 작업이 자체 취소되면 나머지 작업을 취소하고 수집자에게 원인을 전파한다
+  ([#2162](https://github.com/bluetape4k/bluetape4k-projects/issues/2162)).
+
 - `bluetape4k-coroutines`에서 `AsyncFlow.collect(Channel.CONFLATED)`가 현재 계산 외에는 최신 입력 하나만 보관하고 대체된 입력의 계산을 생략한다
   ([#2161](https://github.com/bluetape4k/bluetape4k-projects/issues/2161)).
 

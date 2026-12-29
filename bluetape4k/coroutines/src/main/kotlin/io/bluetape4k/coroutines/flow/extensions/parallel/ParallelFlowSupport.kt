@@ -36,7 +36,8 @@ fun <T> Flow<T>.parallel(parallelism: Int, runOn: (Int) -> CoroutineDispatcher):
  *
  * ## 동작/계약
  * - 각 rail collector가 준비되는 순서에 따라 값을 순차로 재방출합니다.
- * - rail 중 하나에서 오류가 발생하면 수집 중 예외가 전파됩니다.
+ * - 한 rail이 실패하거나 자체 취소되면 입력과 형제 작업을 취소하고 원인을 수집자에게 전파합니다.
+ *   이미 전달된 값은 회수하지 않으며 부분 결과로 정상 완료하지 않습니다.
  * - 수신 ParallelFlow를 변경하지 않고 새 Flow를 반환합니다.
  *
  * ```kotlin
