@@ -4,7 +4,6 @@ import io.bluetape4k.collections.tryForEach
 import io.bluetape4k.coroutines.flow.exceptions.FlowOperationException
 import io.bluetape4k.support.uninitialized
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.AbstractFlow
@@ -12,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flatMapMerge
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.eclipse.collections.api.multimap.list.ListMultimap
 import org.eclipse.collections.api.multimap.list.MutableListMultimap
@@ -29,6 +28,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * ## 동작/계약
  * - 각 인스턴스는 하나의 [key]와 해당 키에 속한 값 스트림을 나타냅니다.
  * - 구현체(`FlowGroup`) 기준으로 그룹 스트림은 최대 한 번만 수집할 수 있습니다.
+ * - 최초 구독은 5초까지 기다리며 구독 후에는 소비자가 준비될 때까지 생산자를 대기시킵니다.
  * - 그룹 내부 값은 원본 Flow에서 관측된 순서대로 전달됩니다.
  * - 그룹 생성/해제 시점은 업스트림 데이터와 다운스트림 취소 상태에 따라 달라집니다.
  *
@@ -313,50 +313,47 @@ private class FlowGroup<K: Any, V>(
         }
 
         consumerReady.resume()
-
-        while (true) {
-            currentCoroutineContext().ensureActive()
-
-            if (done.value && !hasValue.value) {
-                error?.let { throw it }
-                break
-            }
-
-            if (hasValue.value) {
-                val v = value
-                value = uninitialized()
-                hasValue.value = false
-
-                try {
-                    collector.emit(v)
-                } catch (e: Throwable) {
-                    map.remove(this.key)
-                    cancelled.value = true
-                    consumerReady.resume()
-                    throw e
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                if (done.value && !hasValue.value) {
+                    error?.let { throw it }
+                    break
                 }
-
-                consumerReady.resume()
-                continue
+                if (hasValue.value) {
+                    val v = value
+                    value = uninitialized()
+                    hasValue.value = false
+                    collector.emit(v)
+                    consumerReady.resume()
+                } else {
+                    valueReady.await()
+                }
             }
-
-            valueReady.await()
+        } finally {
+            // emit뿐 아니라 다음 값을 기다리다 취소된 경우에도 생산자를 깨운다.
+            cancelled.value = true
+            map.remove(key, this)
+            consumerReady.resume()
         }
     }
 
     suspend fun next(value: V) {
         if (cancelled.value) return
-
-        try {
-            withTimeout(timeMillis = GROUP_CONSUMER_READY_TIMEOUT_MS) {
+        if (once.value) {
+            consumerReady.await()
+        } else {
+            // 최초 구독만 제한한다. 활성 소비자가 이전 값을 처리하는 시간에는 제한을 두지 않는다.
+            val subscribed = withTimeoutOrNull(GROUP_CONSUMER_READY_TIMEOUT_MS) {
                 consumerReady.await()
+                true
             }
-        } catch (e: TimeoutCancellationException) {
-            // 그룹이 타임아웃 내에 수집되지 않음 — upstream에 전파하지 않고
-            // 해당 그룹만 종료
-            abandon()
-            return
+            if (subscribed == null) {
+                abandon()
+                return
+            }
         }
+        if (cancelled.value) return
         this.value = value
         this.hasValue.value = true
         valueReady.resume()

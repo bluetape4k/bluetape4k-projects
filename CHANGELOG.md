@@ -70,6 +70,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `groupBy`의 5초 제한을 최초 구독에만 적용해 느린 소비자의 값 누락을 방지했다
+  ([#2011](https://github.com/bluetape4k/bluetape4k-projects/issues/2011)).
+
 - `bluetape4k-vertx`에서 Bulkhead 허가 대기 중에도 이벤트 루프를 진행하고 공급자 종료 시 허가를 한 번 반환한다
   ([#2351](https://github.com/bluetape4k/bluetape4k-projects/issues/2351)).
 
