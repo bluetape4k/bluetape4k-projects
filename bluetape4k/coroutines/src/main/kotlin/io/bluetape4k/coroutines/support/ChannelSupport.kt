@@ -295,8 +295,10 @@ suspend fun <E> ReceiveChannel<E>.debounce(
                 var mostRecent = received
                 // channel에 요소가 있다면 가장 최신의 요소를 얻기 위해 계속 수신합니다. (중간 요소들은 모두 무시됩니다)
                 while (true) {
-                    val next = self.tryReceive().getOrNull() ?: break
-                    mostRecent = next
+                    val next = self.tryReceive()
+                    next.exceptionOrNull()?.let { throw it }
+                    if (!next.isSuccess) break
+                    mostRecent = next.getOrThrow()
                 }
                 nextTime += waitMillis
                 producer.send(mostRecent)
