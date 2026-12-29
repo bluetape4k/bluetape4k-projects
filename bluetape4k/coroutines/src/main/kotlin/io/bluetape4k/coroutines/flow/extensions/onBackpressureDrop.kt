@@ -57,11 +57,11 @@ internal fun <T> onBackpressureDropInternal(source: Flow<T>): Flow<T> = flow {
 
             state.error.value?.let { throw it }
 
-            if (state.done.value) {
-                break
+            // 생산자가 준비 플래그를 내렸다면 완료 신호와 함께 도착한 null도 전달한다.
+            if (!state.consumerReady.value) {
+                emit(state.value.getAndSet(uninitialized()))
             }
-
-            emit(state.value.getAndSet(uninitialized()))
+            if (state.done.value) break
         }
     }
 }
