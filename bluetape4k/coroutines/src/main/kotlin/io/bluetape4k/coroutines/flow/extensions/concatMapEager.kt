@@ -1,22 +1,12 @@
 package io.bluetape4k.coroutines.flow.extensions
 
-import io.bluetape4k.logging.KotlinLogging
-import io.bluetape4k.logging.trace
-import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
-import org.slf4j.Logger
-import java.util.concurrent.ConcurrentLinkedQueue
-import kotlin.experimental.ExperimentalTypeInference
-
-private val log: Logger by lazy { KotlinLogging.logger { } }
 
 /**
  * inner Flow를 eager하게 동시 수집하되 결과는 source 순서대로 연결(concat)해 방출합니다.
@@ -24,7 +14,7 @@ private val log: Logger by lazy { KotlinLogging.logger { } }
  * ## 동작/계약
  * - source 요소마다 `transform`을 즉시 실행해 inner 수집 코루틴을 시작합니다.
  * - inner 수집은 동시 실행되지만 출력은 source 순서의 큐를 순차 비우며 방출합니다.
- * - 각 inner는 자체 `ConcurrentLinkedQueue`를 사용해 값을 버퍼링합니다.
+ * - 각 내부 Flow는 최대 64개 값을 보관합니다. 작업 수까지 제한하려면 `concatMapEager(maxConcurrency, bufferCapacity, transform)`을 사용합니다.
  * - source/inner 예외 처리 규칙은 `channelFlow`와 코루틴 취소 규칙을 따릅니다.
  *
  * ```kotlin
@@ -65,158 +55,47 @@ fun <T: Any, R: Any> Flow<T>.concatMapEager(
 ): Flow<R> {
     require(maxConcurrency > 0) { "maxConcurrency must be positive" }
     require(bufferCapacity >= 0) { "bufferCapacity must be non-negative" }
-    return concatMapEagerBoundedInternal(maxConcurrency, bufferCapacity, transform)
+    return collectEagerly(maxConcurrency, bufferCapacity, CoroutineStart.DEFAULT, transform)
 }
 
-@OptIn(ExperimentalTypeInference::class)
 internal fun <T: Any, R: Any> Flow<T>.concatMapEagerInternal(
     transform: suspend (T) -> Flow<R>,
-): Flow<R> = channelFlow {
-    coroutineScope {
-        val resumeOutput = Resumable()
-        val innerQueues = ConcurrentLinkedQueue<ConcatMapEagerInnerQueue<R>>()
-        val state = ConcatMapEagerState()
+): Flow<R> = collectEagerly(null, 64, CoroutineStart.DEFAULT, transform)
 
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                collect { item ->
-                    log.trace { "source item=$item" }
-                    val f = transform(item)
-                    val newQueue = ConcatMapEagerInnerQueue<R>()
-                    innerQueues.offer(newQueue)
-                    resumeOutput.resume()
-                    launch {
-                        try {
-                            f.collect {
-                                log.trace { "mapped item=$it" }
-                                newQueue.queue.offer(it)
-                                resumeOutput.resume()
-                            }
-                        } finally {
-                            newQueue.done.value = true
-                            resumeOutput.resume()
-                        }
-                    }
-                }
-            } finally {
-                state.innerDone.value = true
-                resumeOutput.resume()
-            }
-        }
-
-        var innerQueue: ConcatMapEagerInnerQueue<R>? = null
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            if (innerQueue == null) {
-                val done = state.innerDone.value
-                innerQueue = innerQueues.poll()
-
-                if (done && innerQueue == null) {
-                    break
-                }
-            }
-            if (innerQueue != null) {
-                val done = innerQueue.done.value
-                val value = innerQueue.queue.poll()
-
-                if (done && value == null) {
-                    innerQueue = null
-                    continue
-                }
-                if (value != null) {
-                    send(value)
-                    continue
-                }
-            }
-            resumeOutput.await()
-        }
-    }
-}
-
-private fun <T: Any, R: Any> Flow<T>.concatMapEagerBoundedInternal(
-    maxConcurrency: Int,
+internal fun <T: Any, R: Any> Flow<T>.collectEagerly(
+    maxConcurrency: Int?,
     bufferCapacity: Int,
+    start: CoroutineStart,
     transform: suspend (T) -> Flow<R>,
 ): Flow<R> = channelFlow {
-    coroutineScope {
-        val resumeOutput = Resumable()
-        val innerQueues = ConcurrentLinkedQueue<BoundedConcatMapEagerInnerQueue<R>>()
-        val state = ConcatMapEagerState()
-        val permits = Semaphore(maxConcurrency)
-
-        launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                collect { item ->
-                    permits.acquire()
-                    var releasePermit = true
+    // 기본형은 모든 내부 Flow를 미리 시작하므로 채널 목록의 크기는 제한하지 않는다.
+    val pending = Channel<Channel<R>>(maxConcurrency ?: Channel.UNLIMITED)
+    val permits = maxConcurrency?.let { Semaphore(it) }
+    launch(start = CoroutineStart.UNDISPATCHED) {
+        try {
+            collect { item ->
+                permits?.acquire()
+                val inner = transform(item)
+                val values = Channel<R>(bufferCapacity)
+                pending.send(values)
+                launch(start = start) {
                     try {
-                        val inner = transform(item)
-                        val queue = BoundedConcatMapEagerInnerQueue<R>(bufferCapacity)
-                        innerQueues.offer(queue)
-                        resumeOutput.resume()
-
-                        launch {
-                            var failure: Throwable? = null
-                            try {
-                                inner.collect { value ->
-                                    queue.channel.send(value)
-                                    resumeOutput.resume()
-                                }
-                            } catch (cause: Throwable) {
-                                failure = cause
-                                throw cause
-                            } finally {
-                                queue.channel.close(failure)
-                                resumeOutput.resume()
-                            }
-                        }
-                        releasePermit = false
+                        inner.collect { values.send(it) }
+                    } catch (cause: CancellationException) {
+                        values.close(cause)
+                        throw cause
                     } finally {
-                        if (releasePermit) permits.release()
+                        values.close()
                     }
                 }
-            } finally {
-                state.innerDone.value = true
-                resumeOutput.resume()
             }
-        }
-
-        var current: BoundedConcatMapEagerInnerQueue<R>? = null
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            if (current == null) {
-                val done = state.innerDone.value
-                current = innerQueues.poll()
-                if (done && current == null) break
-            }
-
-            val queue = current
-            if (queue != null) {
-                val result = queue.channel.receiveCatching()
-                if (result.isSuccess) {
-                    send(result.getOrThrow())
-                    continue
-                }
-                current = null
-                result.exceptionOrNull()?.let { throw it }
-                // 완료된 채널도 순서대로 비운 뒤에만 다음 작업을 허용한다.
-                permits.release()
-                continue
-            }
-            resumeOutput.await()
+        } finally {
+            pending.close()
         }
     }
-}
-
-private class ConcatMapEagerInnerQueue<R: Any> {
-    val queue = ConcurrentLinkedQueue<R>()
-    val done = atomic(false)
-}
-
-private class ConcatMapEagerState {
-    val innerDone = atomic(false)
-}
-
-private class BoundedConcatMapEagerInnerQueue<R: Any>(capacity: Int) {
-    val channel = Channel<R>(capacity)
+    for (values in pending) {
+        for (value in values) send(value)
+        // 수집이 끝나도 출력 순서를 기다리는 채널은 동시성 한도에 포함한다.
+        permits?.release()
+    }
 }
