@@ -375,6 +375,17 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
         }
     }
 
+    // 시작 지점은 링크만 보유하고, 실제 노드의 값은 null일 수 있다.
+    private open class Link<N: Any> {
+        private val next = atomic<N?>(null)
+
+        fun get(): N? = next.value
+
+        fun set(node: N) {
+            next.value = node
+        }
+    }
+
     private class SizeBoundReplayBuffer<T>(private val maxSize: Int): Buffer<T> {
 
         private var size: Int = 0
@@ -383,13 +394,13 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
         private val error = atomic<Throwable?>(null)
 
         @Volatile
-        private var head: Node<T>
+        private var head: Link<Node<T>>
 
         @Volatile
-        private var tail: Node<T>
+        private var tail: Link<Node<T>>
 
         init {
-            val h = Node<T>(null)
+            val h = Link<Node<T>>()
             tail = h
             head = h
         }
@@ -420,7 +431,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val d = done.value
-                var index = consumer.node as? Node<T>
+                var index = consumer.node as? Link<Node<T>>
                 if (index == null) {
                     index = head
                     consumer.node = index
@@ -433,9 +444,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
                     return@coroutineScope
                 }
                 if (!empty) {
-                    consumer.consumer.emit(
-                        requireNotNull(next.value) { "SizeBoundReplayBuffer Node.value는 sentinel 노드가 아닌 경우 null이어서는 안 됩니다." }
-                    )
+                    consumer.consumer.emit(next.value)
                     consumer.node = next
                     continue
                 }
@@ -443,15 +452,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
             }
         }
 
-        private class Node<T>(val value: T?) {
-            private val next = atomic<Node<T>?>(null)
-
-            fun get(): Node<T>? = next.value
-
-            fun set(node: Node<T>) {
-                next.value = node
-            }
-        }
+        private class Node<T>(val value: T): Link<Node<T>>()
     }
 
     private class TimeAndSizeBoundReplayBuffer<T>(
@@ -466,13 +467,13 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
         private val error = atomic<Throwable?>(null)
 
         @Volatile
-        private var head: Node<T>
+        private var head: Link<Node<T>>
 
         @Volatile
-        private var tail: Node<T>
+        private var tail: Link<Node<T>>
 
         init {
-            val h = Node<T>(null, 0L)
+            val h = Link<Node<T>>()
             tail = h
             head = h
         }
@@ -516,7 +517,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
             done.value = true
         }
 
-        fun findHead(): Node<T> {
+        fun findHead(): Link<Node<T>> {
             val limit = timeSource(unit) - maxTime
             var h = head
 
@@ -536,7 +537,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val d = done.value
-                var index = consumer.node as? Node<T>
+                var index = consumer.node as? Link<Node<T>>
                 if (index == null) {
                     index = findHead()
                     consumer.node = index
@@ -549,9 +550,7 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
                     return@coroutineScope
                 }
                 if (!empty) {
-                    consumer.consumer.emit(
-                        requireNotNull(next.value) { "TimeAndSizeBoundReplayBuffer Node.value는 sentinel 노드가 아닌 경우 null이어서는 안 됩니다." }
-                    )
+                    consumer.consumer.emit(next.value)
                     consumer.node = next
                     continue
                 }
@@ -559,17 +558,6 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
             }
         }
 
-        private class Node<T>(
-            val value: T?,
-            val timestamp: Long,
-        ) {
-            private val next = atomic<Node<T>?>(null)
-
-            fun get(): Node<T>? = next.value
-
-            fun set(node: Node<T>) {
-                next.value = node
-            }
-        }
+        private class Node<T>(val value: T, val timestamp: Long): Link<Node<T>>()
     }
 }

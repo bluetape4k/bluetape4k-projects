@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 크기 및 시간 제한 `ReplaySubject`가 실제 null 원소를 누락 없이 재생한다
+  ([#2504](https://github.com/bluetape4k/bluetape4k-projects/issues/2504)).
+
 - `bluetape4k-coroutines`에서 `MulticastSubject` 종료 시 최초 구독자 등록을 기다리는 모든 생산자의 대기를 해제한다
   ([#2165](https://github.com/bluetape4k/bluetape4k-projects/issues/2165)).
 
