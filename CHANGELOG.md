@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 두 Unicast 구현이 처음 확정한 완료 또는 오류를 이후 종료 호출이 덮어쓰지 않도록 수정했다
+  ([#2164](https://github.com/bluetape4k/bluetape4k-projects/issues/2164)).
+
 - `bluetape4k-coroutines`에서 대기 중 취소된 Unicast 구독을 해제하고 작업 큐는 다음 구독자에게 인계한다
   ([#2163](https://github.com/bluetape4k/bluetape4k-projects/issues/2163)).
 
