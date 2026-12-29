@@ -82,6 +82,11 @@
 
 ### 버그 수정
 
+- `flowRangeOf`와 별칭이 최댓값까지 방출하고 개수가 0 이하이면 빈 Flow를 반환한다.
+  마지막 값이 표현 범위를 넘으면 생성 시 `IllegalArgumentException`을 던진다 (#2156).
+- `charFlowOf`에서 큰 간격으로 이동할 때 문자가 순환하는 문제를 수정했다 (#2157).
+- `delayedFlow`와 별칭이 1밀리초 미만의 양수 지연을 무시하지 않도록 수정했다 (#2158).
+
 - `bluetape4k-coroutines`에서 채널 `debounce`가 첫 값을 즉시 전달하고 마지막 수신을 기준으로 대기 시간을 갱신한다
   ([#2149](https://github.com/bluetape4k/bluetape4k-projects/issues/2149)).
 
