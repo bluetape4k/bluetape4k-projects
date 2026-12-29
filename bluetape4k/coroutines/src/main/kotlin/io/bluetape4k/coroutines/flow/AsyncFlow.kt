@@ -6,11 +6,13 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.AbstractFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -130,7 +132,9 @@ inline fun <T, R> AsyncFlow<T>.map(
  * ## 동작/계약
  * - `capacity`는 `Channel.BUFFERED`, `Channel.CONFLATED` 또는 0 이상이어야 합니다.
  * - 조건을 만족하지 않으면 `IllegalArgumentException`이 발생합니다.
- * - 내부적으로 deferredFlow를 buffer한 뒤 각 값을 await하여 [collector]에 전달합니다.
+ * - `Channel.CONFLATED`는 현재 계산과 전달을 끝낼 때까지 최신 입력 하나만 대기시킵니다.
+ *   대체된 입력의 계산과 map은 실행하지 않으며, 이미 시작한 계산은 새 입력 때문에 취소하지 않습니다.
+ * - 그 외에는 먼저 시작한 계산을 버퍼에 넣고 입력 순서대로 기다립니다.
  * - `collector`를 생략하면 값을 소비만 하고 버립니다.
  *
  * ```kotlin
@@ -146,6 +150,14 @@ suspend fun <T> AsyncFlow<T>.collect(
     collector: FlowCollector<T> = NoopCollector,
 ) {
     requireFlowBufferCapacity(capacity)
+    if (capacity == Channel.CONFLATED) {
+        deferredFlow.conflate().collect { lazy ->
+            val result = coroutineScope { lazy.start(this).await() }
+            collector.emit(result)
+        }
+        return
+    }
+
     channelFlow<Deferred<T>> {
         deferredFlow.collect { lazy ->
             send(lazy.start(this))

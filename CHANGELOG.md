@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `AsyncFlow.collect(Channel.CONFLATED)`가 현재 계산 외에는 최신 입력 하나만 보관하고 대체된 입력의 계산을 생략한다
+  ([#2161](https://github.com/bluetape4k/bluetape4k-projects/issues/2161)).
+
 - `bluetape4k-coroutines`에서 `Flow.async`가 수집자와 계산의 수명을 분리하는 외부 `Job`을 거부한다
   ([#2160](https://github.com/bluetape4k/bluetape4k-projects/issues/2160)).
 
