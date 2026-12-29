@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flow
  *
  * ## 동작/계약
  * - 연속 구간의 `groupSelector` 결과가 같으면 같은 버퍼에 누적하고, 키가 바뀌는 시점에 이전 버퍼를 방출합니다.
+ * - null도 하나의 그룹 키로 취급합니다.
  * - 빈 upstream이면 아무 것도 방출하지 않습니다.
  * - 마지막 누적 버퍼는 collect 종료 시 1회 방출됩니다.
  * - 구간 전환마다 `toList()` 복사본을 만들어 방출합니다.
@@ -21,26 +22,18 @@ import kotlinx.coroutines.flow.flow
  * @param groupSelector 요소의 그룹 키를 계산하는 함수입니다.
  */
 fun <T, K> Flow<T>.bufferUntilChanged(groupSelector: (T) -> K): Flow<List<T>> = flow {
-    val self = this@bufferUntilChanged
     val elements = mutableListOf<T>()
     var prevGroup: K? = null
 
-    self.collect { element ->
+    this@bufferUntilChanged.collect { element ->
         val currentGroup = groupSelector(element)
-        prevGroup = prevGroup ?: currentGroup
-
-        if (prevGroup == currentGroup) {
-            elements.add(element)
-        } else {
+        if (elements.isNotEmpty() && prevGroup != currentGroup) {
             emit(elements.toList())
             elements.clear()
-            elements.add(element)
-            prevGroup = currentGroup
         }
+        if (elements.isEmpty()) prevGroup = currentGroup
+        elements.add(element)
     }
 
-    if (elements.isNotEmpty()) {
-        emit(elements.toList())
-        elements.clear()
-    }
+    if (elements.isNotEmpty()) emit(elements.toList())
 }
