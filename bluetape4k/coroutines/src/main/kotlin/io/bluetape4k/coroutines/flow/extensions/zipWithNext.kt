@@ -22,6 +22,7 @@ fun <T> Flow<T>.zipWithNext(): Flow<Pair<T, T>> = pairwise()
  *
  * ## 동작/계약
  * - 내부적으로 [pairwise] 변환 버전에 위임합니다.
+ * - 변환 결과가 null인 쌍은 방출하지 않습니다.
  * - 요소가 2개 미만이면 transform은 호출되지 않습니다.
  *
  * ```kotlin
