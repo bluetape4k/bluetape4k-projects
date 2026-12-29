@@ -9,6 +9,16 @@ import org.junit.jupiter.api.Test
 class ProgressionFlowTest {
 
     @Test
+    fun `큰 step은 문자 범위를 순환하지 않는다`() = runTest {
+        for (step in listOf(65535, 65536, 65537, Int.MAX_VALUE)) {
+            charFlowOf('A', 'D', step).toList() shouldBeEqualTo listOf('A')
+        }
+        charFlowOf(Char.MIN_VALUE, Char.MAX_VALUE, 65535).toList() shouldBeEqualTo
+            listOf(Char.MIN_VALUE, Char.MAX_VALUE)
+        assertFailsWith<IllegalArgumentException> { charFlowOf('A', 'D', 0).toList() }
+    }
+
+    @Test
     fun `progression flow는 step이 양수여야 한다`() = runTest {
         assertFailsWith<IllegalArgumentException> {
             intFlowOf(1, 3, 0).toList()

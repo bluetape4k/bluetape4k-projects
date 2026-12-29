@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.flow
  * ## 동작/계약
  * - `start <= endInclusive`, `step > 0`를 만족하지 않으면 `IllegalArgumentException`을 던집니다.
  * - `start`부터 `step` 간격으로 증가하며 `endInclusive` 이하 값만 방출합니다.
- * - Char overflow로 값이 되감기면 무한 루프를 방지하고 즉시 종료합니다.
+ * - 남은 거리보다 step이 크면 다음 문자로 이동하지 않고 종료합니다.
  *
  * ```kotlin
  * val out = charFlowOf('a', 'e', 2).toList()
@@ -25,12 +25,10 @@ fun charFlowOf(start: Char, endInclusive: Char, step: Int = 1): Flow<Char> = flo
     start.requireLe(endInclusive, "start")
     step.requirePositiveNumber("step")
     var current = start
-    while (current <= endInclusive) {
+    while (true) {
         emit(current)
-        // Overflow로 값이 되감기면 무한 루프가 될 수 있으므로 종료합니다.
-        val next = current + step
-        if (next <= current) break
-        current = next
+        if (step > endInclusive - current) break
+        current += step
     }
 }
 
