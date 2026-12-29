@@ -4,7 +4,6 @@ import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -12,7 +11,7 @@ import kotlinx.coroutines.launch
  *
  * ## 동작/계약
  * - 현재 inner 수집이 끝나기 전까지 들어오는 새 값은 `transform`이 호출되지 않고 드롭됩니다.
- * - 내부적으로 `map(transform).flattenFirst()`에 위임합니다.
+ * - 실행할 입력을 결정한 뒤 [transform]을 호출하며, 변환 실패는 수집자에게 전파합니다.
  * - 드롭 전략이므로 동시 burst 입력에서 일부 값은 의도적으로 누락됩니다.
  *
  * ```kotlin
@@ -22,8 +21,22 @@ import kotlinx.coroutines.launch
  *
  * @param transform 값을 inner Flow로 변환하는 함수입니다.
  */
-fun <T, R> Flow<T>.flatMapFirst(transform: suspend (value: T) -> Flow<R>): Flow<R> =
-    map(transform).flattenFirst()
+fun <T, R> Flow<T>.flatMapFirst(transform: suspend (value: T) -> Flow<R>): Flow<R> = channelFlow {
+    val state = FlatMapFirstState()
+
+    collect { value ->
+        if (state.busy.compareAndSet(false, true)) {
+            val inner = transform(value)
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    inner.collect { send(it) }
+                } finally {
+                    state.busy.value = false
+                }
+            }
+        }
+    }
+}
 
 /**
  * [flatMapFirst]의 별칭입니다.
@@ -58,21 +71,7 @@ fun <T> Flow<Flow<T>>.exhaustAll(): Flow<T> = flattenFirst()
  * // 두 번째 inner는 첫 inner 실행 중이면 드롭될 수 있다.
  * ```
  */
-fun <T> Flow<Flow<T>>.flattenFirst(): Flow<T> = channelFlow {
-    val state = FlatMapFirstState()
-
-    collect { inner ->
-        if (state.busy.compareAndSet(false, true)) {
-            launch(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    inner.collect { send(it) }
-                } finally {
-                    state.busy.value = false
-                }
-            }
-        }
-    }
-}
+fun <T> Flow<Flow<T>>.flattenFirst(): Flow<T> = flatMapFirst { it }
 
 private class FlatMapFirstState {
     val busy = atomic(false)

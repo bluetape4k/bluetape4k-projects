@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 `flatMapFirst`, `flatMapDrop`, `exhaustMap`이 처리하지 않을 입력의 변환 함수 호출을 생략한다
+  ([#2154](https://github.com/bluetape4k/bluetape4k-projects/issues/2154)).
+
 - `bluetape4k-coroutines`에서 `multicast`, `publish`, `replay` 결과가 끝나면 대기 중인 원본 수집을 취소한다
   ([#2153](https://github.com/bluetape4k/bluetape4k-projects/issues/2153)).
 
