@@ -6,16 +6,13 @@ import io.bluetape4k.idgenerators.snowflake.SnowflakeId
 import io.bluetape4k.idgenerators.snowflake.makeId
 import io.bluetape4k.logging.KLogging
 import java.util.concurrent.locks.ReentrantLock
+import java.util.function.LongSupplier
 import kotlin.concurrent.withLock
 
 /**
- * MachineId 구분 없이 Sequence를 생성합니다.
- *
- * 같은 Timestamp 에서 발급할 수 있는 sequence 값이 [MAX_SEQUENCE] 값을 초과하면,
- * Machine Id를 증가시키고, MachineId 가 [MAX_MACHINE_ID] 보다 커지면
- * 시스템 시각이 lastTimestamp보다 커지기를 기다렸다가 machineId와 sequence를 reset한 값을 제공합니다.
- *
- * MAX_MACHINE_ID * MAX_SEQUENCE 값보더 더 많은 sequence를 생성하려면 최대 1 msec가 소요됩니다.
+ * 순번이 소진되면 다음 머신 번호를 사용합니다. 한 논리 밀리초의 모든 조합을
+ * 사용하면 시스템 시각을 기다리지 않고 논리 시각을 1ms 전진시킵니다.
+ * 시계가 역행하거나 발급량이 많으면 ID 시각이 실제 시각보다 앞설 수 있습니다.
  *
  * ```kotlin
  * val sequencer = GlobalSequencer()
@@ -27,7 +24,13 @@ import kotlin.concurrent.withLock
  */
 class GlobalSequencer: Sequencer, SnowflakeValueSequencer {
 
-    companion object: KLogging()
+    companion object: KLogging() {
+        @JvmSynthetic
+        internal fun withClock(clock: LongSupplier): GlobalSequencer =
+            GlobalSequencer().apply { this.clock = clock }
+    }
+
+    private var clock = LongSupplier(System::currentTimeMillis)
 
     @Volatile
     private var lastTimestamp: Long = -1L
@@ -39,21 +42,7 @@ class GlobalSequencer: Sequencer, SnowflakeValueSequencer {
 
     private val lock = ReentrantLock()
 
-    /**
-     * 현재의 Timestamp와 순 증가되는 sequence 값을 제공합니다.
-     *
-     * 같은 Timestamp 에서 발급할 수 있는 sequence 값이 [MAX_SEQUENCE] 값을 초과하면,
-     * Machine Id를 증가시키고, MachineId 가 [MAX_MACHINE_ID] 보다 커지면
-     * 시스템 시각이 lastTimestamp보다 커지기를 기다렸다가 machineId와 sequence를 reset한 값을 제공합니다.
-     *
-     * MAX_MACHINE_ID * MAX_SEQUENCE 값보더 더 많은 sequence를 생성하려면 최대 1 msec가 소요됩니다.
-     *
-     * ```kotlin
-     * val sequencer = GlobalSequencer()
-     * val sid: SnowflakeId = sequencer.nextSequence()
-     * // sid.value > 0L
-     * ```
-     */
+    /** 시계가 역행하면 마지막 논리 시각에서 발급을 이어갑니다. */
     override fun nextSequence(): SnowflakeId =
         lock.withLock {
             nextSequenceInternal()
@@ -85,27 +74,23 @@ class GlobalSequencer: Sequencer, SnowflakeValueSequencer {
     }
 
     private fun updateState() {
-        var currentTimestamp = System.currentTimeMillis()
-
-        if (currentTimestamp == lastTimestamp) {
-            sequence++
-            if (sequence >= MAX_SEQUENCE) {
-                machineId++
-                // machineId 가 MAX_MACHINE_ID 값보다 크거나 같다면, 다음 milliseconds까지 기다립니다.
-                if (machineId >= MAX_MACHINE_ID) {
-                    while (currentTimestamp == lastTimestamp) {
-                        currentTimestamp = System.currentTimeMillis()
-                    }
-                    machineId = 0
-                    lastTimestamp = currentTimestamp
-                }
+        val now = clock.asLong
+        when {
+            now > lastTimestamp -> {
+                lastTimestamp = now
+                machineId = 0
                 sequence = 0
             }
-        } else {
-            // Reset sequence and machine id
-            sequence = 0
-            machineId = 0
-            lastTimestamp = currentTimestamp
+            sequence < MAX_SEQUENCE - 1 -> sequence++
+            machineId < MAX_MACHINE_ID - 1 -> {
+                machineId++
+                sequence = 0
+            }
+            else -> {
+                lastTimestamp++
+                machineId = 0
+                sequence = 0
+            }
         }
     }
 }

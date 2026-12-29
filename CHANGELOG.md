@@ -64,6 +64,10 @@
 
 ### 버그 수정
 
+- `bluetape4k-idgenerators`의 Snowflake 생성기가 시계 역행 시 이전 ID를 다시 발급하지 않도록
+  마지막 발급 시각을 유지한다. 조합이 소진되면 논리 시각을 1ms 전진시키므로 ID 시각이
+  실제 시각보다 앞설 수 있다 ([#2363](https://github.com/bluetape4k/bluetape4k-projects/issues/2363)).
+
 - `bluetape4k-tink`의 Lettuce·Redisson 저장소가 활성 버전 정보가 손상되거나 누락됐을 때
   기존 Keyset 이력을 덮어쓰지 않도록 수정했다
   ([#2354](https://github.com/bluetape4k/bluetape4k-projects/issues/2354)).

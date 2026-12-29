@@ -172,15 +172,12 @@ abstract class AbstractSnowflakeTest {
         val snowflakeId1 = snowflake.parse(id1)
         val snowflakeId2 = snowflake.parse(id2)
 
-        // 의도적 tick 경계 지연: Default/GlobalSequencer가 System.currentTimeMillis()를 직접 읽고
-        // 주입 가능한 clock을 노출하지 않으므로 sequencer timestamp 계약 검증에서만 유지합니다.
-        Thread.sleep(1L)
-
         val id3 = snowflake.nextId()
         val snowflakeId3 = snowflake.parse(id3)
 
         snowflakeId2.timestamp shouldBeGreaterOrEqualTo snowflakeId1.timestamp
-        snowflakeId3.timestamp shouldBeGreaterThan snowflakeId2.timestamp
+        snowflakeId3.timestamp shouldBeGreaterOrEqualTo snowflakeId2.timestamp
+        snowflakeId3.value shouldBeGreaterThan snowflakeId2.value
 
         snowflakeId1.value shouldBeEqualTo id1
         snowflakeId2.value shouldBeEqualTo id2
@@ -210,9 +207,6 @@ abstract class AbstractSnowflakeTest {
     fun `parse snowflake id as string`() {
         val id1 = snowflake.nextIdAsString()
         val id2 = snowflake.nextIdAsString()
-        // 의도적 tick 경계 지연: Default/GlobalSequencer가 System.currentTimeMillis()를 직접 읽고
-        // 주입 가능한 clock을 노출하지 않으므로 sequencer timestamp 계약 검증에서만 유지합니다.
-        Thread.sleep(1L)
         val id3 = snowflake.nextIdAsString()
         val id4 = snowflake.nextIdAsString()
 
@@ -234,10 +228,11 @@ abstract class AbstractSnowflakeTest {
         snowflakeId1.value shouldBeEqualTo id1.parseAsLong()
 
         snowflakeId2.timestamp shouldBeGreaterOrEqualTo snowflakeId1.timestamp
-        snowflakeId3.timestamp shouldBeGreaterThan snowflakeId2.timestamp
+        snowflakeId3.timestamp shouldBeGreaterOrEqualTo snowflakeId2.timestamp
+        snowflakeId3.value shouldBeGreaterThan snowflakeId2.value
 
         snowflakeId4.timestamp shouldBeGreaterOrEqualTo snowflakeId3.timestamp
-        snowflakeId4.timestamp shouldBeGreaterThan snowflakeId2.timestamp
+        snowflakeId4.value shouldBeGreaterThan snowflakeId3.value
     }
 
     @RepeatedTest(REPEAT_SIZE)

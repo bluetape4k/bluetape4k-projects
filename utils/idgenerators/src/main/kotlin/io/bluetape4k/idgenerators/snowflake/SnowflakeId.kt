@@ -16,7 +16,7 @@ import java.io.Serializable
  * // snowflakeId.sequence >= 0
  * ```
  *
- * @property timestamp  생성한 시각의 Timestamp (밀리초)
+ * @property timestamp  발급에 사용한 논리 시각(밀리초). 시계 역행이나 순번 소진 시 실제 시각보다 앞설 수 있습니다.
  * @property machineId  머신 ID
  * @property sequence   시퀀스 값
  */

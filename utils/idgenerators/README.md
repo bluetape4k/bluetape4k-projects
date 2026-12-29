@@ -59,6 +59,12 @@ Pick the right algorithm for your use case:
 
 ### Snowflake (Twitter-style)
 
+Each generator continues from its last timestamp if the clock moves backwards.
+After 4,096 IDs per machine for Default or 4,194,304 IDs across all machine slots for Global,
+the logical clock advances by 1 ms without waiting. ID timestamps can lead wall time.
+Record event time separately when accuracy matters. State is local to one instance and
+does not prevent duplicates across restarts or generators sharing a machine ID.
+
 ```kotlin
 // Use Snowflakers singletons directly
 val id1: Long = Snowflakers.Default.nextId()
