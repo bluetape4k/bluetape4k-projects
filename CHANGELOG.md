@@ -64,6 +64,10 @@
 
 ### 버그 수정
 
+- `bluetape4k-vertx`의 `toParameters()`에서 서로 다른 행과 속성이 같은 SQL 파라미터 키를 만들면
+  값을 덮어쓰기 전에 `IllegalArgumentException`을 던진다
+  ([#2488](https://github.com/bluetape4k/bluetape4k-projects/issues/2488)).
+
 - `bluetape4k-idgenerators`의 Snowflake 생성기가 시계 역행 시 이전 ID를 다시 발급하지 않도록
   마지막 발급 시각을 유지한다. 조합이 소진되면 논리 시각을 1ms 전진시키므로 ID 시각이
   실제 시각보다 앞설 수 있다 ([#2363](https://github.com/bluetape4k/bluetape4k-projects/issues/2363)).

@@ -120,6 +120,10 @@ class MainVerticle : CoroutineVerticle() {
 
 ### SQL Client (Coroutines)
 
+일괄 SQL의 `toParameters()`는 속성 이름에 0부터 시작하는 행 번호를 붙입니다.
+0번 행의 `id1`과 10번 행의 `id`는 모두 `id10`이므로 기존 값이 null이어도
+`IllegalArgumentException`이 발생합니다. 충돌하는 속성명을 바꾸거나 배치를 나누세요.
+
 ```kotlin
 import io.vertx.sqlclient.Pool
 import io.vertx.kotlin.coroutines.await

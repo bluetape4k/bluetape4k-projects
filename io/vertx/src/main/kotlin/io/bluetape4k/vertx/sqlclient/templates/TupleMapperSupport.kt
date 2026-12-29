@@ -62,16 +62,19 @@ fun <T: Any> tupleMapperOfRecord(): TupleMapper<T> =
  * ```
  *
  * 각 레코드의 프로퍼티 이름 뒤에 레코드 인덱스를 붙여 키를 만듭니다.
- * 예: `id0`, `name0`, `id1`, `name1`.
+ * 예를 들어 0번 행의 `id1`과 10번 행의 `id`는 모두 `id10`이 됩니다.
+ * 이 경우 값을 덮어쓰지 않고 SQL 실행 전에 변환을 중단합니다.
  *
  * @param T 레코드 타입
- * @return SQL Template 실행 파라미터 맵
+ * @return 레코드 순서대로 구성한 SQL Template 실행 파라미터 맵
+ * @throws IllegalArgumentException 서로 다른 프로퍼티와 행 번호가 같은 키를 생성하는 경우
  */
-fun <T: Any> List<T>.toParameters(): Map<String, Any?> {
-    return this.flatMapIndexed { index, record ->
-        val properties = propertiesOf(record::class)
-        properties.map { property ->
-            "${property.name}$index" to runCatching { property.get(record) }.getOrNull()
+fun <T: Any> List<T>.toParameters(): Map<String, Any?> = buildMap {
+    this@toParameters.forEachIndexed { index, record ->
+        propertiesOf(record::class).forEach { property ->
+            val key = "${property.name}$index"
+            require(!containsKey(key)) { "중복된 SQL 파라미터 키 '$key' (행 인덱스 $index)" }
+            put(key, runCatching { property.get(record) }.getOrNull())
         }
-    }.toMap()
+    }
 }

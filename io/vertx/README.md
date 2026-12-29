@@ -120,6 +120,10 @@ class MainVerticle : CoroutineVerticle() {
 
 ### SQL Client (Coroutines)
 
+For batch SQL, `toParameters()` appends a zero-based row index to each property name.
+Row 0’s `id1` and row 10’s `id` both produce `id10`. This raises `IllegalArgumentException`
+even if the first value is null. Rename conflicting properties or split the batch.
+
 ```kotlin
 import io.vertx.sqlclient.Pool
 import io.vertx.kotlin.coroutines.await
