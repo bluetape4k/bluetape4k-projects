@@ -3,9 +3,13 @@ package io.bluetape4k.coroutines.support
 import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.trace
 import io.bluetape4k.support.requireZeroOrPositiveNumber
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.channels.consumeTo
 import kotlinx.coroutines.channels.produce
@@ -13,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration
@@ -46,12 +51,40 @@ suspend fun <E> ReceiveChannel<E>.consumeToListBounded(maxSize: Int): List<E> {
     return result
 }
 
+/** 호출자의 자식으로 변환을 실행하고, 시작 전 취소를 포함해 모든 입력을 정리한다. */
+@PublishedApi
+internal suspend fun <E> ReceiveChannel<E>.transformChannel(
+    context: CoroutineContext,
+    other: ReceiveChannel<E>? = null,
+    block: suspend SendChannel<E>.() -> Unit,
+): ReceiveChannel<E> {
+    val output = Channel<E>(Channel.BUFFERED)
+    val worker = CoroutineScope(currentCoroutineContext()).launch(context.minusKey(Job)) {
+        try {
+            output.block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            output.close(e)
+        }
+    }
+    output.invokeOnClose { cause ->
+        if (cause is CancellationException) worker.cancel(cause)
+    }
+    worker.invokeOnCompletion { cause ->
+        output.close(cause)
+        this@transformChannel.cancel()
+        other?.cancel()
+    }
+    return output
+}
+
 /**
  * 연속 중복 값을 제거한 `ReceiveChannel`을 생성합니다.
  *
  * ## 동작/계약
  * - 인접한 두 값이 `!=` 비교에서 같은 경우 뒤 값을 건너뜁니다.
- * - 원본 채널을 mutate 하지 않고, `produce`로 새 채널을 반환합니다.
+ * - 결과 채널을 먼저 반환합니다. 소비를 중단하면 결과 채널을 취소해 원본도 정리하세요.
  * - 첫 값이 `null`이어도 정상적으로 첫 항목으로 전달됩니다.
  *
  * ```kotlin
@@ -62,9 +95,9 @@ suspend fun <E> ReceiveChannel<E>.consumeToListBounded(maxSize: Int): List<E> {
  */
 suspend fun <E> ReceiveChannel<E>.distinctUntilChanged(
     context: CoroutineContext = Dispatchers.Default,
-): ReceiveChannel<E> = coroutineScope {
+): ReceiveChannel<E> {
     val self = this@distinctUntilChanged
-    produce(context, Channel.BUFFERED) {
+    return transformChannel(context) {
         val producer = this
         var hasPrev = false
         var prev: E? = null
@@ -79,7 +112,6 @@ suspend fun <E> ReceiveChannel<E>.distinctUntilChanged(
                 hasPrev = true
             }
         }
-        producer.close()
     }
 }
 
@@ -101,14 +133,13 @@ suspend fun <E> ReceiveChannel<E>.distinctUntilChanged(
 suspend inline fun <E> ReceiveChannel<E>.distinctUntilChanged(
     context: CoroutineContext = Dispatchers.Default,
     crossinline equalOperator: suspend (E, E) -> Boolean,
-): ReceiveChannel<E> = coroutineScope {
+): ReceiveChannel<E> {
     val self = this@distinctUntilChanged
-    produce(context, Channel.BUFFERED) {
+    return transformChannel(context) {
         val producer = this
         val firstResult = self.receiveCatching()
         if (firstResult.isClosed) {
-            producer.close()
-            return@produce
+            return@transformChannel
         }
         var prev: E = firstResult.getOrThrow()
         producer.send(prev)
@@ -121,7 +152,6 @@ suspend inline fun <E> ReceiveChannel<E>.distinctUntilChanged(
                 prev = received
             }
         }
-        producer.close()
     }
 }
 
@@ -201,8 +231,8 @@ suspend inline fun <E> ReceiveChannel<E>.reduce(
 suspend fun <E> ReceiveChannel<E>.concatWith(
     other: ReceiveChannel<E>,
     context: CoroutineContext = Dispatchers.Default,
-): ReceiveChannel<E> = coroutineScope {
-    produce(context, Channel.BUFFERED) {
+): ReceiveChannel<E> {
+    return transformChannel(context, other) {
         consumeEach { send(it) }
         other.consumeEach { send(it) }
     }
@@ -248,12 +278,12 @@ suspend fun <E> concat(
 suspend fun <E> ReceiveChannel<E>.debounce(
     waitDuration: Duration,
     context: CoroutineContext = EmptyCoroutineContext,
-): ReceiveChannel<E> = coroutineScope {
+): ReceiveChannel<E> {
     val self = this@debounce
     require(!waitDuration.isNegative()) { "waitDuration must be zero or positive value." }
 
-    produce(context, Channel.BUFFERED) {
-        val producer = this@produce
+    return transformChannel(context) {
+        val producer = this@transformChannel
         val waitMillis = waitDuration.inWholeMilliseconds
         var nextTime = 0L
         self.consumeEach { received ->
@@ -274,6 +304,5 @@ suspend fun <E> ReceiveChannel<E>.debounce(
                 producer.send(received)
             }
         }
-        producer.close()
     }
 }

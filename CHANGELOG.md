@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 채널 변환이 출력 버퍼가 차기 전에 결과 채널을 반환하고 소비 중단 시 입력을 정리한다
+  ([#2145](https://github.com/bluetape4k/bluetape4k-projects/issues/2145)).
+
 - `bluetape4k-coroutines`에서 유한 `Flow.repeat`가 빈 원본을 반복할 때도 취소 후 다음 수집과 지연 함수 실행을 중단한다
   ([#2159](https://github.com/bluetape4k/bluetape4k-projects/issues/2159)).
 
