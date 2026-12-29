@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -18,6 +19,57 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class BufferTimeoutTest: AbstractFlowTest() {
+
+    @Test
+    fun `연속 수신은 첫 원소 기준 마감을 연장하지 않고 긴 공백에는 빈 묶음이 없다`() = runTest {
+        val source = flow {
+            emit(1)
+            delay(60)
+            emit(2)
+            delay(60)
+            emit(3)
+            delay(500)
+            emit(4)
+        }
+        val buffers = source.bufferTimeout(10, 100.milliseconds)
+        val windows = source.windowTimeout(10, 100.milliseconds).map { it.toList() }
+        for (batches in listOf(buffers, windows)) {
+            val start = testScheduler.currentTime
+            batches.map { (testScheduler.currentTime - start) to it }.toList() shouldBeEqualTo listOf(
+                100L to listOf(1, 2), 220L to listOf(3), 620L to listOf(4),
+            )
+        }
+    }
+
+    @Test
+    fun `개수로 닫힌 묶음의 타이머가 다음 묶음을 닫지 않는다`() = runTest {
+        val source = flow {
+            emit(1)
+            delay(50)
+            emit(2)
+            delay(10)
+            emit(3)
+            delay(300)
+        }
+        source.bufferTimeout(2, 100.milliseconds).map { testScheduler.currentTime to it }.toList() shouldBeEqualTo
+            listOf(50L to listOf(1, 2), 160L to listOf(3))
+    }
+
+    @Test
+    fun `개수로 방출한 직후 수집을 중단하면 생산자와 타이머가 남지 않는다`() = runTest {
+        var cancelled = false
+        flow {
+            try {
+                emit(1)
+                emit(2)
+                awaitCancellation()
+            } finally {
+                cancelled = true
+            }
+        }.windowTimeout(2, 1.hours).take(1).collect()
+        cancelled.shouldBeTrue()
+        testScheduler.currentTime shouldBeEqualTo 0L
+    }
 
     @Test
     fun `count boundary closes buffer before timeout`() = runTest {

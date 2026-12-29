@@ -1,14 +1,15 @@
 package io.bluetape4k.coroutines.flow.extensions
 
-import kotlinx.coroutines.channels.onFailure
-import kotlinx.coroutines.channels.onSuccess
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.ChannelResult
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.produceIn
-import kotlinx.coroutines.selects.onTimeout
-import kotlinx.coroutines.selects.whileSelect
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.supervisorScope
 import kotlin.time.Duration
 
@@ -65,36 +66,36 @@ private fun <T> Flow<T>.countOrTimeout(maxSize: Int, timeout: Duration): Flow<Li
     supervisorScope {
         val input = this@countOrTimeout.produceIn(this)
         try {
-            var current = ArrayList<T>(minOf(maxSize, DEFAULT_BUFFER_TIMEOUT_CAPACITY))
-
-            whileSelect {
-                input.onReceiveCatching { result ->
-                    result
-                        .onSuccess { value ->
-                            current += value
-                            if (current.size == maxSize) {
-                                emit(current)
-                                current = ArrayList(minOf(maxSize, DEFAULT_BUFFER_TIMEOUT_CAPACITY))
-                            }
-                        }
-                        .onFailure { cause ->
-                            cause?.let { throw it }
-                            if (current.isNotEmpty()) {
-                                emit(current)
-                                current = ArrayList(minOf(maxSize, DEFAULT_BUFFER_TIMEOUT_CAPACITY))
-                            }
-                        }
-                        .isSuccess
+            while (true) {
+                val first = input.receiveCatching()
+                if (first.isClosed) {
+                    first.exceptionOrNull()?.let { throw it }
+                    break
                 }
-                if (current.isNotEmpty()) {
-                    onTimeout(timeout) {
-                        emit(current)
-                        current = ArrayList(minOf(maxSize, DEFAULT_BUFFER_TIMEOUT_CAPACITY))
-                        true
+
+                val batch = ArrayList<T>(minOf(maxSize, DEFAULT_BUFFER_TIMEOUT_CAPACITY))
+                batch.add(first.getOrThrow())
+                if (maxSize > 1) {
+                    // 첫 수신 직후 한 번만 예약하고, 동시 준비 시 수신을 우선한다.
+                    val deadline = async(start = CoroutineStart.UNDISPATCHED) { delay(timeout) }
+                    try {
+                        do {
+                            val next = select<ChannelResult<T>?> {
+                                input.onReceiveCatching { it }
+                                deadline.onAwait { null }
+                            }
+                            if (next == null || next.isClosed) {
+                                next?.exceptionOrNull()?.let { throw it }
+                                break
+                            }
+                            batch.add(next.getOrThrow())
+                        } while (batch.size < maxSize && !deadline.isCompleted)
+                    } finally {
+                        deadline.cancel()
                     }
                 }
+                emit(batch)
             }
-            if (current.isNotEmpty()) emit(current)
         } finally {
             input.cancel()
         }
