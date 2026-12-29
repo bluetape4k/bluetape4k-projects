@@ -1,6 +1,7 @@
 package io.bluetape4k.vertx.sqlclient.templates
 
 import io.vertx.sqlclient.templates.TupleMapper
+import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.KProperty1
@@ -14,16 +15,24 @@ private fun propertiesOf(recordType: KClass<*>): List<KProperty1<Any, *>> =
         it.memberProperties.map { property -> property as KProperty1<Any, *> }
     }
 
+private fun KProperty1<Any, *>.readValue(record: Any): Any? =
+    try {
+        get(record)
+    } catch (failure: InvocationTargetException) {
+        throw failure.targetException ?: failure
+    }
+
 private fun recordToParameterMap(record: Any): Map<String, Any?> {
     val properties = propertiesOf(record::class)
     return properties.associate { property ->
-        property.name to runCatching { property.get(record) }.getOrNull()
+        property.name to property.readValue(record)
     }
 }
 
 /**
  * Vert.x SQL Client Templates 사용 시, 레코드의 프로퍼티를 SQL 파라미터 맵으로 매핑하는 [TupleMapper]를 생성합니다.
  *
+ * 실제 null 값은 유지하며 getter가 던진 예외는 호출자에게 전파합니다.
  * 성능 최적화를 위해 레코드 타입별 리플렉션 결과([kotlin.reflect.KProperty])를 캐시합니다.
  *
  * ```kotlin
@@ -64,6 +73,7 @@ fun <T: Any> tupleMapperOfRecord(): TupleMapper<T> =
  * 각 레코드의 프로퍼티 이름 뒤에 레코드 인덱스를 붙여 키를 만듭니다.
  * 예를 들어 0번 행의 `id1`과 10번 행의 `id`는 모두 `id10`이 됩니다.
  * 이 경우 값을 덮어쓰지 않고 SQL 실행 전에 변환을 중단합니다.
+ * 실제 null 값은 유지하며 getter가 던진 예외는 호출자에게 전파합니다.
  *
  * @param T 레코드 타입
  * @return 레코드 순서대로 구성한 SQL Template 실행 파라미터 맵
@@ -74,7 +84,7 @@ fun <T: Any> List<T>.toParameters(): Map<String, Any?> = buildMap {
         propertiesOf(record::class).forEach { property ->
             val key = "${property.name}$index"
             require(!containsKey(key)) { "중복된 SQL 파라미터 키 '$key' (행 인덱스 $index)" }
-            put(key, runCatching { property.get(record) }.getOrNull())
+            put(key, property.readValue(record))
         }
     }
 }

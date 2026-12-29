@@ -5,9 +5,11 @@ import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.support.asBoolean
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CancellationException
 
 class TupleMapperSupportTest {
 
@@ -76,5 +78,38 @@ class TupleMapperSupportTest {
         tuple.getLong(0) shouldBeEqualTo 7L
         tuple.getString(1) shouldBeEqualTo "bob"
         tuple.getBoolean(2).shouldBeTrue()
+    }
+
+    class FailingRecord(failure: RuntimeException) {
+        val amount: Int by lazy { throw failure }
+    }
+
+    @Test
+    fun `단건과 일괄 매핑에서 실제 null은 유지한다`() {
+        val user = UserRecord(1, null, true)
+        val tuple = tupleMapperOfRecord<UserRecord>().map({ "name" }, 1, user)
+        tuple.getValue(0).shouldBeNull()
+        val params = listOf(user).toParameters()
+        params.containsKey("name0").shouldBeTrue()
+        params["name0"].shouldBeNull()
+    }
+
+    @Test
+    fun `단건 매핑은 getter 실패와 취소 원본을 전파한다`() {
+        val mapper = tupleMapperOfRecord<FailingRecord>()
+        for (failure in listOf(IllegalStateException("조회 실패"), CancellationException("취소"))) {
+            assertFailsWith<RuntimeException> {
+                mapper.map({ "amount" }, 1, FailingRecord(failure))
+            } shouldBeSameInstanceAs failure
+        }
+    }
+
+    @Test
+    fun `일괄 매핑은 getter 실패와 취소 원본을 전파한다`() {
+        for (failure in listOf(IllegalStateException("조회 실패"), CancellationException("취소"))) {
+            assertFailsWith<RuntimeException> {
+                listOf(FailingRecord(failure)).toParameters()
+            } shouldBeSameInstanceAs failure
+        }
     }
 }
