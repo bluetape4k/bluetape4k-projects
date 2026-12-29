@@ -183,9 +183,12 @@ private fun <T> repeatAtMostCount(
     count: Int,
     durationFunc: DelayDurationFunction?,
 ): Flow<T> = flow {
+    val context = currentCoroutineContext()
     repeat(count) {
+        context.ensureActive()
         emitAll(flow)
         durationFunc?.let { func ->
+            context.ensureActive()
             delay(func(it))
         }
     }
