@@ -1,5 +1,6 @@
 package io.bluetape4k.coroutines.flow.extensions.parallel
 
+import io.bluetape4k.coroutines.flow.extensions.propagateInnerCancellation
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.support.requireEquals
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,7 +28,9 @@ internal class FlowParallel<T>(
 
             for (i in 0 until n) {
                 launch(runOn(i)) {
-                    rails[i].consumeEach { v -> collectors[i].emit(v) }
+                    this@coroutineScope.propagateInnerCancellation {
+                        rails[i].consumeEach { v -> collectors[i].emit(v) }
+                    }
                 }
             }
 
