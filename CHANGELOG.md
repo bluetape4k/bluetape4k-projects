@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`에서 대기 중 취소된 Unicast 구독을 해제하고 작업 큐는 다음 구독자에게 인계한다
+  ([#2163](https://github.com/bluetape4k/bluetape4k-projects/issues/2163)).
+
 - `bluetape4k-coroutines`에서 eager concat과 merge가 내부 Flow의 자체 취소 원인을 전파하고 형제 작업을 정리한다
   ([#2155](https://github.com/bluetape4k/bluetape4k-projects/issues/2155)).
 
