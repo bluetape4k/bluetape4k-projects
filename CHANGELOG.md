@@ -84,6 +84,11 @@
 
 ### 버그 수정
 
+- Hazelcast와 Lettuce Memoizer에서 같은 인스턴스의 `clear()` 이전 계산이 캐시를 다시 채우지 않도록 했다.
+  Redisson 비동기 Memoizer에서 조회 시작 실패 후 같은 키를 재시도할 수 있도록 했다
+  ([#2408](https://github.com/bluetape4k/bluetape4k-projects/issues/2408),
+  [#2410](https://github.com/bluetape4k/bluetape4k-projects/issues/2410),
+  [#2414](https://github.com/bluetape4k/bluetape4k-projects/issues/2414)).
 - `bluetape4k-cache-core`의 Cache2k·Caffeine·Ehcache·JCache 비동기 Memoizer에서
   무효화 이전 계산이 새 값을 덮어쓰는 문제를 수정했다. 저장 실패 시 공유 Future에 원인 예외를 전달한다
   ([#2404](https://github.com/bluetape4k/bluetape4k-projects/issues/2404),
