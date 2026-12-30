@@ -4,15 +4,17 @@ import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.logging.warn
 import io.bluetape4k.support.requireNotBlank
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.future.asDeferred
 import kotlinx.coroutines.future.await
-import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
 import org.redisson.api.RedissonClient
 import org.redisson.config.Config
@@ -29,7 +31,7 @@ import javax.cache.configuration.MutableConfiguration
  *
  * ## 동작/계약
  * - 조회/갱신 연산은 Redisson `*Async()` API를 호출한 뒤 `await()`으로 대기합니다.
- * - `putAllFlow`는 각 put 비동기 작업을 모아 `joinAll()`로 완료를 보장합니다.
+ * - `putAllFlow`는 호출당 최대 64건의 쓰기를 진행하며 실패와 취소를 호출자에게 전달합니다.
  * - 캐시 데이터 저장소는 외부 [cache] 인스턴스를 그대로 사용합니다.
  *
  * ```kotlin
@@ -42,6 +44,8 @@ import javax.cache.configuration.MutableConfiguration
 class RedissonSuspendJCache<K: Any, V: Any>(private val cache: JCache<K, V>): SuspendJCache<K, V> {
 
     companion object: KLoggingChannel() {
+        private const val MAX_PENDING_WRITES = 64
+
         /**
          * RedissonClient 인스턴스로 [RedissonSuspendJCache]를 생성합니다.
          *
@@ -172,11 +176,25 @@ class RedissonSuspendJCache<K: Any, V: Any>(private val cache: JCache<K, V>): Su
         cache.putAllAsync(map).await()
     }
 
-    override suspend fun putAllFlow(entries: Flow<Pair<K, V>>) {
-        entries
-            .map { cache.putAsync(it.first, it.second).asDeferred() }
-            .toList()
-            .joinAll()
+    /**
+     * 입력 순서대로 쓰기를 시작하고 중복 키도 개별 요청으로 보냅니다.
+     * 완료 순서는 보장하지 않으며 실패 전에 Redis에 반영된 값은 롤백하지 않습니다.
+     */
+    override suspend fun putAllFlow(entries: Flow<Pair<K, V>>) = coroutineScope {
+        val slots = Semaphore(MAX_PENDING_WRITES)
+        entries.collect { (key, value) ->
+            slots.acquire()
+            ensureActive()
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    put(key, value)
+                } catch (cancelled: CancellationException) {
+                    // 개별 요청의 취소도 전체 수집을 중단해야 합니다.
+                    this@coroutineScope.cancel(cancelled)
+                    throw cancelled
+                }
+            }.invokeOnCompletion { slots.release() }
+        }
     }
 
     override suspend fun putIfAbsent(key: K, value: V): Boolean {

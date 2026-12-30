@@ -7,6 +7,8 @@ import io.bluetape4k.codec.Base58
 import io.bluetape4k.codec.encodeBase62
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.logging.coroutines.KLoggingChannel
+import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.toList
 import org.junit.jupiter.api.Test
 import java.util.*
 import javax.cache.configuration.MutableConfiguration
@@ -20,6 +22,13 @@ class RedissonSuspendJCacheTest: AbstractSuspendJCacheTest() {
         RedisServers.redisson,
         MutableConfiguration()
     )
+
+    @Test
+    fun `putAllFlow는 동시 쓰기 상한을 넘는 입력을 모두 저장한 뒤 반환한다`() = runSuspendIO {
+        val entries = (1..129).associate { "flow-$it" to "value-$it" }
+        suspendJCache.putAllFlow(entries.toList().asFlow())
+        suspendJCache.getAll(entries.keys).toList().associate { it.key to it.value } shouldBeEqualTo entries
+    }
 
     @Test
     fun `close releases wrapper but keeps Redisson JCache data`() = runSuspendIO {
