@@ -9,7 +9,8 @@ import org.apache.kafka.clients.producer.Producer
 import org.apache.kafka.clients.producer.ProducerConfig
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.common.serialization.ByteArraySerializer
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Logback 이벤트를 Kafka 토픽으로 전송하는 appender 구현체입니다.
@@ -36,12 +37,10 @@ class KafkaAppender<E: Any> internal constructor(
 
     private val attacher = AppenderAttachableImpl<E>()
 
-    // Kafka Client가 출력하는 로그는 따로 처리하기 위해 queue에 담아둔다.
-    private val deferQueue = ConcurrentLinkedQueue<E>()
-
-    private val producer = lazy(this) {
-        if (isStarted) producerFactory() else null
-    }
+    private val deliveryLock = ReentrantLock()
+    private val queueLock = Any()
+    private var deferQueue = ArrayDeque<E>()
+    private val producer = lazy { producerFactory() }
 
     private val exportExceptionHandler = ExportExceptionHandler<E> { event, exception ->
         if (exception != null) {
@@ -53,26 +52,51 @@ class KafkaAppender<E: Any> internal constructor(
     }
 
     override fun doAppend(event: E) {
-        if (!isStarted) return super.doAppend(event)
-
-        // 실제 지연 로그가 있을 때만 다음 이벤트 전에 전송을 마친다.
-        if (drainDeferQueue()) producer.value?.flush()
-
-        val isKafkaLog = event is ILoggingEvent && event.loggerName.startsWith(KAFKA_LOGGER_PREFIX)
-        if (isKafkaLog) {
-            deferQueue.offer(event)
+        if (!isStarted) return
+        if (event is ILoggingEvent && event.loggerName.startsWith(KAFKA_LOGGER_PREFIX)) {
+            deferKafkaEvent(event)
         } else {
-            super.doAppend(event)
+            deliveryLock.withLock {
+                if (!isStarted) return
+                flushDeferred()
+                super.doAppend(event)
+            }
         }
     }
 
-    private fun drainDeferQueue(): Boolean {
-        var drained = false
-        while (true) {
-            val event = deferQueue.poll() ?: return drained
-            append(event)
-            drained = true
+    private fun deferKafkaEvent(event: E) {
+        // Kafka 콜백은 flush나 close를 수행하는 스레드를 기다리면 안 된다.
+        if (deliveryLock.isHeldByCurrentThread || !deliveryLock.tryLock()) {
+            enqueue(event)
+            return
         }
+        try {
+            if (isStarted) flushDeferred()
+            enqueue(event)
+        } finally {
+            deliveryLock.unlock()
+        }
+    }
+
+    private fun enqueue(event: E) = synchronized(queueLock) {
+        if (isStarted) deferQueue.addLast(event)
+    }
+
+    private fun flushDeferred() {
+        if (drainDeferQueue() && producer.isInitialized()) producer.value?.flush()
+    }
+
+    private fun drainDeferQueue(): Boolean {
+        // 전송 도중 Kafka가 새로 남기는 로그는 다음 호출에서 처리한다.
+        val pending = synchronized(queueLock) {
+            if (deferQueue.isEmpty()) return false
+            deferQueue.also { deferQueue = ArrayDeque() }
+        }
+        pending.forEach { event ->
+            runCatching { append(event) }
+                .onFailure { addWarn("Fail to append deferred Kafka log.", it) }
+        }
+        return true
     }
 
     override fun append(event: E) {
@@ -97,32 +121,27 @@ class KafkaAppender<E: Any> internal constructor(
             else             -> System.currentTimeMillis()
         }
 
-    override fun start() {
-        if (!checkOptions()) {
-            return
-        }
-        super.start()
+    override fun start() = deliveryLock.withLock {
+        if (checkOptions()) super.start()
     }
 
-    @Synchronized
     override fun stop() {
-        if (!isStarted) return
-
-        try {
-            runCatching { drainDeferQueue() }
-                .onFailure { addWarn("Fail to drain deferred Kafka logs.", it) }
-            if (!producer.isInitialized()) return
-            producer.value?.let { current ->
-                runCatching { current.flush() }
-                    .onFailure { addWarn("Fail to flush Kafka Producer.", it) }
-                runCatching { current.close() }
-                    .onSuccess { addInfo("Kafka Producer closed.") }
-                    .onFailure { addWarn("Fail to close Kafka Producer.", it) }
-            }
-        } finally {
-            deferQueue.clear()
-            super.stop()
+        deliveryLock.withLock {
+            if (!isStarted) return
+            // 새 입력을 먼저 차단하고, 이미 수락한 로그는 닫기 전에 처리한다.
+            synchronized(queueLock) { super.stop() }
+            drainDeferQueue()
+            if (producer.isInitialized()) closeProducer()
         }
+    }
+
+    private fun closeProducer() {
+        val current = producer.value ?: return
+        runCatching { current.flush() }
+            .onFailure { addWarn("Fail to flush Kafka Producer.", it) }
+        runCatching { current.close() }
+            .onSuccess { addInfo("Kafka Producer closed.") }
+            .onFailure { addWarn("Fail to close Kafka Producer.", it) }
     }
 
     override fun addAppender(newAppender: Appender<E>) {
