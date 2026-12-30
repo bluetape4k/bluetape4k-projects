@@ -19,22 +19,27 @@ import io.bluetape4k.logging.debug
 import io.mockk.Called
 import io.mockk.CapturingSlot
 import io.mockk.clearAllMocks
+import io.mockk.clearMocks
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifySequence
 import org.apache.kafka.clients.producer.Producer
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 
+@TestInstance(TestInstance.Lifecycle.PER_METHOD)
 class KafkaAppenderTest {
 
     companion object: KLoggingChannel()
 
-    private val appender = KafkaAppender<ILoggingEvent>()
+    private val producer = mockk<Producer<ByteArray, ByteArray>>(relaxed = true)
+    private val appender = KafkaAppender<ILoggingEvent> { producer }
     private val ctx = LoggerContext()
     private val encoder = mockk<Encoder<ILoggingEvent>>(relaxed = true)
     private val keyProvider = mockk<KafkaKeyProvider<ILoggingEvent>>(relaxed = true)
@@ -239,6 +244,62 @@ class KafkaAppenderTest {
         verify { exporter.export(any<Producer<ByteArray, ByteArray>>(), any(), kafkaClientEvent, any()) }
         verify { exporter.export(any<Producer<ByteArray, ByteArray>>(), any(), sampleEvent, any()) }
     }
+
+    @Test
+    fun `flush와 close가 모두 실패해도 최초 원인을 먼저 기록하고 종료한다`() {
+        val flushFailure = IllegalStateException("flush")
+        val closeFailure = IllegalStateException("close")
+        appender.start()
+        appender.doAppend(sampleEvent)
+        every { producer.flush() } throws flushFailure
+        every { producer.close() } throws closeFailure
+
+        appender.stop()
+
+        appender.isStarted.shouldBeFalse()
+        verify(exactly = 1) { producer.close() }
+        val failures = ctx.statusManager.copyOfStatusList.mapNotNull { it.throwable }
+        failures shouldBeEqualTo listOf(flushFailure, closeFailure)
+    }
+
+    @Test
+    fun `지연 로그 인코딩이 실패해도 기존 전송을 flush하고 닫는다`() {
+        val failure = IllegalStateException("encode")
+        appender.start()
+        appender.doAppend(sampleEvent)
+        val deferred = kafkaEvent()
+        appender.doAppend(deferred)
+        every { encoder.encode(deferred) } throws failure
+        clearMocks(producer, answers = false)
+
+        appender.stop()
+
+        appender.isStarted.shouldBeFalse()
+        verifySequence {
+            producer.flush()
+            producer.close()
+        }
+        (ctx.statusManager.copyOfStatusList.first { it.throwable != null }.throwable === failure).shouldBeTrue()
+    }
+
+    @Test
+    fun `close 실패 후 다시 중지해도 producer를 한 번만 닫는다`() {
+        val failure = IllegalStateException("close")
+        appender.start()
+        appender.doAppend(sampleEvent)
+        every { producer.close() } throws failure
+
+        appender.stop()
+        appender.stop()
+
+        appender.isStarted.shouldBeFalse()
+        verify(exactly = 1) { producer.close() }
+        ctx.statusManager.copyOfStatusList.any { it.throwable === failure }.shouldBeTrue()
+    }
+
+    private fun kafkaEvent() = LoggingEvent(
+        "fqcn", ctx.getLogger(KafkaAppender.KAFKA_LOGGER_PREFIX + ".producer"), Level.TRACE, "kafka", null, null
+    )
 
     private fun statusMessages(): String =
         ctx.statusManager.copyOfStatusList.joinToString(separator = "\n") { it.message }
