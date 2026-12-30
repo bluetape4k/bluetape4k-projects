@@ -3,7 +3,7 @@ package io.bluetape4k.cache.memoizer
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.redis.lettuce.map.LettuceMap
-import okio.withLock
+import kotlin.concurrent.withLock
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
@@ -64,26 +64,24 @@ class LettuceAsyncMemoizer<K: Any, V: Any>(
     private val inFlight = ConcurrentHashMap<K, CompletableFuture<V>>()
     private val lock = ReentrantLock()
 
+    private val writes = mutableSetOf<CompletableFuture<V>>()
+    private var lastClear = CompletableFuture.completedFuture(Unit)
+
     override fun invoke(key: K): CompletableFuture<V> {
         // 1. in-flight 확인 또는 신규 등록 (Virtual Thread-safe)
         val promise = CompletableFuture<V>()
-        val existing = inFlight.putIfAbsent(key, promise)
-        if (existing != null) return existing
+        val ready = lock.withLock {
+            inFlight.putIfAbsent(key, promise)?.let { return it }
+            lastClear
+        }
 
-        // 2. Redis에서 캐시 조회 후, miss 시 evaluator 실행
-        map.getAsync(key.toString())
+        ready.thenCompose { map.getAsync(key.toString()) }
             .thenCompose { cached ->
                 if (cached != null) {
                     CompletableFuture.completedFuture(cached)
                 } else {
                     evaluator(key).toCompletableFuture()
-                        .thenCompose { value ->
-                            map.putIfAbsentAsync(key.toString(), value)
-                                .thenCompose { isNew ->
-                                    if (isNew) CompletableFuture.completedFuture(value)
-                                    else map.getAsync(key.toString()).thenApply { it ?: value }
-                                }
-                        }
+                        .thenCompose { value -> publish(key, promise, value) }
                 }
             }
             .whenComplete { result, error ->
@@ -97,11 +95,26 @@ class LettuceAsyncMemoizer<K: Any, V: Any>(
         return promise
     }
 
+    private fun publish(key: K, promise: CompletableFuture<V>, value: V): CompletableFuture<V> {
+        val write = lock.withLock {
+            if (inFlight[key] !== promise) return CompletableFuture.completedFuture(value)
+            map.putIfAbsentAsync(key.toString(), value).thenCompose { isNew ->
+                if (isNew) CompletableFuture.completedFuture(value)
+                else map.getAsync(key.toString()).thenApply { it ?: value }
+            }.also { writes.add(it) }
+        }
+        return write.whenComplete { _, _ -> lock.withLock { writes.remove(write) } }
+    }
+
     override fun clear() {
         log.debug { "모든 메모이제이션 값 삭제: mapKey=${map.mapKey}" }
-        lock.withLock {
+        // 발행을 시작한 쓰기만 기다린다. 다음 조회는 삭제가 완료된 뒤 시작한다.
+        val deletion = lock.withLock {
             inFlight.clear()
-            map.clear()
+            val pending = CompletableFuture.allOf(lastClear, *writes.toTypedArray())
+            pending.handle { _, _ -> Unit }.thenCompose { map.clearAsync() }
+                .also { lastClear = it.handle { _, _ -> Unit } }
         }
+        deletion.join()
     }
 }

@@ -3,7 +3,7 @@ package io.bluetape4k.cache.memoizer
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.redis.lettuce.map.LettuceMap
-import okio.withLock
+import kotlin.concurrent.withLock
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
@@ -67,7 +67,7 @@ class LettuceMemoizer<K: Any, V: Any>(
         inFlight[key]?.let { return it.join() }
 
         val promise = CompletableFuture<V>()
-        val existing = inFlight.putIfAbsent(key, promise)
+        val existing = lock.withLock { inFlight.putIfAbsent(key, promise) }
         if (existing != null) return existing.join()
 
         try {
@@ -78,8 +78,11 @@ class LettuceMemoizer<K: Any, V: Any>(
             }
 
             val evaluated = evaluator(key)
-            val isNew = map.putIfAbsent(key.toString(), evaluated)
-            val winner = if (isNew) evaluated else (map.get(key.toString()) ?: evaluated)
+            val winner = lock.withLock {
+                if (inFlight[key] !== promise) evaluated
+                else if (map.putIfAbsent(key.toString(), evaluated)) evaluated
+                else map.get(key.toString()) ?: evaluated
+            }
             promise.complete(winner)
             return winner
         } catch (e: Throwable) {
