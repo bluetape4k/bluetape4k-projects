@@ -126,6 +126,7 @@ internal suspend fun closePointInTimeBestEffort(
  *   Without sorting, `searchAfter` cannot advance safely.
  * - Do not set `index`, `pit`, `size`, or `searchAfter` inside [queryBlock]; this helper
  *   owns those fields.
+ * - 응답의 새 PIT ID는 다음 조회와 종료에 사용한다. ID가 없으면 마지막 ID를 유지한다.
  * - PIT close runs from a non-cancellable cleanup boundary. Close failures are logged
  *   and swallowed so the original collector cancellation or upstream failure can continue
  *   to propagate.
@@ -165,7 +166,7 @@ inline fun <reified T: Any> ElasticsearchAsyncClient.searchAsFlow(
     val docClass = T::class.java
 
     return flow {
-        val pitId = client.openPointInTimeSuspending(indexName, keepAlive)
+        var pitId = client.openPointInTimeSuspending(indexName, keepAlive)
         try {
             var searchAfter: List<FieldValue> = emptyList()
             while (true) {
@@ -177,6 +178,8 @@ inline fun <reified T: Any> ElasticsearchAsyncClient.searchAsFlow(
                     .build()
 
                 val response = client.search(request, docClass).await()
+                // 빈 페이지나 첫 방출에서 수집이 끝나더라도 최신 PIT를 해제한다.
+                response.pitId()?.takeIf { it.isNotBlank() }?.let { pitId = it }
                 val hits = response.hits().hits()
                 if (hits.isEmpty()) break
 
