@@ -84,6 +84,9 @@
 
 ### 버그 수정
 
+- Lettuce JCache에서 일괄 키의 중복 인코딩을 제거하고 로더 실행 결과와 항목별 삭제 이벤트를 전달하도록 했다 (#2006, #2411, #2413).
+- Lettuce Near Cache의 동기 및 suspend 일괄 조회에서 Redis 적중·실패 통계를 키별로 반영했다 (#2412).
+
 - Cache2k·Caffeine·Ehcache·Lettuce에서 닫힌 공유 매니저를 재사용하지 않도록 했다 (#2522, #2510).
 - JCache 생성 잠금을 매니저와 이름별로 분리하고 Lettuce의 두 `getOrCreate` 호출이 같은 이름의 캐시를 중복 생성하지 않도록 했다 (#2537, #2511).
 

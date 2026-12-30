@@ -86,6 +86,13 @@ Caffeine (로컬) + Redis (분산) 2단계 캐시로, RESP3 CLIENT TRACKING을 �
 | `CaffeineLocalCache<K, V>`              | Caffeine 기반 LocalCache 구현                           |
 | `TrackingInvalidationListener<V>`       | RESP3 CLIENT TRACKING push 리스너                       |
 
+## 일괄 작업
+
+- JCache의 `getAll`은 키 100개씩 조회합니다. `getAll`과 `putAll`은 입력 키를 한 번씩 인코딩합니다.
+- `loadAll`은 설정된 `CacheLoader`를 가상 스레드에서 호출합니다. 로더가 없으면 변경 없이 완료합니다. 교체를 끄면 누락된 키만 요청하며 로딩 중 저장된 값도 보존합니다. 실패는 `CompletionListener.onException`으로 전달합니다. 단건 조회에 자동 로딩을 추가하지 않습니다.
+- `removeAll()`은 삭제 리스너가 있으면 실제 삭제한 키마다 이벤트를 보냅니다. 문자열 이외의 키나 사용자 정의 인코딩에는 역변환이 가능한 `keyDecoder`를 지정하세요. `clear()`는 알리지 않습니다.
+- 동기 및 suspend Near Cache의 `getAll`은 Redis에서 조회한 키만 후면 적중·실패 통계에 반영합니다.
+
 ## Redis URI 로깅
 
 Provider는 Redis URI의 user information, query와 semicolon option을 로그에 남기기 전에 redaction합니다. 진단에 필요한 host, port, path와 민감하지 않은 option은 유지하고 percent encoded 값을 포함한 자격증명 값은
