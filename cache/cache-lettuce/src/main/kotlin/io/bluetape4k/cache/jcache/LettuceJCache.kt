@@ -2,6 +2,7 @@ package io.bluetape4k.cache.jcache
 
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
+import io.bluetape4k.logging.warn
 import io.bluetape4k.redis.lettuce.codec.LettuceBinaryCodec
 import io.bluetape4k.redis.lettuce.codec.LettuceBinaryCodecs
 import io.bluetape4k.redis.lettuce.map.LettuceMap
@@ -12,6 +13,7 @@ import javax.cache.Cache
 import javax.cache.CacheException
 import javax.cache.CacheManager
 import javax.cache.configuration.CacheEntryListenerConfiguration
+import javax.cache.configuration.CompleteConfiguration
 import javax.cache.configuration.Configuration
 import javax.cache.event.CacheEntryCreatedListener
 import javax.cache.event.CacheEntryEvent
@@ -20,6 +22,7 @@ import javax.cache.event.CacheEntryListener
 import javax.cache.event.CacheEntryRemovedListener
 import javax.cache.event.CacheEntryUpdatedListener
 import javax.cache.event.EventType
+import javax.cache.integration.CacheLoaderException
 import javax.cache.integration.CompletionListener
 import javax.cache.processor.EntryProcessor
 import javax.cache.processor.EntryProcessorException
@@ -56,6 +59,13 @@ class LettuceJCache<K: Any, V: Any>(
     private val cacheName: String get() = map.mapKey
 
     private val closed = kotlinx.atomicfu.atomic(false)
+
+    private val loaderFactory = (configuration as? CompleteConfiguration<K, V>)?.cacheLoaderFactory
+    private val loaderLock = Any()
+    private val loader = lazy(loaderLock) {
+        checkNotClosed()
+        checkNotNull(loaderFactory?.create()) { "CacheLoader를 생성할 수 없습니다." }
+    }
 
     private val listeners = ConcurrentHashMap<CacheEntryListenerConfiguration<K, V>, CacheEntryListener<K, V>>()
 
@@ -359,12 +369,41 @@ class LettuceJCache<K: Any, V: Any>(
         return entries.iterator()
     }
 
+    /**
+     * 설정된 로더로 요청한 키를 비동기 로드한다. 로더가 없으면 저장 없이 완료를 알린다.
+     * 교체를 요청하지 않은 경우 로딩 중에 저장된 값도 보존한다.
+     */
+    @Suppress("TooGenericExceptionCaught")
     override fun loadAll(
         keys: Set<K>,
         replaceExistingValues: Boolean,
         completionListener: CompletionListener?,
     ) {
-        completionListener?.onCompletion()
+        checkNotClosed()
+        val requested = keys.mapTo(LinkedHashSet(keys.size)) { Objects.requireNonNull(it) }
+        if (requested.isEmpty() || loaderFactory == null) {
+            completionListener?.onCompletion()
+            return
+        }
+
+        Thread.startVirtualThread {
+            try {
+                if (!replaceExistingValues) requested.removeAll(getAll(requested).keys)
+                if (requested.isNotEmpty()) loadEntries(requested, replaceExistingValues)
+            } catch (e: Exception) {
+                val failure = if (e is CacheException) e else CacheLoaderException(e)
+                if (completionListener != null) completionListener.onException(failure)
+                else log.warn(failure) { "LettuceJCache 비동기 로딩 실패: $cacheName" }
+                return@startVirtualThread
+            }
+            completionListener?.onCompletion()
+        }
+    }
+
+    private fun loadEntries(requested: Set<K>, replace: Boolean) {
+        val loaded = loader.value.loadAll(requested).filterKeys { it in requested }
+        if (replace) putAll(loaded)
+        else loaded.forEach { (key, value) -> putIfAbsent(key, value) }
     }
 
     override fun registerCacheEntryListener(cacheEntryListenerConfiguration: CacheEntryListenerConfiguration<K, V>) {
@@ -431,7 +470,14 @@ class LettuceJCache<K: Any, V: Any>(
         // 데이터 삭제가 필요하면 close() 전에 clear()를 명시적으로 호출할 것.
         cacheManager.closeCache(this)
         try {
-            closeResource()
+            try {
+                closeResource()
+            } finally {
+                val resource = synchronized(loaderLock) {
+                    if (loader.isInitialized()) loader.value as? AutoCloseable else null
+                }
+                resource?.close()
+            }
         } catch (e: CacheException) {
             throw e
         } catch (e: Exception) {
