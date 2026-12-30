@@ -55,6 +55,9 @@
 
 ### 변경
 
+- Redisson `putAllFlow`의 동시 쓰기를 호출당 64건으로 제한하고 개별 요청의 실패와 취소를 전달한다 (#2003).
+- 동기 `RedissonMemoizer`가 서로 다른 키를 병렬 평가하고 `clear()` 이전 계산의 재저장을 막는다 (#2415).
+
 - `bluetape4k-coroutines`의 다중 `select`가 수집마다 배열 두 개를 재사용해 상태가 바뀔 때마다 발생하던 배열 복사를 없앴다. ([#2019](https://github.com/bluetape4k/bluetape4k-projects/issues/2019)).
 - `bluetape4k-coroutines`에서 기본 `concatMapEager`와 `concatArrayEager`의 즉시 구독을 유지하고 내부 버퍼를 소스별 64개로 제한한다
   ([#2017](https://github.com/bluetape4k/bluetape4k-projects/issues/2017)).

@@ -29,6 +29,11 @@ No user import migration is required for the reorganization.
 
 This module does not expose RESP3 hybrid near-cache classes. Use the actual `RedissonNearCache` / `RedissonSuspendNearCache` APIs when you want Redisson-managed local caching.
 
+## Concurrency and failure handling
+
+- Each `RedissonSuspendJCache.putAllFlow` call allows up to 64 outstanding writes. It starts one write per input in encounter order, including duplicate keys. Completion order and the final value for a repeated key are unspecified. Write failures and cancellation reach the caller. Writes already applied in Redis are not rolled back.
+- Synchronous `RedissonMemoizer` callers on the same instance share an evaluation for the same key. Different keys can run concurrently, so evaluators must protect any shared mutable state. After a successful `clear()`, earlier evaluations still return to their callers but cannot repopulate the cache.
+
 ## Near-Cache Capability
 
 Redisson native and JCache near-cache variants are fully supported by the shared conformance suites. Native `RedissonNearCache` and `RedissonSuspendNearCache`
