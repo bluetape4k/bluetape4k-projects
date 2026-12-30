@@ -5,12 +5,14 @@ import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.HazelcastServers.hazelcastClient
-import org.junit.jupiter.api.Test
+import io.bluetape4k.concurrent.await
+import io.bluetape4k.concurrent.get
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
+import org.junit.jupiter.api.Test
 
 class HazelcastMemoizerClearTest {
 
@@ -23,16 +25,16 @@ class HazelcastMemoizerClearTest {
         val memo = HazelcastMemoizer<Int, Int>(map) {
             if (calls.incrementAndGet() == 1) {
                 started.countDown()
-                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
+                release.await(10.seconds).shouldBeTrue()
                 10
             } else 20
         }
         try {
             val old = CompletableFuture.supplyAsync { memo(1) }
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
             memo.clear()
             release.countDown()
-            old.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
+            old.get(5.seconds) shouldBeEqualTo 10
             map[1].shouldBeNull()
             memo(1) shouldBeEqualTo 20
             memo(1) shouldBeEqualTo 20
@@ -53,21 +55,21 @@ class HazelcastMemoizerClearTest {
         val memo = AsyncHazelcastMemoizer<Int, Int>(map) {
             if (calls.incrementAndGet() == 1) {
                 started.countDown()
-                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
+                release.await(10.seconds).shouldBeTrue()
                 10
-            } else fresh.get(10, TimeUnit.SECONDS)
+            } else fresh.get(10.seconds)
         }
         try {
             val old = memo(1)
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
             memo.clear()
             val next = memo(1)
             release.countDown()
-            old.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
+            old.get(5.seconds) shouldBeEqualTo 10
             map[1].shouldBeNull()
             memo(1) shouldBeSameInstanceAs next
             fresh.complete(20)
-            next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+            next.get(5.seconds) shouldBeEqualTo 20
             map[1] shouldBeEqualTo 20
             calls.get() shouldBeEqualTo 2
         } finally {

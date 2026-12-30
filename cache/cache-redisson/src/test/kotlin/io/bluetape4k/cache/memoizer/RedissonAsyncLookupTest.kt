@@ -3,15 +3,16 @@ package io.bluetape4k.cache.memoizer
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
+import io.bluetape4k.concurrent.get
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
+import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Test
 import org.redisson.api.RMap
 import org.redisson.misc.CompletableFutureWrapper
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeUnit
 
 class RedissonAsyncLookupTest {
 
@@ -26,18 +27,18 @@ class RedissonAsyncLookupTest {
         val memo = RedissonAsyncMemoizer(map) { CompletableFuture.completedFuture(99) }
 
         val first = memo(1)
-        assertFailsWith<ExecutionException> { first.get(5, TimeUnit.SECONDS) }
+        assertFailsWith<ExecutionException> { first.get(5.seconds) }
             .cause shouldBeSameInstanceAs failure
 
         val second = memo(1)
         memo(1) shouldBeSameInstanceAs second
         pending.completeExceptionally(failure)
-        assertFailsWith<ExecutionException> { second.get(5, TimeUnit.SECONDS) }
+        assertFailsWith<ExecutionException> { second.get(5.seconds) }
             .cause shouldBeSameInstanceAs failure
 
         val third = memo(1)
         fresh.complete(20)
-        third.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+        third.get(5.seconds) shouldBeEqualTo 20
         verify(exactly = 3) { map.getAsync(1) }
     }
 
@@ -56,11 +57,11 @@ class RedissonAsyncLookupTest {
         val current = memo(1)
         val error = IllegalStateException("previous")
         previous.completeExceptionally(error)
-        assertFailsWith<ExecutionException> { old.get(5, TimeUnit.SECONDS) }
+        assertFailsWith<ExecutionException> { old.get(5.seconds) }
             .cause shouldBeSameInstanceAs error
         memo(1) shouldBeSameInstanceAs current
         fresh.complete(20)
-        current.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+        current.get(5.seconds) shouldBeEqualTo 20
         verify(exactly = 2) { map.getAsync(1) }
     }
 }

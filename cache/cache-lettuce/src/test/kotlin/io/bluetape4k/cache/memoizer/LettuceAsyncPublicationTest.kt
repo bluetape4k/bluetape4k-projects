@@ -2,15 +2,18 @@ package io.bluetape4k.cache.memoizer
 
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.concurrent.get
 import io.bluetape4k.redis.lettuce.map.LettuceMap
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import org.awaitility.Awaitility.await
-import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
+import org.junit.jupiter.api.Test
 
 class LettuceAsyncPublicationTest {
 
@@ -30,18 +33,18 @@ class LettuceAsyncPublicationTest {
         val clearing = FutureTask { memo.clear() }
         val thread = Thread.startVirtualThread(clearing)
         try {
-            await().atMost(5, TimeUnit.SECONDS).until { thread.state == Thread.State.WAITING || clearing.isDone }
+            await atMost 5.seconds until { thread.state == Thread.State.WAITING || clearing.isDone }
             clearing.isDone.shouldBeFalse()
             verify(exactly = 0) { map.clearAsync() }
             writing.complete(true)
-            first.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
+            first.get(5.seconds) shouldBeEqualTo 10
             verify(exactly = 1) { map.clearAsync() }
             val next = memo(1)
             next.isDone.shouldBeFalse()
             verify(exactly = 1) { map.getAsync("1") }
             deleting.complete(1L)
-            clearing.get(5, TimeUnit.SECONDS)
-            next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+            clearing.get(5.seconds)
+            next.get(5.seconds) shouldBeEqualTo 20
         } finally {
             writing.complete(true)
             deleting.complete(1L)
