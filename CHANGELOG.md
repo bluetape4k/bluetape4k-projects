@@ -82,6 +82,10 @@
 
 ### 버그 수정
 
+- `Deferred` 합성 함수가 호출자의 자식 작업을 반환하도록 수정해 `CoroutineStart.LAZY`의 무기한 대기를 해소했다 (#2146).
+- `Future.awaitUntil` 계열이 원본 취소 실패에도 타임아웃과 호출자 취소를 보존하고 나머지 작업의 취소를 계속 시도한다 (#2518).
+- `retryWithTimeoutOrNull`이 정상적으로 반환된 null을 시간 초과로 오인해 작업을 반복하지 않도록 수정했다 (#2533).
+
 - `bufferTimeout`과 `windowTimeout`이 첫 원소를 받은 시점부터 최대 대기 시간을 계산한다 (#2013).
 - `bufferUntilChanged`가 null 키 다음에 다른 키가 오면 새 그룹을 시작한다 (#2014).
 - `bufferedSliding`에서 큰 창의 초기 할당과 앞쪽 삭제를 없애고 읽기 전용 스냅샷을 방출한다 (#2004).
