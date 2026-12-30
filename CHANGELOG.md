@@ -84,6 +84,9 @@
 
 ### 버그 수정
 
+- Cache2k·Caffeine·Ehcache·Lettuce에서 닫힌 공유 매니저를 재사용하지 않도록 했다 (#2522, #2510).
+- JCache 생성 잠금을 매니저와 이름별로 분리하고 Lettuce의 두 `getOrCreate` 호출이 같은 이름의 캐시를 중복 생성하지 않도록 했다 (#2537, #2511).
+
 - 인메모리 Memoizer 세 구현에서 `clear()` 이전 계산이 캐시를 다시 채우지 않도록 했다 (#2509).
 - `InMemoryAsyncMemoizer`가 호출마다 별도 Future를 반환해 같은 계산을 기다리는 다른 호출자에게 취소가 전파되지 않도록 했다 (#2491).
 

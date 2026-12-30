@@ -60,15 +60,10 @@ object LettuceJCaching: KLogging() {
         cacheName: String,
         ttlSeconds: Long? = null,
         codec: LettuceBinaryCodec<*> = LettuceBinaryCodecs.default<Any>(),
-    ): JCache<K, V> {
-        val manager = cacheManagerOf(redisClient)
-
-        return manager.getCache(cacheName)
-            ?: manager.createCache(
-                cacheName,
-                lettuceCacheConfigOf<K, V>(ttlSeconds = ttlSeconds, codec = codec)
-            )
-    }
+    ): JCache<K, V> =
+        cacheManagerOf(redisClient).getOrCreateByName(cacheName) {
+            lettuceCacheConfigOf<K, V>(ttlSeconds = ttlSeconds, codec = codec)
+        }
 
     /**
      * 커스텀 [Configuration]을 이용해 [JCache]`<K, V>`를 생성하거나 가져옵니다.
@@ -81,9 +76,6 @@ object LettuceJCaching: KLogging() {
         redisClient: RedisClient,
         cacheName: String,
         configuration: Configuration<K, V>,
-    ): JCache<K, V> {
-        val manager = cacheManagerOf(redisClient)
-        return manager.getCache(cacheName)
-            ?: manager.createCache(cacheName, configuration)
-    }
+    ): JCache<K, V> =
+        cacheManagerOf(redisClient).getOrCreateByName(cacheName) { configuration }
 }
