@@ -8,8 +8,12 @@ import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.info
 import io.bluetape4k.logging.trace
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import javax.cache.configuration.MutableCacheEntryListenerConfiguration
@@ -159,6 +163,7 @@ class SuspendNearJCache<K: Any, V: Any> internal constructor(
             ?: backCache.get(key)?.also { value -> frontCache.put(key, value) }
     }
 
+    /** 키를 지정하지 않으면 전면 캐시의 항목만 순회합니다. */
     override fun getAll(): Flow<SuspendJCacheEntry<K, V>> {
         return frontCache.getAll()
     }
@@ -166,8 +171,22 @@ class SuspendNearJCache<K: Any, V: Any> internal constructor(
     override fun getAll(vararg keys: K): Flow<SuspendJCacheEntry<K, V>> =
         getAll(keys.toSet())
 
-    override fun getAll(keys: Set<K>): Flow<SuspendJCacheEntry<K, V>> {
-        return frontCache.getAll(keys)
+    /**
+     * 수집할 때마다 전면 캐시에서 찾지 못한 키만 후면 캐시에 요청합니다.
+     * 단건 조회와 달리 일괄 조회 결과는 전면 캐시에 추가로 적재하지 않습니다.
+     */
+    override fun getAll(keys: Set<K>): Flow<SuspendJCacheEntry<K, V>> = flow {
+        if (keys.isEmpty()) return@flow
+
+        val missing = keys.toMutableSet()
+        frontCache.getAll(keys).collect { entry ->
+            missing.remove(entry.key)
+            emit(entry)
+        }
+        if (missing.isNotEmpty()) {
+            currentCoroutineContext().ensureActive()
+            emitAll(backCache.getAll(missing))
+        }
     }
 
     /**
