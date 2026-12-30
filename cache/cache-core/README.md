@@ -215,6 +215,10 @@ Typical usage patterns:
 - resilience decorators in front of remote NearCache implementations
 - memoizers for repeatable, computation-heavy functions
 
+### Async Memoizer Cancellation
+
+`InMemoryAsyncMemoizer` shares one computation per key but returns a separate `CompletableFuture` to each caller. Cancelling one future leaves other callers and the computation unaffected. A failed or cancelled source allows a retry. Do not rely on future identity.
+
 ### Suspend Memoizer Failure Recovery
 
 Suspend memoizers merge concurrent calls for the same key through an in-flight

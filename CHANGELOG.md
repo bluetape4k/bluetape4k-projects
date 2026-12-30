@@ -84,6 +84,9 @@
 
 ### 버그 수정
 
+- 인메모리 Memoizer 세 구현에서 `clear()` 이전 계산이 캐시를 다시 채우지 않도록 했다 (#2509).
+- `InMemoryAsyncMemoizer`가 호출마다 별도 Future를 반환해 같은 계산을 기다리는 다른 호출자에게 취소가 전파되지 않도록 했다 (#2491).
+
 - Hazelcast와 Lettuce Memoizer에서 같은 인스턴스의 `clear()` 이전 계산이 캐시를 다시 채우지 않도록 했다.
   Redisson 비동기 Memoizer에서 조회 시작 실패 후 같은 키를 재시도할 수 있도록 했다
   ([#2408](https://github.com/bluetape4k/bluetape4k-projects/issues/2408),
