@@ -84,6 +84,9 @@
 
 ### 버그 수정
 
+- `SuspendNearJCache`가 키 지정 일괄 조회에서 전면에 없는 키를 후면에서도 찾도록 했다 (#2407).
+- Hazelcast 동기·suspend Near Cache가 쓰기 실패 후 미저장 값을 반환하지 않도록 했다 (#2409).
+
 - Lettuce JCache에서 일괄 키의 중복 인코딩을 제거하고 로더 실행 결과와 항목별 삭제 이벤트를 전달하도록 했다 (#2006, #2411, #2413).
 - Lettuce Near Cache의 동기 및 suspend 일괄 조회에서 Redis 적중·실패 통계를 키별로 반영했다 (#2412).
 

@@ -59,7 +59,7 @@ Caffeine  IMap   EntryListener
 ```
 
 - **Read**: front hit → 즉시 반환 / front miss → IMap GET → front populate → 반환
-- **Write**: front put + IMap PUT (write-through, 동기)
+- 동기·suspend `put`과 `putAll`은 IMap 저장 성공 후 전면 캐시를 갱신합니다. 실패하거나 취소되면 대상 키를 전면에서 무효화합니다. 일괄 쓰기가 일부만 반영돼도 다음 조회에서 IMap의 값을 확인합니다.
 - **Invalidation**: IMap EntryListener → 로컬 캐시 자동 무효화
 
 ### Write-behind (Resilient)

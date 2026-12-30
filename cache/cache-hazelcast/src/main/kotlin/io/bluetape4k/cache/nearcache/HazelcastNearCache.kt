@@ -26,7 +26,7 @@ import java.util.*
  *
  * ## 동작 방식
  * - Read: front hit → return / front miss → IMap GET → front populate → return
- * - Write: front put + IMap PUT (write-through)
+ * - Write: IMap 저장 성공 후 전면 캐시 갱신 (write-through)
  * - Invalidation: IMap EntryListener → [CaffeineHazelcastLocalCache.invalidate]
  *
  * ## 직렬화 문제 해소
@@ -101,7 +101,7 @@ class HazelcastNearCache<V: Any>(
 
     /**
      * key-value를 저장한다 (write-through).
-     * front cache + IMap PUT.
+     * 저장 실패 시 해당 키를 무효화해 다음 조회에서 IMap을 확인합니다.
      */
     override fun put(
         key: String,
@@ -109,16 +109,20 @@ class HazelcastNearCache<V: Any>(
     ) {
         key.requireNotBlank("key")
 
-        frontCache.put(key, value)
-        imap.set(key, value)
+        writeThrough(invalidate = { frontCache.invalidate(key) }) {
+            imap.set(key, value)
+            frontCache.put(key, value)
+        }
     }
 
     /**
      * 여러 key-value를 한 번에 저장한다.
      */
     override fun putAll(entries: Map<String, V>) {
-        frontCache.putAll(entries)
-        imap.putAll(entries)
+        writeThrough(invalidate = { frontCache.invalidateAll(entries.keys) }) {
+            imap.putAll(entries)
+            frontCache.putAll(entries)
+        }
     }
 
     /**

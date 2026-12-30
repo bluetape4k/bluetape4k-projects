@@ -29,7 +29,7 @@ import java.util.*
  *
  * ## 동작 방식
  * - Read: front hit → return / front miss → IMap getAsync → front populate → return
- * - Write: front put + IMap setAsync (write-through)
+ * - Write: IMap 저장 성공 후 전면 캐시 갱신 (write-through)
  * - Invalidation: IMap EntryListener → [CaffeineHazelcastLocalCache.invalidate]
  *
  * @param V 값 타입 (키는 항상 String)
@@ -103,7 +103,7 @@ class HazelcastSuspendNearCache<V: Any>(
 
     /**
      * key-value를 저장한다 (write-through).
-     * front cache + IMap setAsync.
+     * 저장 실패나 취소 시 대상 키를 무효화합니다.
      */
     override suspend fun put(
         key: String,
@@ -111,8 +111,10 @@ class HazelcastSuspendNearCache<V: Any>(
     ) {
         key.requireNotBlank("key")
 
-        frontCache.put(key, value)
-        imap.setAsync(key, value).await()
+        writeThrough(invalidate = { frontCache.invalidate(key) }) {
+            imap.setAsync(key, value).await()
+            frontCache.put(key, value)
+        }
     }
 
     /**
@@ -120,9 +122,10 @@ class HazelcastSuspendNearCache<V: Any>(
      * IMap.putAll()은 단일 네트워크 요청으로 일괄 저장하므로 N번의 setAsync() 대신 사용한다.
      */
     override suspend fun putAll(entries: Map<String, V>) {
-        frontCache.putAll(entries)
-        // IMap.putAll()은 bulk 전송으로 N-roundtrip 비용을 줄인다.
-        withContext(Dispatchers.IO) { imap.putAll(entries) }
+        writeThrough(invalidate = { frontCache.invalidateAll(entries.keys) }) {
+            withContext(Dispatchers.IO) { imap.putAll(entries) }
+            frontCache.putAll(entries)
+        }
     }
 
     /**
