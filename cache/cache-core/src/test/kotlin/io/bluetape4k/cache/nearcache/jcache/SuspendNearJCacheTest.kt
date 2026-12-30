@@ -2,7 +2,9 @@ package io.bluetape4k.cache.nearcache.jcache
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBe
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
@@ -16,11 +18,16 @@ import io.bluetape4k.junit5.faker.Fakers
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
+import io.mockk.verify
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.count
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -318,6 +325,57 @@ class SuspendNearJCacheTest {
 
         val count = nearCache.getAll().count()
         count shouldBeEqualTo 5
+    }
+
+    @Test
+    fun `키 지정 조회는 전면 값을 우선하고 후면 결과를 대량 적재하지 않는다`() = runSuspendIO {
+        val keys = setOf("front", "both", "back", "missing")
+        val values = nearCache.getAll(keys)
+        frontCache.putAll(mapOf("front" to 1, "both" to 2))
+        backCache.putAll(mapOf("both" to 3, "back" to 4))
+
+        val expected = mapOf("front" to 1, "both" to 2, "back" to 4)
+        values.toList().associate { it.key to it.value } shouldBeEqualTo expected
+        nearCache.getAll("back", "both", "back").toList().map { it.key }.sorted() shouldBeEqualTo
+            listOf("back", "both")
+        frontCache.get("back").shouldBeNull()
+        nearCache.getAll().toList().map { it.key }.toSet() shouldBeEqualTo setOf("front", "both")
+        expected.forEach { (key, value) -> nearCache.get(key) shouldBeEqualTo value }
+        nearCache.get("missing").shouldBeNull()
+    }
+
+    @Test
+    fun `대량 후면 조회는 반복 수집해도 전면에 적재하지 않는다`() = runSuspendIO {
+        val entries = (1..1_000).associate { "key-$it" to it }
+        backCache.putAll(entries)
+        val values = nearCache.getAll(entries.keys)
+        values.count() shouldBeEqualTo entries.size
+        backCache.remove("key-1")
+        values.count() shouldBeEqualTo entries.size - 1
+        frontCache.getAll().toList().shouldBeEmpty()
+    }
+
+    @Test
+    fun `빈 조회와 전면에서 수집이 끝난 조회는 후면에 접근하지 않는다`() = runSuspendIO {
+        val back = mockk<SuspendJCache<String, Any>>()
+        val cache = SuspendNearJCache.withoutListener(frontCache, back)
+        frontCache.put("front", 1)
+        cache.getAll(emptySet()).toList().shouldBeEmpty()
+        cache.getAll(setOf("front")).toList().single().value shouldBeEqualTo 1
+        cache.getAll("front", "other").first().key shouldBeEqualTo "front"
+        verify(exactly = 0) { back.getAll(any<Set<String>>()) }
+    }
+
+    @Test
+    fun `후면은 누락 키만 조회하고 취소를 그대로 전파한다`() = runSuspendIO {
+        val cancelled = CancellationException("cancel")
+        val back = mockk<SuspendJCache<String, Any>>()
+        every { back.getAll(setOf("missing")) } returns flow { throw cancelled }
+        val cache = SuspendNearJCache.withoutListener(frontCache, back)
+        frontCache.put("front", 1)
+        val thrown = assertFailsWith<CancellationException> { cache.getAll("front", "missing").toList() }
+        thrown shouldBeSameInstanceAs cancelled
+        verify(exactly = 1) { back.getAll(setOf("missing")) }
     }
 
     @Test

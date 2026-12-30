@@ -111,6 +111,8 @@ val value = memo("recover")      // 새로 계산하여 7 반환
 `ClearBack` 경로는 이번 계약 범위가 아닙니다. 기존 `getDeeply`와 `clearAllCache`
 이름은 각각 표준 `get`과 `clear`의 소스 호환 alias로 유지됩니다.
 
+`SuspendNearJCache`의 `getAll(keys)`와 가변 인자 조회는 Flow를 수집할 때 전면 캐시를 먼저 읽고 누락된 키만 후면에 요청합니다. 후면에서 찾은 값은 단건 `get(key)`에서만 전면에 적재합니다. 인자 없는 `getAll()`은 전면 항목만 순회합니다.
+
 <!-- issue-1369-bulk-policy:start -->
 
 ### Bulk `getAll` 결과의 front 저장 정책

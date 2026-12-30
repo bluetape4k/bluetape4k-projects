@@ -69,6 +69,8 @@ value types for that name. Closing a Lettuce manager leaves the caller-owned Red
 `nearCache.backCache.clear()` call is a caller-owned escape hatch outside this wrapper guard, so do not pass the back-cache reference to untrusted code. The
 `ResilientNearJCache` and `ResilientSuspendNearJCache` `ClearBack` paths are not covered by this contract. The `getDeeply` and `clearAllCache` names remain source-compatible aliases for the standard `get` and `clear` behavior.
 
+For `SuspendNearJCache`, collecting `getAll(keys)` or `getAll(vararg)` reads the front cache first and requests only missing keys from the back cache. Bulk reads leave back hits out of the front cache. A single `get(key)` still populates it. The no-argument `getAll()` enumerates only local entries.
+
 <!-- issue-1369-bulk-policy:start -->
 
 ### Bulk `getAll` front residency policy
