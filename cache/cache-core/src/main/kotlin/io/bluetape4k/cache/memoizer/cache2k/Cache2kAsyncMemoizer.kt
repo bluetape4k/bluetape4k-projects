@@ -1,16 +1,11 @@
 package io.bluetape4k.cache.memoizer.cache2k
 
 import io.bluetape4k.cache.memoizer.AsyncMemoizer
-import io.bluetape4k.concurrent.completableFutureOf
+import io.bluetape4k.cache.memoizer.AsyncMemoizerState
 import io.bluetape4k.exceptions.BluetapeException
 import io.bluetape4k.logging.coroutines.KLoggingChannel
-import io.bluetape4k.logging.debug
-import io.bluetape4k.logging.warn
-import okio.withLock
 import org.cache2k.Cache
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Cache2k Cache를 이용하여 [AsyncMemoizer]를 생성합니다.
@@ -43,9 +38,8 @@ fun <T: Any, R: Any> ((T) -> CompletableFuture<R>).withMemoizer(cache: Cache<T, 
 /**
  * Cache2k Cache를 이용하여 메소드의 실행 결과를 캐시하여, 재 실행 시에 빠르게 응답할 수 있도록 합니다.
  *
- * ## Virtual Thread 안전성
- * `putIfAbsent` 기반 in-flight 추적을 사용하여 Carrier Thread 고정(pinning) 없이
- * Virtual Thread 환경에서도 안전하게 동작합니다.
+ * [clear] 이전 계산은 기존 호출자에게만 전달하며, 새 계산을 덮어쓰지 않습니다.
+ * 캐시에 저장하지 못하면 대기 중인 Future를 원인 예외로 완료합니다.
  */
 class Cache2kAsyncMemoizer<T: Any, R: Any>(
     private val cache: Cache<T, R>,
@@ -54,50 +48,15 @@ class Cache2kAsyncMemoizer<T: Any, R: Any>(
 
     companion object: KLoggingChannel()
 
-    private val inFlight = ConcurrentHashMap<T, CompletableFuture<R>>()
-    private val lock = ReentrantLock()
+    private val state = AsyncMemoizerState(
+        read = cache::peek,
+        write = cache::put,
+        invalidate = cache::clear,
+        evaluate = asyncEvaluator,
+        nullFailure = { BluetapeException("asyncEvaluator returns null. input=$it") },
+    )
 
-    override fun invoke(input: T): CompletableFuture<R> {
-        // 1. 완료된 결과 캐시 hit
-        if (cache.containsKey(input)) {
-            return completableFutureOf(cache[input] as R)
-        }
+    override fun invoke(input: T): CompletableFuture<R> = state.get(input)
 
-        // 2. in-flight 확인 또는 신규 등록
-        val promise = CompletableFuture<R>()
-        val existing = inFlight.putIfAbsent(input, promise)
-        if (existing != null) return existing
-
-        // 3. evaluator를 lock 밖에서 실행 (Virtual Thread-safe)
-        runCatching { asyncEvaluator(input) }
-            .fold(
-                onSuccess = { future ->
-                    future.whenComplete { value, error ->
-                        inFlight.remove(input)
-                        if (value == null || error != null) {
-                            val ex = error ?: BluetapeException("asyncEvaluator returns null. input=$input")
-                            log.warn(error) { "Fail to run `asyncEvaluator` by input=$input" }
-                            promise.completeExceptionally(ex)
-                        } else {
-                            cache.put(input, value)
-                            promise.complete(value)
-                            log.debug { "Success to run `asyncEvaluator`. input=$input, result=$value" }
-                        }
-                    }
-                },
-                onFailure = { error ->
-                    inFlight.remove(input)
-                    promise.completeExceptionally(error)
-                }
-            )
-
-        return promise
-    }
-
-    override fun clear() {
-        lock.withLock {
-            inFlight.clear()
-            cache.clear()
-        }
-    }
+    override fun clear() = state.clear()
 }
