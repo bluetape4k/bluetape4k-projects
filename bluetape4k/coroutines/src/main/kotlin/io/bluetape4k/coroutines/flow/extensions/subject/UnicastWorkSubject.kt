@@ -17,7 +17,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * - `emit`된 값은 내부 큐에 적재되고, 활성 collector 1개가 순차 소비합니다.
  * - 동일 시점에 두 번째 collector가 진입하면 `IllegalStateException`이 발생합니다.
  * - `complete`/`emitError` 이후에도 큐에 남아 있는 값은 먼저 소비되고, 그 다음 완료 또는 예외가 전파됩니다.
- * - 큐는 `ConcurrentLinkedQueue`를 사용하며 값 누적량에 비례해 메모리를 사용합니다.
+ * - 기본 생성자는 무제한이다. 양수 용량을 지정하면 구독 전에도 큐가 가득 찬 동안 `emit`이 대기한다.
+ * - 용량 지정 시 종료 후 발행과 대기 중이던 발행은 `ClosedSendChannelException`으로 실패한다.
+ * - 구독 취소 시 대기 중인 생산자는 다음 구독자가 공간을 비우거나 종료 신호가 올 때까지 기다린다.
  *
  * ```kotlin
  * val subject = UnicastWorkSubject<Int>()
@@ -27,7 +29,15 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * // result == [0, 1, 2]
  * ```
  */
-class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
+class UnicastWorkSubject<T: Any> private constructor(
+    private val bounded: BoundedUnicastBuffer<T>?,
+): AbstractFlow<T>(), SubjectApi<T> {
+
+    constructor(): this(null)
+
+    /** 소비 중인 값 외에 최대 [capacity]개를 보관한다. */
+    constructor(capacity: Int): this(BoundedUnicastBuffer(capacity))
+
 
     companion object: KLoggingChannel() {
         @JvmField
@@ -84,7 +94,7 @@ class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val end = terminal.value
-                val value = queue.poll()
+                val value = bounded?.poll() ?: queue.poll()
                 if (value != null) {
                     collector.emit(value)
                 } else if (end != null) {
@@ -104,13 +114,18 @@ class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * 값을 큐에 추가하고 대기 중 collector를 깨웁니다.
      *
      * ## 동작/계약
-     * - 값은 즉시 `ConcurrentLinkedQueue`에 적재됩니다.
+     * - 기본 생성자는 즉시 적재하고 용량을 지정하면 빈자리가 날 때까지 기다립니다.
      * - 활성 collector가 없어도 값은 큐에 남아 이후 collect에서 소비됩니다.
      * - 수신 객체 상태(큐 길이)가 변경됩니다.
      *
      * @param value 큐에 추가할 값입니다.
      */
     override suspend fun emit(value: T) {
+        if (bounded != null) {
+            bounded.put(value)
+            resumable.resume()
+            return
+        }
         queue.offer(value)
         resumable.resume()
     }
@@ -126,6 +141,7 @@ class UnicastWorkSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param ex 종료 시 전파할 예외입니다.
      */
     override suspend fun emitError(ex: Throwable?) {
+        bounded?.close()
         if (terminal.compareAndSet(null, ex ?: terminated)) {
             resumable.resume()
         }

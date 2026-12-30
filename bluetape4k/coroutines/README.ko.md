@@ -141,6 +141,18 @@ suspend fun flowExample() {
 - `amb`, `race`, `withLatestFrom`
 - `groupBy`, `publish`, `replay`
 
+#### 단일 구독자의 대기열 제한
+
+`UnicastSubject<Int>(capacity = 64)`와 `UnicastWorkSubject<Int>(capacity = 64)`는
+처리 중인 값을 제외하고 최대 64개를 보관합니다. 용량을 생략하면 기존처럼 무제한입니다.
+구독 전에도 큐가 차면 `emit`이 대기하므로 큐가 차기 전에 별도 코루틴에서 수집을 시작하세요.
+수락한 순서대로 전달하며 동시 생산자 간 수락 순서는 보장하지 않습니다.
+
+용량을 지정하면 완료나 오류가 발생했을 때 대기 중인 발행과 이후 발행은
+`ClosedSendChannelException`으로 실패합니다. 이미 수락한 값은 종료 전에 전달합니다.
+일반 구독자를 취소하면 큐를 비우고 발행을 거부합니다. 작업형은 큐를 유지하고
+다음 구독자가 소비하거나 종료 신호가 올 때까지 기다립니다.
+
 #### Flow를 Map으로 수집하기
 
 키가 유일해야 하면 `associateByUnique`를 사용합니다. 중복 키를 만나면 즉시 실패합니다.

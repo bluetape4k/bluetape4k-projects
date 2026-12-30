@@ -18,7 +18,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * - collector는 최대 1개만 등록할 수 있고, 두 번째 collect 시 `IllegalStateException`이 발생합니다.
  * - collector가 붙기 전 emit 값은 내부 큐에 버퍼링되며, collector가 시작되면 순서대로 전달됩니다.
  * - `complete()` 또는 `emitError()` 이후 종료 상태가 되며, 이후 재수집은 허용되지 않습니다.
- * - 내부 큐는 `ConcurrentLinkedQueue`를 사용하며 emit 수에 비례해 메모리 사용량이 증가할 수 있습니다.
+ * - 기본 생성자는 무제한이다. 양수 용량을 지정하면 구독 전에도 큐가 가득 찬 동안 `emit`이 대기한다.
+ * - 용량 지정 시 종료 후 발행과 대기 중이던 발행은 `ClosedSendChannelException`으로 실패한다.
+ * - 구독 취소 시 버퍼를 비우며 용량을 지정한 경우 대기 중인 생산자도 종료한다.
  *
  * ```kotlin
  * val us = UnicastSubject<Int>()
@@ -27,7 +29,15 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * // out == [1, 2]
  * ```
  */
-class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
+class UnicastSubject<T: Any> private constructor(
+    private val bounded: BoundedUnicastBuffer<T>?,
+): AbstractFlow<T>(), SubjectApi<T> {
+
+    constructor(): this(null)
+
+    /** 소비 중인 값 외에 최대 [capacity]개를 보관한다. */
+    constructor(capacity: Int): this(BoundedUnicastBuffer(capacity))
+
 
     companion object: KLoggingChannel() {
         private val terminatedCollector = FlowCollector<Any?> {
@@ -124,7 +134,7 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
             while (true) {
                 currentCoroutineContext().ensureActive()
                 val end = terminal.value
-                val value = queue.poll()
+                val value = bounded?.poll() ?: queue.poll()
                 if (value != null) {
                     collector.emit(value)
                 } else if (end != null) {
@@ -136,6 +146,7 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
             }
         } finally {
             current.value = terminatedCollector
+            bounded?.close(discard = true)
             queue.clear()
         }
     }
@@ -144,8 +155,8 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * 값을 큐에 적재하고 collector를 깨웁니다.
      *
      * ## 동작/계약
-     * - 종료 sentinel 상태가 아니면 값을 큐에 넣고 `resume()`을 호출합니다.
-     * - 종료 sentinel 상태면 새 값을 버리고 큐를 정리합니다.
+     * - 기본 생성자에서 종료 sentinel 상태가 아니면 값을 큐에 넣고 `resume()`을 호출합니다.
+     * - 기본 생성자에서 종료 sentinel 상태면 새 값을 버리고 큐를 정리합니다.
      * - 수신 객체 내부 큐 상태를 변경(mutate)합니다.
      *
      * ```kotlin
@@ -156,6 +167,11 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param value 방출할 값입니다.
      */
     override suspend fun emit(value: T) {
+        if (bounded != null) {
+            bounded.put(value)
+            resumable.resume()
+            return
+        }
         if (collectorCancelled) return
         queue.offer(value)
         // 등록 확인과 삽입 사이에 구독자가 취소된 경우에도 값을 남기지 않는다.
@@ -178,6 +194,7 @@ class UnicastSubject<T: Any>: AbstractFlow<T>(), SubjectApi<T> {
      * @param ex 종료 원인 예외입니다.
      */
     override suspend fun emitError(ex: Throwable?) {
+        bounded?.close()
         if (terminal.compareAndSet(null, ex ?: terminated)) {
             resumable.resume()
         }
