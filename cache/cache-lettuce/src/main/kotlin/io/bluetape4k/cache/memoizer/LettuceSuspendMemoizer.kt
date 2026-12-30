@@ -69,9 +69,10 @@ class LettuceSuspendMemoizer<K: Any, V: Any>(
             }
 
             val evaluated = evaluator(key)
-            val isNew = map.putIfAbsent(key.toString(), evaluated)
             val winner = mutex.withLock {
-                if (isNew) evaluated else (map.get(key.toString()) ?: evaluated)
+                if (inFlight[key] !== deferred) evaluated
+                else if (map.putIfAbsent(key.toString(), evaluated)) evaluated
+                else map.get(key.toString()) ?: evaluated
             }
             deferred.complete(winner)
             return winner
