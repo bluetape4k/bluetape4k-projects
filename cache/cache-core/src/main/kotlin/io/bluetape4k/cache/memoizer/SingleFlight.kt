@@ -5,42 +5,47 @@ import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
- * Coordinates same-key in-flight loading for blocking, [CompletableFuture], and suspend evaluators.
- *
- * ## Contract
- * - At most one evaluator runs for a key while its flight remains registered.
- * - [clear] increments the generation before removing in-flight entries. Callers that finish after
- *   [clear] can still receive their computed result, but [isCurrent] lets memoizers skip stale cache writes.
- * - Failed and cancelled evaluators are removed from the in-flight map so later calls can retry.
- * - Java futures that complete with `null` fail with [NullPointerException] because memoizer values are non-null.
+ * 같은 키의 동시 호출은 첫 호출의 계산을 공유한다.
+ * 등록과 결과 반영만 [clear]와 직렬화하고, 평가 및 대기는 잠금 밖에서 수행한다.
+ * 이전 세대의 호출자는 결과를 받지만 새 세대의 캐시를 변경할 수 없다.
  */
 internal class SingleFlight<K: Any, V: Any> {
 
-    private val generation = AtomicLong(0)
+    private val lock = ReentrantLock()
+    private var generation = SingleFlightToken()
     private val blockingFlights = ConcurrentHashMap<K, BlockingFlight<V>>()
     private val asyncFlights = ConcurrentHashMap<K, CompletableFuture<V>>()
     private val suspendFlights = ConcurrentHashMap<K, CompletableDeferred<V>>()
 
-    fun token(): SingleFlightToken =
-        SingleFlightToken(generation.get())
+    fun isCurrent(token: SingleFlightToken): Boolean = lock.withLock { generation === token }
 
-    fun isCurrent(token: SingleFlightToken): Boolean =
-        generation.get() == token.generation
+    fun publish(token: SingleFlightToken, write: () -> Unit) {
+        lock.withLock {
+            if (generation === token) write()
+        }
+    }
 
-    fun clear() {
-        generation.incrementAndGet()
-        blockingFlights.clear()
-        asyncFlights.clear()
-        suspendFlights.clear()
+    fun clear(clearCache: () -> Unit = {}) {
+        lock.withLock {
+            generation = SingleFlightToken()
+            blockingFlights.clear()
+            asyncFlights.clear()
+            suspendFlights.clear()
+            clearCache()
+        }
     }
 
     fun run(key: K, evaluator: (SingleFlightToken) -> V): V {
-        val token = token()
         val flight = BlockingFlight<V>()
-        val existing = blockingFlights.putIfAbsent(key, flight)
+        val token: SingleFlightToken
+        val existing = lock.withLock {
+            token = generation
+            blockingFlights.putIfAbsent(key, flight)
+        }
         if (existing != null) return existing.await()
 
         try {
@@ -56,9 +61,12 @@ internal class SingleFlight<K: Any, V: Any> {
     }
 
     fun runAsync(key: K, evaluator: (SingleFlightToken) -> CompletableFuture<V>): CompletableFuture<V> {
-        val token = token()
         val promise = CompletableFuture<V>()
-        val existing = asyncFlights.putIfAbsent(key, promise)
+        val token: SingleFlightToken
+        val existing = lock.withLock {
+            token = generation
+            asyncFlights.putIfAbsent(key, promise)
+        }
         if (existing != null) return existing
 
         try {
@@ -81,9 +89,12 @@ internal class SingleFlight<K: Any, V: Any> {
     }
 
     suspend fun runSuspend(key: K, evaluator: suspend (SingleFlightToken) -> V): V {
-        val token = token()
         val deferred = CompletableDeferred<V>()
-        val existing = suspendFlights.putIfAbsent(key, deferred)
+        val token: SingleFlightToken
+        val existing = lock.withLock {
+            token = generation
+            suspendFlights.putIfAbsent(key, deferred)
+        }
         if (existing != null) return existing.await()
 
         try {
@@ -136,6 +147,4 @@ internal class SingleFlight<K: Any, V: Any> {
     }
 }
 
-internal class SingleFlightToken internal constructor(
-    internal val generation: Long,
-)
+internal class SingleFlightToken

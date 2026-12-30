@@ -3,9 +3,7 @@ package io.bluetape4k.cache.memoizer.inmemory
 import io.bluetape4k.cache.memoizer.Memoizer
 import io.bluetape4k.cache.memoizer.SingleFlight
 import io.bluetape4k.logging.KLogging
-import okio.withLock
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.locks.ReentrantLock
 
 /**
  * 이 blocking evaluator를 위한 [InMemoryMemoizer]를 생성합니다.
@@ -46,7 +44,6 @@ class InMemoryMemoizer<in T: Any, out R: Any>(
 
     private val resultCache = ConcurrentHashMap<T, R>()
     private val singleFlight = SingleFlight<@UnsafeVariance T, @UnsafeVariance R>()
-    private val lock = ReentrantLock()
 
     override fun invoke(input: T): R {
         val cache = resultCache
@@ -54,7 +51,7 @@ class InMemoryMemoizer<in T: Any, out R: Any>(
 
         return cache[input] ?: flights.run(input) { token ->
             cache[input] ?: evaluator(input).also { result ->
-                if (flights.isCurrent(token)) {
+                flights.publish(token) {
                     cache[input] = result
                 }
             }
@@ -62,9 +59,6 @@ class InMemoryMemoizer<in T: Any, out R: Any>(
     }
 
     override fun clear() {
-        lock.withLock {
-            singleFlight.clear()
-            resultCache.clear()
-        }
+        singleFlight.clear { resultCache.clear() }
     }
 }
