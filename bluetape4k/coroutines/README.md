@@ -67,6 +67,7 @@ Behavior notes:
 - `await()` is the preferred API inside coroutines
 - `value` blocks the calling thread until completion
 - `map` / `flatMap` create new `DeferredValue` instances and do not mutate the source
+- Distinct instances remain unequal even when they produce equal results. Compare results with `first.await() == second.await()`.
 
 ### Deferred Helpers
 

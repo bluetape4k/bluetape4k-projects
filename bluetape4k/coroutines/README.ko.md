@@ -67,6 +67,7 @@ val tripled = source.flatMap { deferredValueOf { it * 3 } }
 - `await()`는 코루틴 내부에서 권장되는 API
 - `value`는 완료될 때까지 호출 스레드를 블록
 - `map` / `flatMap`은 새 `DeferredValue` 인스턴스를 생성하며 소스를 변경하지 않음
+- 같은 결과를 내는 작업도 서로 다른 인스턴스라면 동등하지 않습니다. 결과를 비교할 때는 `first.await() == second.await()`를 사용합니다.
 
 ### Deferred 헬퍼
 
