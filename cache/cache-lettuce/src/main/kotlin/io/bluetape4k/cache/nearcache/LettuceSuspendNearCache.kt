@@ -144,10 +144,13 @@ class LettuceSuspendNearCache<V: Any>(
                 .await()
             values.forEachIndexed { index, keyValue ->
                 if (keyValue.hasValue()) {
+                    backHitCount.incrementAndGet()
                     val value = keyValue.value
                     val key = missedKeys[index]
                     result[key] = value
                     frontCache.put(key, value)
+                } else {
+                    backMissCount.incrementAndGet()
                 }
             }
         }
