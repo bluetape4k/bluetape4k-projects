@@ -84,6 +84,11 @@
 
 ### 버그 수정
 
+- `bluetape4k-assertions`에서 `Iterable.shouldBeEmpty`의 전체 순회와 `shouldContainSame` 실패 시
+  재순회를 없앴다. `Flow.assertResult(vararg)`는 첫 불일치나 초과 방출에서 즉시 실패한다
+  ([#2452](https://github.com/bluetape4k/bluetape4k-projects/issues/2452),
+  [#2453](https://github.com/bluetape4k/bluetape4k-projects/issues/2453),
+  [#2454](https://github.com/bluetape4k/bluetape4k-projects/issues/2454)).
 - `bluetape4k-assertions`의 `assertTimeout`에서 상위 취소와 내부 시간 초과를 보존한다.
   Flow의 비어 있음 검증은 첫 방출에서 실패하고, 포함 여부 검증은 일회성 Iterable도 지원한다
   ([#2444](https://github.com/bluetape4k/bluetape4k-projects/issues/2444),
