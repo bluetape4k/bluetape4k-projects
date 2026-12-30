@@ -7,9 +7,10 @@ import org.cache2k.CacheManager
 import org.cache2k.config.Cache2kConfig
 
 /**
- * 기본 Cache2k [CacheManager]입니다.
+ * JCache 쪽에서 기본 매니저를 닫을 수 있으므로 현재 매니저를 Cache2k에서 조회한다.
  */
-val defaultCache2kManager: CacheManager by lazy { CacheManager.getInstance() }
+val defaultCache2kManager: CacheManager
+    get() = CacheManager.getInstance()
 
 /**
  * [Cache2kBuilder]를 빌드합니다.
