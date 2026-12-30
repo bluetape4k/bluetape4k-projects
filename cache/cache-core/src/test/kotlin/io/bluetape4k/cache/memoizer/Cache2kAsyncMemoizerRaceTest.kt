@@ -5,8 +5,11 @@ import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.cache2k.cache2k
 import io.bluetape4k.cache.memoizer.cache2k.Cache2kAsyncMemoizer
+import org.cache2k.CacheClosedException
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 class Cache2kAsyncMemoizerRaceTest {
@@ -51,6 +54,23 @@ class Cache2kAsyncMemoizerRaceTest {
             calls shouldBeEqualTo 2
             fresh.complete(20)
             next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+        }
+    }
+
+    @Test
+    fun `평가 중 닫힌 Cache2k의 저장 실패로 대기자를 완료한다`() {
+        cache2k<Int, Int> { name("async-closed-cache") }.build().use { cache ->
+            val source = CompletableFuture<Int>()
+            val memo = Cache2kAsyncMemoizer(cache) { source }
+            val first = memo(1)
+            val waiting = memo(1)
+            cache.close()
+            source.complete(10)
+
+            listOf(first, waiting).forEach { result ->
+                val error = assertThrows<ExecutionException> { result.get(5, TimeUnit.SECONDS) }
+                (error.cause is CacheClosedException).shouldBeTrue()
+            }
         }
     }
 }

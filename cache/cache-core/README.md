@@ -247,3 +247,7 @@ val value = memo("recover")      // recomputes and returns 7
 ## Failure and lifecycle contract
 
 The affected Caffeine suspend, Hazelcast suspend, and Redisson suspend/async memoizers order cache publication with clear. An evaluation started before clear can still return to its original caller, but cannot repopulate the cleared cache or overwrite a newer generation. This guarantee is local to the memoizer instance, not a distributed invalidation protocol.
+
+The Cache2k, Caffeine, Ehcache, and JCache `AsyncMemoizer` implementations also order writes with `clear()` within each instance.
+Earlier evaluations return to their original callers without overwriting newer values. A failed write completes the shared future
+with the original exception so subsequent requests can retry. Evaluators run outside the lock.

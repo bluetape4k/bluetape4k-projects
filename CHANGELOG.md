@@ -84,6 +84,11 @@
 
 ### 버그 수정
 
+- `bluetape4k-cache-core`의 Cache2k·Caffeine·Ehcache·JCache 비동기 Memoizer에서
+  무효화 이전 계산이 새 값을 덮어쓰는 문제를 수정했다. 저장 실패 시 공유 Future에 원인 예외를 전달한다
+  ([#2404](https://github.com/bluetape4k/bluetape4k-projects/issues/2404),
+  [#2405](https://github.com/bluetape4k/bluetape4k-projects/issues/2405),
+  [#2406](https://github.com/bluetape4k/bluetape4k-projects/issues/2406)).
 - `bluetape4k-kafka-logback`의 `KafkaAppender`가 지연 로그 처리나 `flush()` 실패 후에도 producer 종료를 시도하고, 일반 로그마다 수행하던 `flush()`를 생략한다 ([#2423](https://github.com/bluetape4k/bluetape4k-projects/issues/2423), [#2427](https://github.com/bluetape4k/bluetape4k-projects/issues/2427)).
 - `bluetape4k-elasticsearch`의 `searchAsFlow`가 응답의 최신 PIT ID로 후속 조회와 해제를 수행한다.
   직전 요청과 같은 커서를 받으면 중복 페이지를 발행하기 전에 실패한다
