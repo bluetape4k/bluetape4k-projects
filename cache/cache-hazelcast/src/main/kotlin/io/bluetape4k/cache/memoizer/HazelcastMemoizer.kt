@@ -72,7 +72,7 @@ class HazelcastMemoizer<K: Any, V: Any>(
         inFlight[key]?.let { return it.join() }
 
         val promise = CompletableFuture<V>()
-        val existing = inFlight.putIfAbsent(key, promise)
+        val existing = lock.withLock { inFlight.putIfAbsent(key, promise) }
         if (existing != null) return existing.join()
 
         try {
@@ -83,7 +83,10 @@ class HazelcastMemoizer<K: Any, V: Any>(
             }
 
             val evaluated = evaluator(key)
-            val winner = imap.putIfAbsent(key, evaluated) ?: evaluated
+            val winner = lock.withLock {
+                if (inFlight[key] === promise) imap.putIfAbsent(key, evaluated) ?: evaluated
+                else evaluated
+            }
             promise.complete(winner)
             return winner
         } catch (e: Throwable) {

@@ -65,7 +65,7 @@ class AsyncHazelcastMemoizer<K: Any, V: Any>(
     override fun invoke(key: K): CompletableFuture<V> {
         // 1. in-flight 확인 또는 신규 등록 (Virtual Thread-safe)
         val promise = CompletableFuture<V>()
-        val existing = inFlight.putIfAbsent(key, promise)
+        val existing = lock.withLock { inFlight.putIfAbsent(key, promise) }
         if (existing != null) return existing
 
         // 2. Hazelcast에서 캐시 조회 후, miss 시 evaluator 실행
@@ -76,7 +76,10 @@ class AsyncHazelcastMemoizer<K: Any, V: Any>(
                 } else {
                     CompletableFuture.supplyAsync {
                         val value = evaluator(key)
-                        imap.putIfAbsent(key, value) ?: value
+                        lock.withLock {
+                            if (inFlight[key] === promise) imap.putIfAbsent(key, value) ?: value
+                            else value
+                        }
                     }
                 }
             }
