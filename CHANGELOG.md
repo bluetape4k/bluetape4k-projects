@@ -84,6 +84,10 @@
 
 ### 버그 수정
 
+- `bluetape4k-elasticsearch`의 `searchAsFlow`가 응답의 최신 PIT ID로 후속 조회와 해제를 수행한다.
+  직전 요청과 같은 커서를 받으면 중복 페이지를 발행하기 전에 실패한다
+  ([#2425](https://github.com/bluetape4k/bluetape4k-projects/issues/2425),
+  [#2426](https://github.com/bluetape4k/bluetape4k-projects/issues/2426)).
 - `bluetape4k-assertions`에서 `Iterable.shouldBeEmpty`의 전체 순회와 `shouldContainSame` 실패 시
   재순회를 없앴다. `Flow.assertResult(vararg)`는 첫 불일치나 초과 방출에서 즉시 실패한다
   ([#2452](https://github.com/bluetape4k/bluetape4k-projects/issues/2452),

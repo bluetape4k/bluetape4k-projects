@@ -151,7 +151,13 @@ suspend fun scrollAllDocuments() {
 }
 ```
 
-**중요**: search_after 가 올바르게 작동하려면 정렬 절에 tie-breaker (예: `_shard_doc`)를 반드시 포함해야 합니다. `searchAsFlow`는 PIT close를 non-cancellable cleanup boundary에서 수행하므로 timeout이나 collector cancellation이 발생해도 원래 cancellation을 전파하기 전에 PIT cleanup을 시도합니다.
+정렬 조건에 `_shard_doc` 같은 동점 구분 키를 포함하세요. `searchAsFlow`는 빈 페이지를
+포함해 응답에 새 PIT ID가 있으면 다음 요청과 종료에 사용합니다. ID가 생략되면 직전
+ID를 유지합니다.
+
+마지막 정렬 키가 요청의 `search_after` 커서와 같으면 해당 페이지의 문서를 발행하기 전에
+`IllegalStateException`을 던집니다. 정상 완료, 실패, 취소 시에는 취소되지 않는 구간에서
+최신 PIT를 한 번 닫으려고 시도합니다.
 
 ### 4. Flow를 사용한 일괄 인덱싱
 
