@@ -206,3 +206,17 @@ class CaffeineHazelcastLocalCache<V: Any>(
         cache.cleanUp()
     }
 }
+
+/**
+ * 원격 쓰기는 일부만 반영되거나 응답을 받기 전에 취소될 수 있습니다.
+ * 실패 시 이전 값을 복원하지 않고 대상 키를 무효화해 다음 조회에서 다시 읽습니다.
+ */
+@Suppress("TooGenericExceptionCaught")
+internal inline fun writeThrough(invalidate: () -> Unit, write: () -> Unit) {
+    try {
+        write()
+    } catch (failure: Exception) {
+        invalidate()
+        throw failure
+    }
+}

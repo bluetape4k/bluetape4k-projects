@@ -39,7 +39,7 @@ Two main modes are supported:
 - **Write-through**
   - front-cache hit returns immediately
   - front-cache miss reads from IMap and repopulates the front cache
-  - writes update both front cache and IMap synchronously
+  - synchronous and suspending `put` and `putAll` update the front cache after IMap succeeds. On failure or cancellation, they invalidate the affected local keys so the next read sees any partial writes.
   - invalidation is handled through `IMap` `EntryListener`
 
 - **Write-behind (Resilient)**
