@@ -9,6 +9,7 @@
 
 ### 추가
 
+- `bluetape4k-coroutines`의 `UnicastSubject`와 `UnicastWorkSubject`에 양수 용량을 지정하면 큐가 찼을 때 생산자가 기다린다. ([#2508](https://github.com/bluetape4k/bluetape4k-projects/issues/2508)).
 - `bluetape4k-javatimes`에 `LocalDate` closed/open named factory와 단일 단위
   `Period` generic progression을 추가했다. 기존 `Duration` 경로와 JVM ABI는
   유지하며, 사용자 정의 `TemporalAmount`는 생성 시 거부하므로 호출자는
@@ -54,6 +55,7 @@
 
 ### 변경
 
+- `bluetape4k-coroutines`의 다중 `select`가 수집마다 배열 두 개를 재사용해 상태가 바뀔 때마다 발생하던 배열 복사를 없앴다. ([#2019](https://github.com/bluetape4k/bluetape4k-projects/issues/2019)).
 - `bluetape4k-coroutines`에서 기본 `concatMapEager`와 `concatArrayEager`의 즉시 구독을 유지하고 내부 버퍼를 소스별 64개로 제한한다
   ([#2017](https://github.com/bluetape4k/bluetape4k-projects/issues/2017)).
 
@@ -82,6 +84,7 @@
 
 ### 버그 수정
 
+- `bluetape4k-coroutines`의 `Flow.replay`가 밀리초 미만의 양수 보존 시간을 0으로 처리하던 문제를 수정했다. ([#2506](https://github.com/bluetape4k/bluetape4k-projects/issues/2506)).
 - `DeferredValue`는 완료 전후에 같은 해시 키를 유지한다. 완료 값이 같은 서로 다른 인스턴스도 이제 별개의 키다. 결과 비교에는 `first.await() == second.await()`를 사용한다 (#2166).
 - `PropertyCoroutineContext.properties`를 복사하는 도중 마지막 키가 삭제돼도 `NoSuchElementException`이 발생하지 않도록 수정했다 (#2167).
 

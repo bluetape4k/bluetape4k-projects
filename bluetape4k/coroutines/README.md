@@ -141,6 +141,19 @@ Useful entry points:
 - `amb`, `race`, `withLatestFrom`
 - `groupBy`, `publish`, `replay`
 
+#### Limiting a single subscriber’s backlog
+
+`UnicastSubject<Int>(capacity = 64)` and `UnicastWorkSubject<Int>(capacity = 64)`
+hold up to 64 queued values, excluding the value being processed. Without a capacity,
+the queue remains unbounded. A full queue suspends `emit` even before subscription,
+so start a separate consumer before filling it. Values are delivered in acceptance
+order. Concurrent producers have no guaranteed admission order.
+
+Completion or failure rejects pending and future bounded sends with
+`ClosedSendChannelException`. Accepted values drain before termination. Cancelling
+a regular subscriber discards the queue and rejects sends. A work subject keeps
+its queue and waits for another subscriber or termination.
+
 #### Collecting a Flow into a Map
 
 Use `associateByUnique` to fail on the first duplicate key or `associateByMerging` to combine values in arrival order.
