@@ -1,13 +1,15 @@
 package io.bluetape4k.cache.memoizer
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeInstanceOf
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.cache2k.cache2k
 import io.bluetape4k.cache.memoizer.cache2k.Cache2kAsyncMemoizer
 import org.cache2k.CacheClosedException
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
@@ -29,7 +31,7 @@ class Cache2kAsyncMemoizerRaceTest {
 
             first.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
             cache.containsKey(1).shouldBeFalse()
-            (memo(1) === next).shouldBeTrue()
+            memo(1) shouldBeSameInstanceAs next
             calls shouldBeEqualTo 2
             fresh.complete(20)
             next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
@@ -50,7 +52,7 @@ class Cache2kAsyncMemoizerRaceTest {
             old.cancel(false)
 
             first.isCancelled.shouldBeTrue()
-            (memo(1) === next).shouldBeTrue()
+            memo(1) shouldBeSameInstanceAs next
             calls shouldBeEqualTo 2
             fresh.complete(20)
             next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
@@ -64,12 +66,13 @@ class Cache2kAsyncMemoizerRaceTest {
             val memo = Cache2kAsyncMemoizer(cache) { source }
             val first = memo(1)
             val waiting = memo(1)
+            waiting shouldBeSameInstanceAs first
             cache.close()
             source.complete(10)
 
             listOf(first, waiting).forEach { result ->
-                val error = assertThrows<ExecutionException> { result.get(5, TimeUnit.SECONDS) }
-                (error.cause is CacheClosedException).shouldBeTrue()
+                val error = assertFailsWith<ExecutionException> { result.get(5, TimeUnit.SECONDS) }
+                error.cause.shouldBeInstanceOf<CacheClosedException>()
             }
         }
     }
