@@ -1,6 +1,7 @@
 package io.bluetape4k.coroutines.support
 
 import io.bluetape4k.support.requireNotEmpty
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -18,12 +19,13 @@ import kotlin.time.Duration.Companion.seconds
  * 두 `Deferred`가 모두 완료되면 결과를 결합해 새 `Deferred`로 반환합니다.
  *
  * ## 동작/계약
+ * - 호출자 코루틴의 자식으로 실행합니다. LAZY 결과는 부모가 끝나기 전에 시작하거나 취소해야 합니다.
  * - 내부 `async`에서 `src1.await()`와 `src2.await()`를 기다린 뒤 `zipper`를 적용합니다.
  * - 둘 중 하나라도 실패/취소되면 해당 예외/취소가 반환 `Deferred`로 전파됩니다.
  * - `coroutineStart`로 반환 `Deferred`의 시작 시점을 제어할 수 있습니다.
  *
  * ```kotlin
- * val result = scope.zip(d1, d2) { a, b -> a + b }.await()
+ * val result = zip(d1, d2) { a, b -> a + b }.await()
  * // result == d1.await() + d2.await()
  * ```
  * @param src1 첫 번째 입력 `Deferred`입니다.
@@ -36,12 +38,12 @@ suspend inline fun <T1, T2, R> zip(
     src2: Deferred<T2>,
     coroutineStart: CoroutineStart = CoroutineStart.DEFAULT,
     crossinline zipper: suspend (T1, T2) -> R,
-): Deferred<R> = coroutineScope {
-    async(start = coroutineStart) {
+): Deferred<R> =
+    CoroutineScope(currentCoroutineContext()).async(start = coroutineStart) {
         zipper(src1.await(), src2.await())
     }
-}
 
+/** [zip]과 동일하게 호출자 코루틴의 자식으로 두 결과를 결합합니다. */
 suspend inline fun <T1, T2, R> Deferred<T1>.zipWith(
     other: Deferred<T2>,
     coroutineStart: CoroutineStart = CoroutineStart.DEFAULT,
@@ -54,9 +56,9 @@ suspend inline fun <T1, T2, R> Deferred<T1>.zipWith(
  * `Deferred` 완료 값을 변환하는 새 `Deferred`를 생성합니다.
  *
  * ## 동작/계약
+ * - 호출자 코루틴의 자식으로 실행합니다. LAZY 결과는 부모가 끝나기 전에 시작하거나 취소해야 합니다.
  * - 수신 `Deferred`를 `await()`한 뒤 `transform`을 적용합니다.
  * - 수신 `Deferred`의 실패/취소 또는 `transform` 예외는 그대로 전파됩니다.
- * - 결과 `Deferred`는 현재 `coroutineScope`에서 `async(start = coroutineStart)`로 생성됩니다.
  *
  * ```kotlin
  * val out = deferred.map { it * 10 }.await()
@@ -68,18 +70,16 @@ suspend inline fun <T1, T2, R> Deferred<T1>.zipWith(
 suspend inline fun <T, R> Deferred<T>.map(
     coroutineStart: CoroutineStart = CoroutineStart.DEFAULT,
     crossinline transform: suspend (T) -> R,
-): Deferred<R> = coroutineScope {
-    val self = this@map
-
-    async(start = coroutineStart) {
-        transform(self.await())
+): Deferred<R> =
+    CoroutineScope(currentCoroutineContext()).async(start = coroutineStart) {
+        transform(this@map.await())
     }
-}
 
 /**
  * `Deferred<Collection<T>>`의 모든 원소를 `flatMap`으로 확장해 새 컬렉션으로 반환합니다.
  *
  * ## 동작/계약
+ * - 호출자 코루틴의 자식으로 실행합니다. LAZY 결과는 부모가 끝나기 전에 시작하거나 취소해야 합니다.
  * - 수신 컬렉션을 `await()`한 뒤 각 원소에 `transform`을 적용하고 결과를 평탄화합니다.
  * - 반환 타입은 `List<R>`이지만 시그니처는 `Collection<R>`입니다.
  * - 수신 `Deferred` 실패/취소 또는 `transform` 예외는 그대로 전파됩니다.
@@ -92,18 +92,14 @@ suspend inline fun <T, R> Deferred<T>.map(
 suspend inline fun <K, T: Collection<K>, R> Deferred<T>.mapAll(
     coroutineStart: CoroutineStart = CoroutineStart.DEFAULT,
     crossinline transform: (K) -> Iterable<R>,
-): Deferred<Collection<R>> = coroutineScope {
-    val self = this@mapAll
-
-    async(start = coroutineStart) {
-        self.await().flatMap { transform(it) }
-    }
-}
+): Deferred<Collection<R>> =
+    map(coroutineStart) { items -> items.flatMap { transform(it) } }
 
 /**
  * `Deferred<Collection<T>>`의 각 원소를 1:1로 변환해 새 컬렉션으로 반환합니다.
  *
  * ## 동작/계약
+ * - 호출자 코루틴의 자식으로 실행합니다. LAZY 결과는 부모가 끝나기 전에 시작하거나 취소해야 합니다.
  * - 수신 컬렉션을 `await()`한 뒤 `map`을 적용합니다.
  * - 반환 타입은 `List<R>`이지만 시그니처는 `Collection<R>`입니다.
  * - 수신 `Deferred` 실패/취소 또는 `transform` 예외는 그대로 전파됩니다.
@@ -116,13 +112,8 @@ suspend inline fun <K, T: Collection<K>, R> Deferred<T>.mapAll(
 suspend inline fun <K, T: Collection<K>, R> Deferred<T>.concatMap(
     coroutineStart: CoroutineStart = CoroutineStart.DEFAULT,
     crossinline transform: (K) -> R,
-): Deferred<Collection<R>> = coroutineScope {
-    val self = this@concatMap
-
-    async(start = coroutineStart) {
-        self.await().map { transform(it) }
-    }
-}
+): Deferred<Collection<R>> =
+    map(coroutineStart) { items -> items.map { transform(it) } }
 
 /**
  * 여러 `Deferred` 중 가장 먼저 완료된 값을 반환합니다.
