@@ -20,7 +20,12 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * - 종료 시 producer flush/close를 시도합니다.
  */
 @Suppress("TooManyFunctions")
-class KafkaAppender<E: Any>: AbstractKafkaAppender<E>() {
+class KafkaAppender<E: Any> internal constructor(
+    producerFactory: KafkaAppender<E>.() -> Producer<ByteArray, ByteArray>?,
+): AbstractKafkaAppender<E>() {
+
+    constructor(): this({ createProducer() })
+
     companion object {
         /**
          * Kafka Client의 로그는 따로 처리하기 위해 (`org.apache.kafka.clients`)
@@ -34,7 +39,7 @@ class KafkaAppender<E: Any>: AbstractKafkaAppender<E>() {
     // Kafka Client가 출력하는 로그는 따로 처리하기 위해 queue에 담아둔다.
     private val deferQueue = ConcurrentLinkedQueue<E>()
 
-    private val producer: Producer<ByteArray, ByteArray>? by lazy { createProducer() }
+    private val producer: Producer<ByteArray, ByteArray>? by lazy { producerFactory() }
 
     private val exportExceptionHandler = ExportExceptionHandler<E> { event, exception ->
         if (exception != null) {
@@ -48,6 +53,7 @@ class KafkaAppender<E: Any>: AbstractKafkaAppender<E>() {
     override fun doAppend(event: E) {
         // Kafka 관련 로그를 모아 둔 deferQueue의 로그를 먼저 처리한다.
         drainDeferQueue()
+        producer?.flush()
 
         val isKafkaLog = event is ILoggingEvent && event.loggerName.startsWith(KAFKA_LOGGER_PREFIX)
         if (isKafkaLog) {
@@ -62,15 +68,12 @@ class KafkaAppender<E: Any>: AbstractKafkaAppender<E>() {
      *
      * ## 동작/계약
      * - 큐를 비울 때까지 poll하며 append를 재호출합니다.
-     * - drain 후 producer flush를 수행합니다.
      */
     private fun drainDeferQueue() {
         do {
             val event = deferQueue.poll()
             event?.let { append(it) }
         } while (event != null)
-
-        producer?.flush()
     }
 
     override fun append(event: E) {
@@ -102,19 +105,24 @@ class KafkaAppender<E: Any>: AbstractKafkaAppender<E>() {
         super.start()
     }
 
+    @Synchronized
     override fun stop() {
-        drainDeferQueue()
-        deferQueue.clear()
-        runCatching {
-            producer?.let {
-                it.flush()
-                it.close()
-                addInfo("Kafka Producer closed.")
+        if (!isStarted) return
+
+        try {
+            runCatching { drainDeferQueue() }
+                .onFailure { addWarn("Fail to drain deferred Kafka logs.", it) }
+            producer?.let { current ->
+                runCatching { current.flush() }
+                    .onFailure { addWarn("Fail to flush Kafka Producer.", it) }
+                runCatching { current.close() }
+                    .onSuccess { addInfo("Kafka Producer closed.") }
+                    .onFailure { addWarn("Fail to close Kafka Producer.", it) }
             }
-        }.onFailure {
-            addWarn("Fail to close Kafka Producer: ${it.message}", it)
+        } finally {
+            deferQueue.clear()
+            super.stop()
         }
-        super.stop()
     }
 
     override fun addAppender(newAppender: Appender<E>) {
