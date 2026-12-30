@@ -9,10 +9,12 @@ import io.bluetape4k.cache.memoizer.jcache.JCacheAsyncMemoizer
 import io.mockk.every
 import io.mockk.mockk
 import org.awaitility.Awaitility.await
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
@@ -76,6 +78,67 @@ class AsyncMemoizerRaceTest {
 
         first.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
         stored shouldBeEqualTo 20
+    }
+
+    @ParameterizedTest
+    @EnumSource(Backend::class)
+    fun `저장 실패는 모든 대기자에게 원인을 전달하고 재시도를 허용한다`(backend: Backend) {
+        val failure = IllegalStateException("put")
+        val source = CompletableFuture<Int>()
+        var attempts = 0
+        var writes = 0
+        val memo = backend.memoizer(
+            write = { if (++writes == 1) throw failure },
+            evaluate = { if (++attempts == 1) source else CompletableFuture.completedFuture(20) },
+        )
+        val first = memo(1)
+        val waiting = memo(1)
+        source.complete(10)
+        listOf(first, waiting).forEach { result ->
+            val error = assertThrows<ExecutionException> { result.get(1, TimeUnit.SECONDS) }
+            (error.cause === failure).shouldBeTrue()
+        }
+        memo(1).get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+        attempts shouldBeEqualTo 2
+        writes shouldBeEqualTo 2
+    }
+
+    @ParameterizedTest
+    @EnumSource(Backend::class)
+    fun `평가 함수가 Future 반환 전에 실패해도 같은 키를 다시 계산할 수 있다`(backend: Backend) {
+        val failure = IllegalArgumentException("evaluate")
+        var calls = 0
+        val memo = backend.memoizer(write = {}) {
+            if (++calls == 1) throw failure
+            CompletableFuture.completedFuture(20)
+        }
+
+        val error = assertThrows<ExecutionException> { memo(1).get(5, TimeUnit.SECONDS) }
+        (error.cause === failure).shouldBeTrue()
+        memo(1).get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+    }
+
+    @ParameterizedTest
+    @EnumSource(Backend::class)
+    fun `평가 함수가 멈춰도 다른 키의 계산과 clear를 막지 않는다`(backend: Backend) {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val memo = backend.memoizer(write = {}) { key ->
+            if (key == 1) {
+                entered.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            CompletableFuture.completedFuture(key)
+        }
+        val first = CompletableFuture.supplyAsync { memo(1).join() }
+        try {
+            entered.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            memo(2).get(5, TimeUnit.SECONDS) shouldBeEqualTo 2
+            memo.clear()
+        } finally {
+            release.countDown()
+        }
+        first.get(5, TimeUnit.SECONDS) shouldBeEqualTo 1
     }
 
     private fun Backend.memoizer(

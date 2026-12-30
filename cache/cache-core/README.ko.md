@@ -478,3 +478,7 @@ class ResilientMyProviderTest : AbstractNearCacheOperationsTest<String>() {
 ## 실패와 생명주기 계약
 
 Caffeine suspend, Hazelcast suspend, Redisson suspend/async memoizer는 캐시 저장과 clear의 순서를 보장합니다. clear 이전 계산은 원래 호출자에게 결과를 반환할 수 있지만 캐시를 다시 채우거나 새 세대 값을 덮어쓰지 않습니다. 이 보장은 같은 memoizer 인스턴스에 한정되며 분산 무효화 프로토콜은 아닙니다.
+
+Cache2k, Caffeine, Ehcache, JCache의 `AsyncMemoizer`도 같은 인스턴스에서 저장과 `clear()` 순서를 보장합니다.
+이전 계산은 원래 호출자에게 결과를 전달하되 새 값을 덮어쓰지 않습니다. 저장에 실패하면 같은 키를 기다리던 호출자 모두가
+원인 예외를 받고, 후속 요청은 다시 계산할 수 있습니다. 평가 함수는 잠금 밖에서 실행합니다.

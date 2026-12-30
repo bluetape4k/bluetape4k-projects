@@ -20,34 +20,28 @@ internal class AsyncMemoizerState<K: Any, V: Any>(
 
     fun get(key: K): CompletableFuture<V> {
         val promise = lock.withLock {
-            pending[key]?.let { return it }
-            read(key)?.let { return CompletableFuture.completedFuture(it) }
+            val existing = pending[key] ?: read(key)?.let { CompletableFuture.completedFuture(it) }
+            if (existing != null) return existing
             CompletableFuture<V>().also { pending[key] = it }
         }
 
-        fun fail(error: Throwable) {
-            lock.withLock { pending.remove(key, promise) }
-            promise.completeExceptionally(error)
-        }
-
         runCatching {
-            evaluate(key).whenComplete { value, error ->
-                when {
-                    error != null -> fail(error)
-                    value == null -> fail(nullFailure(key))
-                    else -> {
-                        val stored = runCatching {
-                            lock.withLock {
-                                // clear로 등록이 사라졌거나 교체됐다면 기존 호출자에게만 결과를 준다.
-                                if (pending.remove(key, promise)) write(key, value)
-                            }
-                        }
-                        stored.fold({ promise.complete(value) }, promise::completeExceptionally)
-                    }
-                }
-            }
-        }.onFailure(::fail)
+            evaluate(key).whenComplete { value, error -> finish(key, promise, value, error) }
+        }.onFailure { finish(key, promise, null, it) }
         return promise
+    }
+
+    private fun finish(key: K, promise: CompletableFuture<V>, value: V?, error: Throwable?) {
+        // 저장 실패도 원래 호출자가 받은 Future로 전달해야 한다.
+        val publication = runCatching {
+            lock.withLock {
+                val current = pending.remove(key, promise)
+                if (current && error == null && value != null) write(key, value)
+            }
+            error?.let { throw it }
+            value ?: throw nullFailure(key)
+        }
+        publication.fold(promise::complete, promise::completeExceptionally)
     }
 
     fun clear() = lock.withLock {
