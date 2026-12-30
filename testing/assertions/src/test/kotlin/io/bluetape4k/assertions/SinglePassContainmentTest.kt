@@ -30,6 +30,18 @@ class SinglePassContainmentTest {
     fun `일치한 뒤 지연 기대값을 추가로 요청하지 않는다`() {
         val expected = sequence { yield(2); error("불필요한 기대값 순회") }.asIterable()
         listOf(1, 2) shouldContainAny expected
+        var traversals = 0
+        val source = object: AbstractCollection<Int>() {
+            override val size = 2
+            override fun iterator(): Iterator<Int> {
+                traversals++
+                return listOf(1, 2).iterator()
+            }
+        }
+        source shouldContainAny once(4, 2)
+        check(traversals == 1)
+        assertFailsWith<AssertionFailedError> { source shouldContainAny once(4, 5) }
+        check(traversals == 2)
         sortedSetOf(String.CASE_INSENSITIVE_ORDER, "Kotlin") shouldContainAny listOf("kotlin")
     }
 
