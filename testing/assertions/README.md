@@ -132,6 +132,11 @@ class MyTest {
   and `shouldContainNone`. They consume the receiver at most once and stop when the
   result is known. A returned receiver does not rewind. A failure reports the first
   forbidden match without collecting the remaining input.
+- `Iterable.shouldBeEmpty()` checks only whether a first element exists. A null receiver passes.
+- `Flow.assertResult(vararg values)` stops at the first mismatch or extra item. It waits for
+  completion to detect missing items and reports the first differing zero-based index.
+- `shouldContainSame` compares duplicate counts without reading either input again.
+  For two non-null inputs, a mismatch shows expected and actual frequency maps.
 
 ## API Reference
 

@@ -413,7 +413,7 @@ infix fun <T> Iterable<T>?.shouldContentEqual(expected: Iterable<T>?): Iterable<
  *
  * - 양쪽 모두 null이면 통과한다.
  * - 한쪽만 null이면 실패한다.
- * - 원소의 수(cardinality)까지 같아야 통과한다.
+ * - 각 원소의 출현 횟수까지 같아야 통과한다. 불일치 시 원본을 다시 읽지 않고 빈도표를 비교한다.
  *
  * @receiver 검증할 컬렉션 (nullable 허용)
  * @param expected 기대하는 컬렉션 (nullable 허용)
@@ -432,9 +432,10 @@ infix fun <T> Iterable<T>?.shouldContainSame(expected: Iterable<T>?): Iterable<T
     val expectedFreq = expected.groupingBy { it }.eachCount()
     if (actualFreq != expectedFreq) {
         Failures.failComparison(
-            "Expected ${Messages.stringify(this.toList())} to contain same elements as ${Messages.stringify(expected.toList())}, but they differed.",
-            expected.toList(),
-            this.toList()
+            "Expected collections to contain the same elements, but counts differed: " +
+                    "expected ${Messages.stringify(expectedFreq)}, actual ${Messages.stringify(actualFreq)}.",
+            expectedFreq,
+            actualFreq
         )
     }
     return this
