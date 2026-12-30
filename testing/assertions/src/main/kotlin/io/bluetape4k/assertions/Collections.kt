@@ -119,7 +119,7 @@ fun <T> Iterable<T>?.shouldContainAll(vararg expected: T): Iterable<T> =
 infix fun <T> Iterable<T>?.shouldContainAny(expected: Iterable<T>): Iterable<T> {
     if (this == null || !containsCandidate(expected)) {
         Failures.fail(
-            "Expected $containmentSubject to contain at least one of ${expected.containmentSubject}, " +
+            "Expected $containmentSubject to contain at least one of ${expected.candidateDescription}, " +
                     "but contained none."
         )
     }
@@ -147,7 +147,7 @@ infix fun <T> Iterable<T>?.shouldContainNone(expected: Iterable<T>): Iterable<T>
     if (this == null) return null
     containsCandidate(expected) { match ->
         Failures.fail(
-            "Expected $containmentSubject to contain none of ${expected.containmentSubject}, " +
+            "Expected $containmentSubject to contain none of ${expected.candidateDescription}, " +
                     "but contained: ${Messages.stringify(listOf(match))}."
         )
     }
@@ -168,19 +168,49 @@ private fun <T> Iterable<T>?.missingCandidates(candidates: List<T>): List<T> {
 
 // 실패 메시지를 만들 때 일회성 원본의 iterator나 toString을 다시 호출하지 않는다.
 private val Iterable<*>?.containmentSubject: String
-    get() = if (this == null || this is Collection<*>) Messages.stringify(this) else "<Iterable>"
+    get() = when (this) {
+        null -> "<null>"
+        is Collection<*> -> "<Collection(size=$size)>"
+        else -> "<Iterable>"
+    }
+
+private val Iterable<*>.candidateDescription: String
+    get() = if (this is Collection<*>) Messages.stringify(this) else "<Iterable>"
 
 private inline fun <T> Iterable<T>.containsCandidate(
     candidates: Iterable<T>,
     onMatch: (T) -> Unit = {},
 ): Boolean {
     // 집합의 포함 규약을 지키고, 기대값만 지연 입력이면 첫 일치에서 순회를 끝낸다.
-    if (this is Set<T> || (this is Collection<T> && candidates !is Collection<T>)) {
-        return candidates.any { candidate ->
-            if (!contains(candidate)) return@any false
-            onMatch(candidate)
-            true
+    if (this is Set<T>) {
+        for (candidate in candidates) {
+            if (contains(candidate)) {
+                onMatch(candidate)
+                return true
+            }
         }
+        return false
+    }
+    if (this is Collection<T> && candidates !is Collection<T>) {
+        val expected = candidates.iterator()
+        if (!expected.hasNext() || isEmpty()) return false
+        val first = expected.next()
+        // 첫 기대값을 찾는 동안 읽은 원소를 보관해 이후 기대값은 원본을 다시 읽지 않는다.
+        val seen = HashSet<T>()
+        for (item in this) {
+            if (item == first) {
+                onMatch(item)
+                return true
+            }
+            seen.add(item)
+        }
+        for (candidate in expected) {
+            if (candidate in seen) {
+                onMatch(candidate)
+                return true
+            }
+        }
+        return false
     }
     val lookup = candidates.toHashSet()
     if (lookup.isEmpty()) return false
