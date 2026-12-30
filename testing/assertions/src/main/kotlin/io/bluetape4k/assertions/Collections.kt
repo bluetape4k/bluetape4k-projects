@@ -265,17 +265,14 @@ infix fun <T> Iterable<T>?.shouldHaveSize(size: Int): Iterable<T> {
 }
 
 /**
- * 컬렉션이 비어있는지 검증한다.
+ * 첫 원소의 존재 여부만 확인한다. null은 빈 입력으로 처리한다.
  *
  * @receiver 검증할 컬렉션 (nullable 허용)
  * @return receiver (체이닝 지원)
  */
 fun <T> Iterable<T>?.shouldBeEmpty(): Iterable<T>? {
-    val actualSize = this?.count() ?: 0
-    if (actualSize != 0) {
-        Failures.fail(
-            "Expected collection to be empty, but had $actualSize elements: ${Messages.stringify(this)}."
-        )
+    if (this != null && iterator().hasNext()) {
+        Failures.fail("Expected collection to be empty, but it had at least one element.")
     }
     return this
 }
