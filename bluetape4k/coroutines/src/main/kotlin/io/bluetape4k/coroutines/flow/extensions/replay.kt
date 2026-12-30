@@ -55,7 +55,7 @@ fun <T, R> Flow<T>.replay(maxSize: Int, transform: suspend (Flow<T>) -> Flow<R>)
  *
  * ## 동작/계약
  * - 최근 [maxTimeout] 시간 윈도우에 있는 값만 replay 대상으로 유지합니다.
- * - 내부에서는 밀리초 단위로 변환해 subject를 생성합니다.
+ * - 내부에서는 `System.nanoTime()` 기반 나노초 시계와 나노초 단위 창을 사용합니다.
  * - 수신 Flow를 변경하지 않고 새 cold Flow를 반환합니다.
  *
  * ```kotlin
@@ -68,7 +68,7 @@ fun <T, R> Flow<T>.replay(maxSize: Int, transform: suspend (Flow<T>) -> Flow<R>)
  * @param transform replay 공유 Flow를 이용해 최종 Flow를 구성하는 함수입니다.
  */
 fun <T, R> Flow<T>.replay(maxTimeout: Duration, transform: suspend (Flow<T>) -> Flow<R>): Flow<R> =
-    replay({ ReplaySubject(maxTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS) }, transform)
+    replay(Int.MAX_VALUE, maxTimeout, { System.nanoTime() }, transform)
 
 /**
  * 크기+시간 제한 replay subject를 사용해 공유 변환을 수행합니다.
@@ -89,13 +89,13 @@ fun <T, R> Flow<T>.replay(maxTimeout: Duration, transform: suspend (Flow<T>) -> 
  * @param transform replay 공유 Flow를 이용해 최종 Flow를 구성하는 함수입니다.
  */
 fun <T, R> Flow<T>.replay(maxSize: Int, maxTimeout: Duration, transform: suspend (Flow<T>) -> Flow<R>): Flow<R> =
-    replay({ ReplaySubject(maxSize, maxTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS) }, transform)
+    replay(maxSize, maxTimeout, { System.nanoTime() }, transform)
 
 /**
  * 크기+시간 제한 replay subject를 사용자 정의 시간 소스로 생성해 공유 변환을 수행합니다.
  *
  * ## 동작/계약
- * - 시간 판정에 [timeSource] 결과를 사용합니다.
+ * - 시간 판정에 [timeSource]가 반환한 나노초를 사용합니다. 보존 시간은 최대 `Long.MAX_VALUE` 나노초로 제한합니다.
  * - 테스트에서 가상 시간 소스를 주입해 재현 가능한 replay 조건을 만들 수 있습니다.
  * - 수신 Flow를 변경하지 않고 새 cold Flow를 반환합니다.
  *
@@ -107,7 +107,7 @@ fun <T, R> Flow<T>.replay(maxSize: Int, maxTimeout: Duration, transform: suspend
  * ```
  * @param maxSize replay에 유지할 최대 값 개수입니다.
  * @param maxTimeout replay에 유지할 최대 시간입니다.
- * @param timeSource 현재 시각을 반환하는 함수입니다.
+ * @param timeSource 전달받은 단위([TimeUnit.NANOSECONDS])로 현재 시각을 반환하는 함수입니다.
  * @param transform replay 공유 Flow를 이용해 최종 Flow를 구성하는 함수입니다.
  */
 fun <T, R> Flow<T>.replay(
@@ -117,7 +117,7 @@ fun <T, R> Flow<T>.replay(
     transform: suspend (Flow<T>) -> Flow<R>,
 ): Flow<R> =
     replay(
-        { ReplaySubject(maxSize, maxTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS, timeSource) },
+        { ReplaySubject(maxSize, maxTimeout.inWholeNanoseconds, TimeUnit.NANOSECONDS, timeSource) },
         transform
     )
 
