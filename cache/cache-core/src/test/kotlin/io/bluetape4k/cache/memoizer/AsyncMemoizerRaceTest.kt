@@ -1,6 +1,9 @@
 package io.bluetape4k.cache.memoizer
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.memoizer.cache2k.Cache2kAsyncMemoizer
 import io.bluetape4k.cache.memoizer.caffeine.CaffeineAsyncMemoizer
@@ -9,7 +12,6 @@ import io.bluetape4k.cache.memoizer.jcache.JCacheAsyncMemoizer
 import io.mockk.every
 import io.mockk.mockk
 import org.awaitility.Awaitility.await
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.concurrent.CompletableFuture
@@ -32,7 +34,7 @@ class AsyncMemoizerRaceTest {
         val memo = backend.memoizer(
             write = {
                 writing.countDown()
-                check(release.await(10, TimeUnit.SECONDS))
+                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
                 value.set(it)
             },
             clear = { value.set(null) },
@@ -54,7 +56,7 @@ class AsyncMemoizerRaceTest {
             cleared.get(5, TimeUnit.SECONDS)
             writer.get(5, TimeUnit.SECONDS)
             first.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
-            (value.get() == null).shouldBeTrue()
+            value.get().shouldBeNull()
         } finally {
             release.countDown()
         }
@@ -93,10 +95,11 @@ class AsyncMemoizerRaceTest {
         )
         val first = memo(1)
         val waiting = memo(1)
+        waiting shouldBeSameInstanceAs first
         source.complete(10)
         listOf(first, waiting).forEach { result ->
-            val error = assertThrows<ExecutionException> { result.get(1, TimeUnit.SECONDS) }
-            (error.cause === failure).shouldBeTrue()
+            val error = assertFailsWith<ExecutionException> { result.get(1, TimeUnit.SECONDS) }
+            error.cause shouldBeSameInstanceAs failure
         }
         memo(1).get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
         attempts shouldBeEqualTo 2
@@ -113,8 +116,8 @@ class AsyncMemoizerRaceTest {
             CompletableFuture.completedFuture(20)
         }
 
-        val error = assertThrows<ExecutionException> { memo(1).get(5, TimeUnit.SECONDS) }
-        (error.cause === failure).shouldBeTrue()
+        val error = assertFailsWith<ExecutionException> { memo(1).get(5, TimeUnit.SECONDS) }
+        error.cause shouldBeSameInstanceAs failure
         memo(1).get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
     }
 
@@ -126,7 +129,7 @@ class AsyncMemoizerRaceTest {
         val memo = backend.memoizer(write = {}) { key ->
             if (key == 1) {
                 entered.countDown()
-                check(release.await(10, TimeUnit.SECONDS))
+                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
             }
             CompletableFuture.completedFuture(key)
         }
