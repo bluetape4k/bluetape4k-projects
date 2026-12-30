@@ -229,8 +229,9 @@ inline fun <reified K, reified V> javax.cache.CacheManager.getOrCreate(
     configuration: Configuration<K, V> = getDefaultJCacheConfiguration(),
 ): Cache<K, V> {
     cacheName.requireNotBlank("cacheName")
-    return jcacheLock.withLock {
-        get(cacheName) ?: create(cacheName, configuration)
+    get<K, V>(cacheName)?.let { return it }
+    return withCreationLock(cacheName) {
+        get<K, V>(cacheName) ?: create(cacheName, configuration)
     }
 }
 

@@ -357,6 +357,12 @@ val value = suspendCache.get("key")
 
 ### 3. JCache 유틸리티
 
+`JCaching`은 공급자별로 열린 매니저를 공유합니다. 모든 사용자가 작업을 마친 뒤에만 매니저를 닫으세요.
+종료 후 다시 조회하면 열린 매니저를 받습니다. `getOrCreate`는 매니저 인스턴스와 캐시 이름이 같은 경우에만
+생성을 조율합니다. Lettuce처럼 이름만으로 조회할 수 있는 공급자에서는 `getOrCreateByName`을 사용하면
+캐시가 없을 때만 설정을 생성합니다. 같은 이름을 사용하는 호출자는 키와 값의 타입을 일치시켜야 합니다.
+Lettuce 매니저를 닫아도 호출자가 소유한 Redis 클라이언트는 종료되지 않습니다.
+
 ```kotlin
 import io.bluetape4k.cache.jcache.jcacheConfiguration
 

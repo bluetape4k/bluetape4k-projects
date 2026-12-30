@@ -52,6 +52,14 @@ Add the appropriate provider module if you need distributed caching.
 
 ## Detailed Features
 
+### Shared JCache managers
+
+`JCaching` shares an open manager per provider. Close it only when all consumers are done.
+The next lookup after a close obtains an open manager again. `getOrCreate` coordinates creation
+by manager identity and cache name. For providers that support name-only lookup, such as Lettuce,
+`getOrCreateByName` builds the configuration only on a miss. Callers must agree on the key and
+value types for that name. Closing a Lettuce manager leaves the caller-owned Redis client open.
+
 ### JCache NearCache contract
 
 `NearJCache<K,V>` is a logical two-tier implementation of `javax.cache.Cache`. Standard `get`, `containsKey`, and `getAll` check the front cache first, fall back to the back cache on a miss, and return every hit from both tiers. Front residency for bulk back hits follows the configured policy described below. Standard `clear` removes mappings from both layers owned by the wrapper. The legacy constructors and provider factories use
