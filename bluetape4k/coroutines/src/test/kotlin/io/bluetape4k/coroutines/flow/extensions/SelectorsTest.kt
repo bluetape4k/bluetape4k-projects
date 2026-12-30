@@ -4,16 +4,22 @@ import app.cash.turbine.test
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.logging.coroutines.KLoggingChannel
 import io.bluetape4k.logging.debug
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.assertFailsWith
 import kotlin.time.Duration.Companion.milliseconds
 
 class SelectorsTest: AbstractFlowTest() {
@@ -336,5 +342,59 @@ class SelectorsTest: AbstractFlowTest() {
         subtitleCount shouldBeEqualTo 16   // 0..15
         unreadCountCount shouldBeEqualTo 16   // 0..15
         projectorCount shouldBeEqualTo 8    // [0, 3, 5, 6, 9, 11, 13, 15]
+    }
+
+    @Test
+    fun `null 상태와 반복 수집을 구분한다`() = runTest {
+        var projectorCount = 0
+        val selected = flowOf(1, 1, 2, 2)
+            .select(
+                selector1 = { if (it == 1) null else "value" },
+                selector2 = { it % 2 },
+                projector = { first, second ->
+                    projectorCount++
+                    "$first:$second"
+                }
+            )
+
+        selected.toList() shouldBeEqualTo listOf("null:1", "value:0")
+        selected.toList() shouldBeEqualTo listOf("null:1", "value:0")
+        projectorCount shouldBeEqualTo 4
+    }
+
+    @Test
+    fun `변환 실패와 원본 취소를 전파한다`() = runTest {
+        val projectorFailure = IllegalStateException("projector failure")
+        val thrown = assertFailsWith<IllegalStateException> {
+            flowOf(1, 2)
+                .select({ it }, { it }) { first, _ ->
+                    if (first == 2) throw projectorFailure
+                    first
+                }
+                .toList()
+        }
+        thrown shouldBeEqualTo projectorFailure
+
+        val sourceCancellation = CancellationException("source cancellation")
+        val cancelled = assertFailsWith<CancellationException> {
+            flow<Int> {
+                emit(1)
+                throw sourceCancellation
+            }.select({ it }, { it }) { first, second -> first + second }.toList()
+        }
+        cancelled shouldBeEqualTo sourceCancellation
+    }
+
+    @Test
+    fun `변환 중 중단해도 동시 수집 간 상태와 중복 결과를 격리한다`() = runTest {
+        var calls = 0
+        val selected = flowOf(1, 1, 2, 3).select({ it }, { null }) { first, _ ->
+            calls++
+            delay(1)
+            if (first == 3) first else null
+        }
+        val results = List(2) { async { selected.toList() } }
+        results.forEach { it.await() shouldBeEqualTo listOf(null, 3) }
+        calls shouldBeEqualTo 6
     }
 }
