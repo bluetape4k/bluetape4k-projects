@@ -84,6 +84,11 @@
 
 ### 버그 수정
 
+- `bluetape4k-assertions`의 `assertTimeout`에서 상위 취소와 내부 시간 초과를 보존한다.
+  Flow의 비어 있음 검증은 첫 방출에서 실패하고, 포함 여부 검증은 일회성 Iterable도 지원한다
+  ([#2444](https://github.com/bluetape4k/bluetape4k-projects/issues/2444),
+  [#2445](https://github.com/bluetape4k/bluetape4k-projects/issues/2445),
+  [#2446](https://github.com/bluetape4k/bluetape4k-projects/issues/2446)).
 - `bluetape4k-coroutines`의 `Flow.replay`가 밀리초 미만의 양수 보존 시간을 0으로 처리하던 문제를 수정했다. ([#2506](https://github.com/bluetape4k/bluetape4k-projects/issues/2506)).
 - `DeferredValue`는 완료 전후에 같은 해시 키를 유지한다. 완료 값이 같은 서로 다른 인스턴스도 이제 별개의 키다. 결과 비교에는 `first.await() == second.await()`를 사용한다 (#2166).
 - `PropertyCoroutineContext.properties`를 복사하는 도중 마지막 키가 삭제돼도 `NoSuchElementException`이 발생하지 않도록 수정했다 (#2167).

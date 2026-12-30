@@ -122,6 +122,17 @@ class MyTest {
 }
 ```
 
+## Cancellation and single-pass inputs
+
+- `assertTimeout` reports only its own deadline as an assertion failure. Parent cancellation
+  and nested timeouts propagate. A successful block can return `null`.
+- `Flow.assertEmpty` and `Flow.shouldBeEmpty` fail on the first emission, including `null`.
+  An empty flow must complete before the assertion can pass.
+- For a one-shot receiver, pass finite candidates to `shouldContainAll`, `shouldContainAny`
+  and `shouldContainNone`. They consume the receiver at most once and stop when the
+  result is known. A returned receiver does not rewind. A failure reports the first
+  forbidden match without collecting the remaining input.
+
 ## API Reference
 
 ### Basic Assertions
