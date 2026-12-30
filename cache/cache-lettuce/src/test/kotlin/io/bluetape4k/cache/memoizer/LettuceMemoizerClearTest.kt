@@ -5,22 +5,24 @@ import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.RedisServers
+import io.bluetape4k.concurrent.await
+import io.bluetape4k.concurrent.get
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.redis.lettuce.LettuceClients
 import io.bluetape4k.redis.lettuce.codec.LettuceIntCodec
 import io.bluetape4k.redis.lettuce.map.LettuceMap
 import io.bluetape4k.redis.lettuce.map.LettuceSuspendMap
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.Test
-import java.util.UUID
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
+import org.junit.jupiter.api.TestInstance
 
 @TestInstance(TestInstance.Lifecycle.PER_METHOD)
 class LettuceMemoizerClearTest {
@@ -41,16 +43,16 @@ class LettuceMemoizerClearTest {
         val memo = LettuceMemoizer<Int, Int>(map) {
             if (calls.incrementAndGet() == 1) {
                 started.countDown()
-                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
+                release.await(10.seconds).shouldBeTrue()
                 10
             } else 20
         }
         try {
             val old = CompletableFuture.supplyAsync { memo(1) }
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
             memo.clear()
             release.countDown()
-            old.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
+            old.get(5.seconds) shouldBeEqualTo 10
             map.get("1").shouldBeNull()
             memo(1) shouldBeEqualTo 20
             memo(1) shouldBeEqualTo 20
@@ -76,15 +78,15 @@ class LettuceMemoizerClearTest {
         }
         try {
             val old = memo(1)
-            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            started.await(5.seconds).shouldBeTrue()
             memo.clear()
             val next = memo(1)
             previous.complete(10)
-            old.get(5, TimeUnit.SECONDS) shouldBeEqualTo 10
+            old.get(5.seconds) shouldBeEqualTo 10
             map.get("1").shouldBeNull()
             memo(1) shouldBeSameInstanceAs next
             fresh.complete(20)
-            next.get(5, TimeUnit.SECONDS) shouldBeEqualTo 20
+            next.get(5.seconds) shouldBeEqualTo 20
             map.get("1") shouldBeEqualTo 20
             calls.get() shouldBeEqualTo 2
         } finally {
@@ -107,7 +109,7 @@ class LettuceMemoizerClearTest {
             } else 20
         }
         try {
-            withTimeout(10_000) {
+            withTimeout(10.seconds) {
                 val old = async { memo(1) }
                 started.await()
                 memo.clear()
