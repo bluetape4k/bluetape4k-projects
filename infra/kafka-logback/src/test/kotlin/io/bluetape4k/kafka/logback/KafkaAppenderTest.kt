@@ -28,6 +28,10 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 @TestInstance(TestInstance.Lifecycle.PER_METHOD)
 class KafkaAppenderTest {
@@ -321,6 +325,88 @@ class KafkaAppenderTest {
 
         producerCreations shouldBeEqualTo 0
         verify { exporter wasNot Called }
+    }
+
+    @Test
+    fun `종료 flush 중 들어온 로그를 닫히는 producer에 보내지 않는다`() {
+        every { encoder.encode(any()) } returns ByteArray(1)
+        appender.start()
+        appender.doAppend(sampleEvent)
+        val late = LoggingEvent("fqcn", ctx.getLogger("late"), Level.INFO, "late", null, null)
+        var firstFlush = true
+        every { producer.flush() } answers {
+            if (firstFlush) {
+                firstFlush = false
+                appender.doAppend(late)
+                appender.doAppend(kafkaEvent())
+            }
+        }
+
+        appender.stop()
+
+        verify(exactly = 0) { encoder.encode(late) }
+        verify(exactly = 1) { producer.close() }
+    }
+
+    @Test
+    fun `전송 중 쌓인 첫 지연 로그가 실패해도 나머지 로그를 종료 전에 전송한다`() {
+        val first = kafkaEvent()
+        val second = kafkaEvent()
+        val failure = IllegalStateException("first")
+        every { encoder.encode(first) } throws failure
+        every { encoder.encode(second) } returns ByteArray(1)
+        every { encoder.encode(sampleEvent) } answers {
+            appender.doAppend(first)
+            val callback = FutureTask { appender.doAppend(second) }
+            Thread.startVirtualThread(callback)
+            callback.get(5, TimeUnit.SECONDS)
+            ByteArray(1)
+        }
+        appender.start()
+        appender.doAppend(sampleEvent)
+        appender.stop()
+
+        ctx.statusManager.copyOfStatusList.any { it.throwable === failure }.shouldBeTrue()
+        verifySequence {
+            exporter.export(producer, any(), sampleEvent, any())
+            exporter.export(producer, any(), second, any())
+            producer.flush()
+            producer.close()
+        }
+    }
+
+    @Test
+    fun `종료는 이미 시작한 전송이 끝난 뒤에만 producer를 닫는다`() {
+        val encoding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val stopping = CountDownLatch(1)
+        every { encoder.encode(sampleEvent) } answers {
+            encoding.countDown()
+            check(release.await(5, TimeUnit.SECONDS))
+            ByteArray(1)
+        }
+        appender.start()
+        Executors.newVirtualThreadPerTaskExecutor().use { pool ->
+            val append = pool.submit { appender.doAppend(sampleEvent) }
+            try {
+                encoding.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                val stop = pool.submit {
+                    stopping.countDown()
+                    appender.stop()
+                }
+                stopping.await(5, TimeUnit.SECONDS).shouldBeTrue()
+                release.countDown()
+                append.get(5, TimeUnit.SECONDS)
+                stop.get(5, TimeUnit.SECONDS)
+            } finally {
+                release.countDown()
+            }
+        }
+        verifySequence {
+            exporter.export(producer, any(), sampleEvent, any())
+            producer.flush()
+            producer.close()
+        }
     }
 
     private fun kafkaEvent() = LoggingEvent(
