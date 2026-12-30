@@ -192,22 +192,26 @@ private fun <State, Result> Flow<State>.selectInternal(
     selectors.requireNotEmpty("selectors")
 
     return flow {
-        var latestSubStates: Array<SubStateT>? = null
+        // 두 스냅샷을 교대로 사용해 변경마다 배열을 복사하지 않습니다.
+        // 수집이 중단되어도 이전 부분 상태 객체를 오래 붙잡지 않도록 교체한
+        // 배열의 참조를 비웁니다.
+        var latestSubStates = arrayOfNulls<SubStateT>(selectors.size)
+        var reusableSubStates = arrayOfNulls<SubStateT>(selectors.size)
+        var hasLatestSubStates = false
         var latestState: Any? = NULL_VALUE
-        var reusableSubStates: Array<SubStateT>? = null
 
         collect { state ->
-            val currentSubStates =
-                reusableSubStates ?: arrayOfNulls<SubStateT>(selectors.size).also { reusableSubStates = it }
-
             selectors.indices.forEach {
-                currentSubStates[it] = selectors[it](state)
+                reusableSubStates[it] = selectors[it](state)
             }
 
-            if (latestSubStates === null || !currentSubStates.contentEquals(latestSubStates)) {
-                val currentState = projector(
-                    currentSubStates.copyOf().also { latestSubStates = it }
-                )
+            if (!hasLatestSubStates || !reusableSubStates.contentEquals(latestSubStates)) {
+                hasLatestSubStates = true
+                val previousSubStates = latestSubStates
+                latestSubStates = reusableSubStates
+                reusableSubStates = previousSubStates
+                reusableSubStates.fill(null)
+                val currentState = projector(latestSubStates)
                 if (latestState === NULL_VALUE || (latestState as Result) != currentState) {
                     latestState = currentState
                     emit(currentState)
