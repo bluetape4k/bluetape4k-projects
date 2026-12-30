@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
  * ## 동작/계약
  * - Kafka 클라이언트 내부 로그는 [deferQueue]에 지연 적재 후 순차 전송합니다.
  * - 전송 실패는 [exportExceptionHandler]를 통해 경고 및 fallback appender로 전달됩니다.
- * - 종료 시 producer flush/close를 시도합니다.
+ * - 일반 로그는 매번 flush하지 않습니다. 종료 시 생성된 producer만 flush하고 닫습니다.
  */
 @Suppress("TooManyFunctions")
 class KafkaAppender<E: Any> internal constructor(
@@ -39,7 +39,9 @@ class KafkaAppender<E: Any> internal constructor(
     // Kafka Client가 출력하는 로그는 따로 처리하기 위해 queue에 담아둔다.
     private val deferQueue = ConcurrentLinkedQueue<E>()
 
-    private val producer: Producer<ByteArray, ByteArray>? by lazy { producerFactory() }
+    private val producer = lazy(this) {
+        if (isStarted) producerFactory() else null
+    }
 
     private val exportExceptionHandler = ExportExceptionHandler<E> { event, exception ->
         if (exception != null) {
@@ -51,9 +53,10 @@ class KafkaAppender<E: Any> internal constructor(
     }
 
     override fun doAppend(event: E) {
-        // Kafka 관련 로그를 모아 둔 deferQueue의 로그를 먼저 처리한다.
-        drainDeferQueue()
-        producer?.flush()
+        if (!isStarted) return super.doAppend(event)
+
+        // 실제 지연 로그가 있을 때만 다음 이벤트 전에 전송을 마친다.
+        if (drainDeferQueue()) producer.value?.flush()
 
         val isKafkaLog = event is ILoggingEvent && event.loggerName.startsWith(KAFKA_LOGGER_PREFIX)
         if (isKafkaLog) {
@@ -63,17 +66,13 @@ class KafkaAppender<E: Any> internal constructor(
         }
     }
 
-    /**
-     * Kafka 관련 로그를 모아 둔 deferQueue의 로그를 발송한다.
-     *
-     * ## 동작/계약
-     * - 큐를 비울 때까지 poll하며 append를 재호출합니다.
-     */
-    private fun drainDeferQueue() {
-        do {
-            val event = deferQueue.poll()
-            event?.let { append(it) }
-        } while (event != null)
+    private fun drainDeferQueue(): Boolean {
+        var drained = false
+        while (true) {
+            val event = deferQueue.poll() ?: return drained
+            append(event)
+            drained = true
+        }
     }
 
     override fun append(event: E) {
@@ -83,7 +82,7 @@ class KafkaAppender<E: Any> internal constructor(
 
         val record: ProducerRecord<ByteArray, ByteArray> = ProducerRecord(topic, partition, timestamp, key, value)
 
-        val currentProducer = producer
+        val currentProducer = producer.value
         if (currentProducer != null) {
             checkNotNull(exporter) { "exporter가 초기화되지 않았습니다." }
                 .export(currentProducer, record, event, exportExceptionHandler)
@@ -112,7 +111,8 @@ class KafkaAppender<E: Any> internal constructor(
         try {
             runCatching { drainDeferQueue() }
                 .onFailure { addWarn("Fail to drain deferred Kafka logs.", it) }
-            producer?.let { current ->
+            if (!producer.isInitialized()) return
+            producer.value?.let { current ->
                 runCatching { current.flush() }
                     .onFailure { addWarn("Fail to flush Kafka Producer.", it) }
                 runCatching { current.close() }

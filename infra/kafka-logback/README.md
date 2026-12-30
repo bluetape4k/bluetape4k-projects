@@ -4,6 +4,8 @@
 
 A Logback appender that delivers log events to Apache Kafka topics. It uses asynchronous Kafka delivery by default, while keeping key selection, export behavior, and exception fallback pluggable.
 
+Ordinary events use asynchronous delivery without a per-event `flush()`. Kafka client logs are queued to avoid recursive logging. The next append drains and flushes those logs first. On shutdown the appender drains pending events and attempts to flush and close the producer even if an earlier step fails. Check Logback status messages for failures. An idle appender creates no producer.
+
 ## Architecture
 
 ![Kafka Logback Class Structure](../../docs/images/readme-diagrams/infra-kafka-logback-diagram-01.png)

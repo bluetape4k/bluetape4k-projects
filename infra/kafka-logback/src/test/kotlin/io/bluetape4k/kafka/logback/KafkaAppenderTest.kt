@@ -14,12 +14,8 @@ import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotContain
 import io.bluetape4k.kafka.logback.exporter.KafkaExporter
 import io.bluetape4k.kafka.logback.keyprovider.KafkaKeyProvider
-import io.bluetape4k.logging.coroutines.KLoggingChannel
-import io.bluetape4k.logging.debug
 import io.mockk.Called
 import io.mockk.CapturingSlot
-import io.mockk.clearAllMocks
-import io.mockk.clearMocks
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -36,10 +32,12 @@ import org.junit.jupiter.api.TestInstance
 @TestInstance(TestInstance.Lifecycle.PER_METHOD)
 class KafkaAppenderTest {
 
-    companion object: KLoggingChannel()
-
     private val producer = mockk<Producer<ByteArray, ByteArray>>(relaxed = true)
-    private val appender = KafkaAppender<ILoggingEvent> { producer }
+    private var producerCreations = 0
+    private val appender = KafkaAppender<ILoggingEvent> {
+        producerCreations++
+        producer
+    }
     private val ctx = LoggerContext()
     private val encoder = mockk<Encoder<ILoggingEvent>>(relaxed = true)
     private val keyProvider = mockk<KafkaKeyProvider<ILoggingEvent>>(relaxed = true)
@@ -56,8 +54,6 @@ class KafkaAppenderTest {
 
     @BeforeEach
     fun beforeEach() {
-        clearAllMocks()
-
         ctx.name = "test-ctx"
         ctx.statusManager = BasicStatusManager()
 
@@ -88,13 +84,7 @@ class KafkaAppenderTest {
         appender.stop()
         appender.isStarted.shouldBeFalse()
 
-        // 아무 일도 하지 않았으므로
-        val statusList = ctx.statusManager.copyOfStatusList
-        statusList.forEach {
-            log.debug { "status=$it" }
-        }
-        statusList.any { it.message == "Kafka Producer closed." }.shouldBeTrue()
-
+        producerCreations shouldBeEqualTo 0
         confirmVerified(encoder, keyProvider, exporter)
     }
 
@@ -212,7 +202,6 @@ class KafkaAppenderTest {
         }
 
         val record = producerRecordCaptor.captured
-        log.debug { "record=$record" }
         record.partition() shouldBeEqualTo appender.partition
     }
 
@@ -226,14 +215,7 @@ class KafkaAppenderTest {
         every { encoder.encode(any<ILoggingEvent>()) } returns ByteArray(2)
         appender.start()
 
-        val kafkaClientEvent = LoggingEvent(
-            "fqcn",
-            ctx.getLogger(KafkaAppender.KAFKA_LOGGER_PREFIX + ".producer"),
-            Level.TRACE,
-            "kafka client log",
-            null,
-            null
-        )
+        val kafkaClientEvent = kafkaEvent()
 
         // Kafka Client가 발생시킨 로그는 바로 보내지 않고, queue에 담았다가 다음 로그가 발생할 때 drainQueue에서 모아서 보낸다.
         appender.doAppend(kafkaClientEvent)
@@ -241,8 +223,11 @@ class KafkaAppenderTest {
 
         appender.doAppend(sampleEvent)
 
-        verify { exporter.export(any<Producer<ByteArray, ByteArray>>(), any(), kafkaClientEvent, any()) }
-        verify { exporter.export(any<Producer<ByteArray, ByteArray>>(), any(), sampleEvent, any()) }
+        verifySequence {
+            exporter.export(producer, any(), kafkaClientEvent, any())
+            producer.flush()
+            exporter.export(producer, any(), sampleEvent, any())
+        }
     }
 
     @Test
@@ -270,7 +255,6 @@ class KafkaAppenderTest {
         val deferred = kafkaEvent()
         appender.doAppend(deferred)
         every { encoder.encode(deferred) } throws failure
-        clearMocks(producer, answers = false)
 
         appender.stop()
 
@@ -295,6 +279,48 @@ class KafkaAppenderTest {
         appender.isStarted.shouldBeFalse()
         verify(exactly = 1) { producer.close() }
         ctx.statusManager.copyOfStatusList.any { it.throwable === failure }.shouldBeTrue()
+    }
+
+    @Test
+    fun `일반 로그는 flush 없이 발송하고 종료 시에만 한 번 flush한다`() {
+        every { encoder.encode(any()) } returns ByteArray(1)
+        appender.start()
+        repeat(10) { appender.doAppend(sampleEvent) }
+        verify(exactly = 10) { exporter.export(producer, any(), sampleEvent, any()) }
+        verify(exactly = 0) { producer.flush() }
+
+        appender.stop()
+        verifySequence {
+            producer.flush()
+            producer.close()
+        }
+    }
+
+    @Test
+    fun `지연 큐에만 남은 로그도 종료 시 전송한 뒤 flush한다`() {
+        every { encoder.encode(any()) } returns ByteArray(1)
+        val deferred = kafkaEvent()
+        appender.start()
+        appender.doAppend(deferred)
+        producerCreations shouldBeEqualTo 0
+
+        appender.stop()
+        verifySequence {
+            exporter.export(producer, any(), deferred, any())
+            producer.flush()
+            producer.close()
+        }
+    }
+
+    @Test
+    fun `시작 전과 종료 뒤의 로그는 producer를 만들거나 큐에 남기지 않는다`() {
+        appender.doAppend(kafkaEvent())
+        appender.start()
+        appender.stop()
+        appender.doAppend(sampleEvent)
+
+        producerCreations shouldBeEqualTo 0
+        verify { exporter wasNot Called }
     }
 
     private fun kafkaEvent() = LoggingEvent(
