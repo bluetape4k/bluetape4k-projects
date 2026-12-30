@@ -6,30 +6,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
 
 /**
- * Flow가 값을 방출하지 않는지 검증한다.
+ * Flow가 값을 방출하지 않는지 검증한다. null을 포함해 첫 방출에서 즉시 실패한다.
  *
  * @receiver 검증할 Flow
  * @throws org.opentest4j.AssertionFailedError Flow가 값을 방출한 경우
  */
 suspend fun <T> Flow<T>.assertEmpty() {
-    val items = toList()
-    if (items.isNotEmpty()) {
-        Failures.fail("Expected Flow to be empty, but had ${items.size} items: $items")
+    collect { first ->
+        Failures.fail("Expected Flow to be empty, but first item was $first")
     }
 }
 
 /**
- * Flow가 값을 방출하지 않는지 검증한다.
+ * Flow가 값을 방출하지 않는지 검증한다. null을 포함해 첫 방출에서 즉시 실패한다.
  *
  * @receiver 검증할 Flow
  * @throws org.opentest4j.AssertionFailedError Flow가 값을 방출한 경우
  */
-suspend fun <T> Flow<T>.shouldBeEmpty() {
-    val items = toList()
-    if (items.isNotEmpty()) {
-        Failures.fail("Expected Flow to be empty, but had ${items.size} items: $items")
-    }
-}
+suspend fun <T> Flow<T>.shouldBeEmpty() = assertEmpty()
 
 /**
  * 이 Flow가 [expected] Flow와 같은 값을 같은 순서로 방출하는지 검증한다.
