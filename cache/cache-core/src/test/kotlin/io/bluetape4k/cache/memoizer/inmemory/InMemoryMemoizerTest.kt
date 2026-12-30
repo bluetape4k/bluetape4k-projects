@@ -1,17 +1,23 @@
 package io.bluetape4k.cache.memoizer.inmemory
 
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.memoizer.AbstractMemoizerTest
 import io.bluetape4k.cache.memoizer.FactorialProvider
 import io.bluetape4k.cache.memoizer.FibonacciProvider
+import io.bluetape4k.concurrent.await
 import io.bluetape4k.concurrent.get
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.trace
-import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
+import org.junit.jupiter.api.Test
 
 class InMemoryMemoizerTest: AbstractMemoizerTest() {
 
@@ -35,27 +41,25 @@ class InMemoryMemoizerTest: AbstractMemoizerTest() {
     fun `동시 호출 시 동일 키에 대해 evaluator는 한 번만 실행된다`() {
         val evalCount = AtomicInteger(0)
         val evalStarted = CountDownLatch(1)
-        val secondReady = CountDownLatch(1)
         val evalProceed = CountDownLatch(1)
-        val executor = Executors.newFixedThreadPool(2)
+        val executor = Executors.newSingleThreadExecutor()
         val memo = InMemoryMemoizer<String, Int> { key ->
             evalCount.incrementAndGet()
             evalStarted.countDown()
-            evalProceed.await()
+            evalProceed.await(10.seconds).shouldBeTrue()
             key.length
         }
 
         try {
             val first = executor.submit<Int> { memo("hello") }
 
-            evalStarted.await()
-            val second = executor.submit<Int> {
-                secondReady.countDown()
+            evalStarted.await(2.seconds).shouldBeTrue()
+            val second = FutureTask<Int> {
                 memo("hello")
             }
 
-            secondReady.await()
-            Thread.sleep(250)
+            val secondThread = Thread.startVirtualThread(second)
+            await atMost 2.seconds until { secondThread.state == Thread.State.WAITING }
             evalCount.get() shouldBeEqualTo 1
 
             evalProceed.countDown()
@@ -78,13 +82,13 @@ class InMemoryMemoizerTest: AbstractMemoizerTest() {
         val memo = InMemoryMemoizer<String, Int> { key ->
             evalCount.incrementAndGet()
             evalStarted.countDown()
-            evalProceed.await()
+            evalProceed.await(10.seconds).shouldBeTrue()
             key.length
         }
 
         try {
             val first = executor.submit<Int> { memo("hello") }
-            evalStarted.await()
+            evalStarted.await(2.seconds).shouldBeTrue()
 
             memo.clear()
             evalProceed.countDown()
