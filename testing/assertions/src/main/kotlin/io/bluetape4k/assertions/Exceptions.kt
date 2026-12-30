@@ -1,8 +1,7 @@
 package io.bluetape4k.assertions
 
 import io.bluetape4k.assertions.internal.Failures
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.reflect.KClass
 import kotlin.time.Duration
@@ -421,7 +420,8 @@ inline fun assertNotFails(block: () -> Unit) {
 /**
  * suspend 블록이 [duration] 내에 완료되는지 검증한다.
  *
- * 시간 초과 시 [org.opentest4j.AssertionFailedError]를 던진다.
+ * 이 검증의 기한이 만료될 때만 [org.opentest4j.AssertionFailedError]를 던진다.
+ * 상위 코루틴과 블록 내부에서 발생한 시간 초과는 그대로 전파한다.
  * [CancellationException]은 즉시 rethrow하여 코루틴 취소 협력을 보장한다.
  *
  * @param duration 허용되는 최대 실행 시간
@@ -434,12 +434,11 @@ suspend inline fun <T> assertTimeout(
     message: String? = null,
     crossinline block: suspend () -> T,
 ): T {
-    val prefix = if (message != null) "$message — " else ""
-    return try {
-        withTimeout(duration) { block() }
-    } catch (e: TimeoutCancellationException) {
+    // 정상 반환한 null과 이 검증의 시간 초과를 구분한다.
+    val result = withTimeoutOrNull(duration) { Result.success(block()) }
+    if (result == null) {
+        val prefix = if (message != null) "$message — " else ""
         Failures.fail("${prefix}Expected block to complete within $duration but it timed out")
-    } catch (e: CancellationException) {
-        throw e
     }
+    return result.getOrThrow()
 }
