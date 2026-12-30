@@ -493,6 +493,8 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
         }
 
         fun trimTime(now: Long) {
+            // 만료 기준이 Long 최솟값보다 이르면 만료될 수 있는 값이 없다.
+            if (now < Long.MIN_VALUE + maxTime) return
             val limit = now - maxTime
             var h = head
 
@@ -518,7 +520,9 @@ class ReplaySubject<T>: AbstractFlow<T>, SubjectApi<T> {
         }
 
         fun findHead(): Link<Node<T>> {
-            val limit = timeSource(unit) - maxTime
+            val now = timeSource(unit)
+            if (now < Long.MIN_VALUE + maxTime) return head
+            val limit = now - maxTime
             var h = head
 
             while (true) {
