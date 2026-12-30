@@ -4,7 +4,6 @@ import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeLessThan
 import io.bluetape4k.assertions.shouldBeNull
-import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.cache.RedisServers.randomName
 import io.bluetape4k.cache.RedisServers.redisson
 import io.bluetape4k.concurrent.completableFutureOf
@@ -245,7 +244,7 @@ class RedissonAsyncMemoizerTest: AbstractAsyncMemoizerTest() {
                 val futures = List(8) {
                     memoizer(11)
                 }
-                futures.all { it.get(2.seconds) == 11 * 11 }.shouldBeTrue()
+                futures.map { it.get(2.seconds) } shouldBeEqualTo List(8) { 121 }
             }
             // 실제 평가는 최초 라운드에서만, 이후 라운드는 Redis 캐시에서 반환
             evaluateCount.get() shouldBeEqualTo 1

@@ -96,8 +96,8 @@ class RedissonAsyncMemoizer<T: Any, R: Any>(
         if (existing != null) return existing
 
         // 2. Redis에서 캐시 조회 후, miss 시 evaluator 실행 (Virtual Thread-safe)
-        map.getAsync(key)
-            .toCompletableFuture()
+        runCatching { map.getAsync(key).toCompletableFuture() }
+            .getOrElse { CompletableFuture.failedFuture(it) }
             .whenComplete { cached, error ->
                 if (error != null) {
                     inFlight.remove(key, promise)
