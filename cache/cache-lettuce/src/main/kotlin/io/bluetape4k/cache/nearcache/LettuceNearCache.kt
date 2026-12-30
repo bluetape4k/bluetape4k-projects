@@ -145,9 +145,13 @@ class LettuceNearCache<V: Any>(
                 }
             connection.flushCommands()
             futures.forEach { (key, future) ->
-                future.get()?.let { value ->
+                val value = future.get()
+                if (value != null) {
+                    backHitCount.incrementAndGet()
                     result[key] = value
                     frontCache.put(key, value)
+                } else {
+                    backMissCount.incrementAndGet()
                 }
             }
         }

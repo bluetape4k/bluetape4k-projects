@@ -5,6 +5,7 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeInRange
+import io.bluetape4k.assertions.shouldBeNear
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldNotBeNull
@@ -84,6 +85,48 @@ class LettuceSuspendNearCacheTest: AbstractLettuceNearCacheTest() {
         result["b"] shouldBeEqualTo "2"
         result["c"] shouldBeEqualTo "3"
         result["x"].shouldBeNull()
+    }
+
+    @Test
+    fun `getAll - 실제 Redis 조회 키별 back 통계를 기록하고 재조회 시 front 적중을 반영`() = runSuspendIO {
+        val cacheName = "get-all-stats-suspend-" + Base58.randomString(6)
+        val statsCache = LettuceSuspendNearCache(
+            redisClient = resp3Client,
+            codec = StringCodec.UTF8,
+            config = LettuceNearCacheConfig(cacheName = cacheName, recordStats = true)
+        )
+
+        try {
+            val frontKey = "front-$cacheName"
+            val backKey = "back-$cacheName"
+            val missingKey = "missing-$cacheName"
+            statsCache.put(frontKey, "front-value")
+            directCommands.set("$cacheName:$backKey", "back-value")
+
+            val firstResult = statsCache.getAll(setOf(frontKey, backKey, missingKey))
+            firstResult[frontKey] shouldBeEqualTo "front-value"
+            firstResult[backKey] shouldBeEqualTo "back-value"
+            firstResult[missingKey].shouldBeNull()
+
+            val firstStats = statsCache.stats()
+            firstStats.backHits shouldBeEqualTo 1L
+            firstStats.backMisses shouldBeEqualTo 1L
+            firstStats.hitRate.shouldBeNear(
+                (firstStats.localHits + 1L).toDouble() /
+                    (firstStats.localHits + 1L + 1L)
+            )
+
+            statsCache.getAll(setOf(frontKey, backKey, missingKey))
+            val secondStats = statsCache.stats()
+            secondStats.backHits shouldBeEqualTo 1L
+            secondStats.backMisses shouldBeEqualTo 2L
+            secondStats.hitRate.shouldBeNear(
+                (secondStats.localHits + 1L).toDouble() /
+                    (secondStats.localHits + 1L + 2L)
+            )
+        } finally {
+            statsCache.close()
+        }
     }
 
     @Test
