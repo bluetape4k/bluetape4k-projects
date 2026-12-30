@@ -82,6 +82,9 @@
 
 ### 버그 수정
 
+- `DeferredValue`는 완료 전후에 같은 해시 키를 유지한다. 완료 값이 같은 서로 다른 인스턴스도 이제 별개의 키다. 결과 비교에는 `first.await() == second.await()`를 사용한다 (#2166).
+- `PropertyCoroutineContext.properties`를 복사하는 도중 마지막 키가 삭제돼도 `NoSuchElementException`이 발생하지 않도록 수정했다 (#2167).
+
 - `Deferred` 합성 함수가 호출자의 자식 작업을 반환하도록 수정해 `CoroutineStart.LAZY`의 무기한 대기를 해소했다 (#2146).
 - `Future.awaitUntil` 계열이 원본 취소 실패에도 타임아웃과 호출자 취소를 보존하고 나머지 작업의 취소를 계속 시도한다 (#2518).
 - `retryWithTimeoutOrNull`이 정상적으로 반환된 null을 시간 초과로 오인해 작업을 반복하지 않도록 수정했다 (#2533).

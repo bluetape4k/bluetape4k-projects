@@ -38,7 +38,8 @@ class PropertyCoroutineContext(
      *
      * ## 동작/계약
      * - 내부 맵을 그대로 노출하지 않고 새 `Map` 복사본을 반환합니다.
-     * - 반환된 맵을 수정해도 컨텍스트 내부 상태는 바뀌지 않습니다.
+     * - 복사 후 원본과 반환 맵의 키 변경은 서로 영향을 주지 않습니다. 값 객체 자체는 공유합니다.
+     * - 동시 변경 중에는 각 키를 서로 다른 시점에 읽을 수 있어 모든 키의 원자적 스냅샷을 보장하지 않습니다.
      * - 속성 개수에 비례한 복사 할당이 발생합니다.
      *
      * ```kotlin
@@ -47,7 +48,12 @@ class PropertyCoroutineContext(
      * // snapshot == {"a" to 1}
      * ```
      */
-    val properties: Map<String, Any?> get() = _props.toMap()
+    val properties: Map<String, Any?>
+        get() {
+            val snapshot = LinkedHashMap<String, Any>()
+            _props.forEach { key, value -> snapshot[key] = value }
+            return snapshot
+        }
 
     /**
      * 지정한 이름의 속성 값을 조회합니다.
