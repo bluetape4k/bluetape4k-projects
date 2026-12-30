@@ -318,7 +318,24 @@ class LettuceJCache<K: Any, V: Any>(
 
     override fun removeAll() {
         checkNotClosed()
-        withWriteLock { map.clear() }
+        withWriteLock {
+            val hasRemovedListener = listeners.values.any { it is CacheEntryRemovedListener<*, *> }
+            if (!hasRemovedListener) {
+                map.clear()
+                return@withWriteLock
+            }
+
+            // 삭제 전에 모든 키를 디코딩해 잘못된 keyDecoder가 데이터를 일부만
+            // 삭제하고 이벤트를 발행하지 못하는 상황을 막습니다.
+            val fields = map.keySet().map { field -> field to decodeKey(field) }
+            fields.forEach { (field, key) ->
+                // 키를 조회한 뒤 만료될 수 있으므로 실제 삭제된 경우에만 이벤트를
+                // 발행합니다.
+                if (map.remove(field) > 0L) {
+                    dispatchEvent(EventType.REMOVED, key, null)
+                }
+            }
+        }
     }
 
     override fun clear() {
