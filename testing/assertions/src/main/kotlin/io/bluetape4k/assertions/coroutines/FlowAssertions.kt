@@ -48,18 +48,38 @@ suspend fun <T> Flow<T>.assertResult(expected: Flow<T>) {
 /**
  * 이 Flow가 [values]를 정확히 같은 순서로 방출하는지 검증한다.
  *
+ * 첫 불일치 또는 초과 방출에서 즉시 실패한다. 부족한 값은 정상 완료 시 확인한다.
+ * 실패 메시지의 위치는 0부터 시작한다.
+ *
  * @receiver 검증할 Flow
  * @param values 기대하는 값들 (순서 중요)
  * @throws org.opentest4j.AssertionFailedError 결과가 다른 경우
  */
 suspend fun <T> Flow<T>.assertResult(vararg values: T) {
-    val actual = toList()
-    val expected = values.toList()
-    if (actual != expected) {
+    var index = 0
+    collect { actual ->
+        if (index == values.size) {
+            Failures.failComparison(
+                "Unexpected Flow item at index $index: expected completion, but received $actual",
+                "<end of flow>",
+                actual
+            )
+        }
+        val expected = values[index]
+        if (actual != expected) {
+            Failures.failComparison(
+                "Flow results differ at index $index: expected $expected, but received $actual",
+                expected,
+                actual
+            )
+        }
+        index++
+    }
+    if (index < values.size) {
         Failures.failComparison(
-            "Flow results differ (order-sensitive)",
-            expected,
-            actual
+            "Flow completed at index $index: expected ${values[index]}, but no item was emitted",
+            values[index],
+            "<end of flow>"
         )
     }
 }
