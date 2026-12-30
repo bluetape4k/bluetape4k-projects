@@ -29,6 +29,11 @@ cache 폴더 재편으로 소스 위치는 `cache/cache-redisson/`이 되었지�
 
 이 모듈은 RESP3 hybrid near-cache class를 제공하지 않습니다. Redisson-managed local caching이 필요하면 실제 public API인 `RedissonNearCache` / `RedissonSuspendNearCache`를 사용하세요.
 
+## 동시성 및 실패 처리
+
+- `RedissonSuspendJCache.putAllFlow`는 호출당 최대 64건을 동시에 처리합니다. 입력 순서로 쓰기를 시작하고 중복 키도 각각 요청합니다. 완료 순서와 중복 키의 최종 값은 보장하지 않습니다. 개별 쓰기 실패나 취소는 호출자에게 전달되며 이미 Redis에 반영된 쓰기는 롤백되지 않습니다.
+- 동기 `RedissonMemoizer`는 같은 인스턴스에서 같은 키의 계산을 공유하고 서로 다른 키는 병렬로 평가합니다. 평가 함수가 공유 상태를 사용한다면 동시 호출에 안전해야 합니다. `clear()`가 성공하면 진행 중이던 계산은 기존 호출자에게 결과를 전달하되 다시 저장하지 않습니다.
+
 ## Near-Cache Capability
 
 Redisson native/JCache NearCache는 공통 conformance suite에서 supported로 검증됩니다. Native `RedissonNearCache` / `RedissonSuspendNearCache`는 Redisson `RLocalCachedMap` invalidation을 사용합니다. JCache 변형은 cache-entry listener를 등록하며, Redisson bulk event가 발생하지 않는 경로는 entry별 removal로 전파합니다.

@@ -2,11 +2,12 @@ package io.bluetape4k.cache.memoizer
 
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
-import okio.withLock
 import org.redisson.api.RMap
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * [RMap]을 사용하는 동기 메모이저 확장 함수입니다.
@@ -46,7 +47,7 @@ fun <T: Any, R: Any> ((T) -> R).memoizer(map: RMap<T, R>): RedissonMemoizer<T, R
 
 /**
  * [evaluator]가 실행한 결과를 [map]에 저장하고, 재 실행 시에 빠르게 응답할 수 있도록 합니다.
- * 같은 JVM에서 동일 키가 동시에 요청되면 in-flight 연산을 공유하여 [evaluator]의 중복 실행을 줄입니다.
+ * 같은 인스턴스에서 동일 키가 동시에 요청되면 in-flight 연산을 공유하여 [evaluator]의 중복 실행을 줄입니다.
  *
  * ## 스레드 안전성
  * 내부 `inFlight` 맵은 [ConcurrentHashMap] 기반이므로 멀티스레드 환경에서 안전하게 사용할 수 있습니다.
@@ -54,9 +55,9 @@ fun <T: Any, R: Any> ((T) -> R).memoizer(map: RMap<T, R>): RedissonMemoizer<T, R
  * 코루틴 환경에서는 `Dispatchers.IO`에서 호출하거나 [RedissonSuspendMemoizer]를 사용하세요.
  *
  * ## 경쟁 조건 처리
- * 1. 캐시 miss 시 [CompletableFuture] promise를 `inFlight`에 등록한다.
+ * 1. 캐시 조회 전에 [CompletableFuture] promise를 `inFlight`에 등록한다.
  * 2. 동시에 같은 키를 요청한 다른 스레드는 등록된 promise를 `join()`으로 대기한다.
- * 3. 먼저 등록한 스레드가 [evaluator]를 실행하고 결과를 [map]에 저장한 뒤 promise를 완료시킨다.
+ * 3. 서로 다른 키는 병렬로 평가한다. [clear]로 등록이 해제된 계산은 호출자에게만 결과를 전달한다.
  * 4. 완료 후 `inFlight`에서 해당 키를 제거한다.
  *
  * ```kotlin
@@ -77,7 +78,7 @@ class RedissonMemoizer<T: Any, R: Any>(
     companion object: KLogging()
 
     private val inFlight = ConcurrentHashMap<T, CompletableFuture<R>>()
-    private val lock = ReentrantLock()
+    private val lifecycle = ReentrantReadWriteLock()
 
     /**
      * 주어진 [key]에 대한 결과를 반환한다.
@@ -93,41 +94,39 @@ class RedissonMemoizer<T: Any, R: Any>(
      */
     @Suppress("TooGenericExceptionCaught")
     override fun invoke(key: T): R {
-        inFlight[key]?.let { return it.join() }
+        val promise = CompletableFuture<R>()
+        val existing = lifecycle.read { inFlight.putIfAbsent(key, promise) }
+        if (existing != null) return existing.join()
 
-        lock.withLock {
-            val promise = CompletableFuture<R>()
-            val existing = inFlight.putIfAbsent(key, promise)
-            if (existing != null) return existing.join()
+        try {
+            val result = map[key] ?: evaluateAndStore(key, promise)
+            promise.complete(result)
+            return result
+        } catch (failure: Throwable) {
+            promise.completeExceptionally(failure)
+            throw failure
+        } finally {
+            inFlight.remove(key, promise)
+        }
+    }
 
-            try {
-                val cached = map.get(key)
-                if (cached != null) {
-                    promise.complete(cached)
-                    return cached
-                }
-
-                val evaluated = evaluator(key)
-                val winner = map.putIfAbsent(key, evaluated) ?: evaluated
-                promise.complete(winner)
-                return winner
-            } catch (e: Throwable) {
-                // 대기 중인 호출자에게 모든 실패를 전달한 뒤 원래 실패를 호출자에게 다시 던집니다.
-                promise.completeExceptionally(e)
-                throw e
-            } finally {
-                inFlight.remove(key, promise)
-            }
+    private fun evaluateAndStore(key: T, promise: CompletableFuture<R>): R {
+        val evaluated = evaluator(key)
+        return lifecycle.read {
+            if (inFlight[key] !== promise) evaluated
+            else map.putIfAbsent(key, evaluated) ?: evaluated
         }
     }
 
     /**
-     * Redis([map])에 저장된 모든 메모이제이션 값을 삭제한다.
+     * 저장과 등록을 잠시 막고 캐시를 비웁니다.
+     * 이전 계산은 기다리지 않으며 완료되더라도 결과를 다시 저장하지 않습니다.
      */
     override fun clear() {
         log.debug { "모든 메모이제이션 값 삭제: map=${map.name}" }
-        lock.withLock {
+        lifecycle.write {
             map.clear()
+            inFlight.clear()
         }
     }
 }
