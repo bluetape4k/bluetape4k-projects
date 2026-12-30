@@ -54,7 +54,9 @@ class LettuceJCache<K: Any, V: Any>(
     private val closeResource: () -> Unit = {},
 ): Cache<K, V> {
 
-    companion object: KLogging()
+    companion object: KLogging() {
+        private const val READ_BATCH_SIZE = 100
+    }
 
     private val cacheName: String get() = map.mapKey
 
@@ -150,12 +152,21 @@ class LettuceJCache<K: Any, V: Any>(
     override fun getAll(keys: Set<K>): MutableMap<K, V> {
         checkNotClosed()
         val result = mutableMapOf<K, V>()
-        keys.chunked(100).forEach { chunk ->
-            val fields = chunk.map { encodeKey(it) }
+        val capacity = minOf(keys.size, READ_BATCH_SIZE)
+        val batch = ArrayList<K>(capacity)
+        val fields = ArrayList<String>(capacity)
+        val iterator = keys.iterator()
+        while (iterator.hasNext()) {
+            batch.clear()
+            fields.clear()
+            while (batch.size < READ_BATCH_SIZE && iterator.hasNext()) {
+                val key = iterator.next()
+                batch.add(key)
+                fields.add(encodeKey(key))
+            }
             val fetched = map.getAll(fields)
-            chunk.forEach { k ->
-                val bytes = fetched[encodeKey(k)]
-                if (bytes != null) result[k] = decodeValue(bytes)
+            for (index in batch.indices) {
+                fetched[fields[index]]?.let { result[batch[index]] = decodeValue(it) }
             }
         }
         return result
@@ -202,21 +213,19 @@ class LettuceJCache<K: Any, V: Any>(
         checkNotClosed()
         if (map.isEmpty()) return
         withWriteLock {
-            val encodedMap = map.entries.associate { (k, v) -> encodeKey(k) to encodeValue(v) }
-            // 개선: 기존엔 `map.keys.filter { containsKey(it) }` 로 key 당 HEXISTS 한 번씩 호출해
-            //       N-round-trip 이 발생했습니다. 리스너가 있을 때만 단일 HMGET (`this.map.getAll`)
-            //       로 일괄 조회하여 round-trip 을 1회로 줄입니다.
-            val existingKeys: Set<K> = if (listeners.isNotEmpty()) {
-                val fetched = this.map.getAll(encodedMap.keys.toList())
-                map.keys.filter { fetched[encodeKey(it)] != null }.toSet()
-            } else {
-                emptySet()
+            val encodedMap = LinkedHashMap.newLinkedHashMap<String, ByteArray>(map.size)
+            val fields = if (listeners.isEmpty()) null else HashMap.newHashMap<K, String>(map.size)
+            map.forEach { (key, value) ->
+                val field = encodeKey(key)
+                encodedMap[field] = encodeValue(value)
+                fields?.put(key, field)
             }
+            val existing = fields?.let { this.map.getAll(encodedMap.keys) }
             putAllTtl(encodedMap)
-            if (listeners.isNotEmpty()) {
-                map.forEach { (k, v) ->
-                    val eventType = if (k in existingKeys) EventType.UPDATED else EventType.CREATED
-                    dispatchEvent(eventType, k, v)
+            if (fields != null && existing != null) {
+                map.forEach { (key, value) ->
+                    val type = if (existing[fields.getValue(key)] != null) EventType.UPDATED else EventType.CREATED
+                    dispatchEvent(type, key, value)
                 }
             }
         }

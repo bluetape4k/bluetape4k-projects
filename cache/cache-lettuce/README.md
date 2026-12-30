@@ -41,6 +41,13 @@ dependencies {
 - JCache-based `NearJCache` / `SuspendNearJCache`
 - RESP3 `CLIENT TRACKING` invalidation support
 
+## Bulk operations
+
+- JCache reads up to 100 keys per batch. Both `getAll` and `putAll` encode each input key once.
+- `loadAll` runs the configured `CacheLoader` on a virtual thread. Without a loader it completes without changes. With replacement disabled it requests only missing keys and preserves concurrent writes. Failures reach `CompletionListener.onException`. Single-key reads do not trigger loading.
+- With a removal listener, `removeAll()` emits one event per key actually removed. Supply a matching `keyDecoder` for non-string keys or custom encodings. `clear()` stays silent.
+- Synchronous and suspending near caches count back hits and misses only for keys queried from Redis in `getAll`.
+
 ## Redis URI Logging
 
 The provider redacts Redis URI user information, query and semicolon options before logging. Host, port, path, and non-sensitive options remain available for diagnostics; credential values, including percent-encoded values, are replaced with `<redacted>`. Malformed or ambiguous URIs are logged as `<redacted-uri>`.
