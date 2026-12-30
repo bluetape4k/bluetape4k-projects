@@ -7,13 +7,14 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
 /**
- * 비동기 계산 결과를 값 객체처럼 다루기 위한 래퍼입니다.
+ * 비동기 계산 한 건을 나타내는 래퍼입니다.
  *
  * ## 동작/계약
  * - 생성 시 [valueSupplier]를 `async`로 즉시 시작합니다.
  * - `value`는 필요 시 `runBlocking`으로 완료를 기다리므로, 호출 스레드를 블로킹할 수 있습니다.
  * - `await()`는 suspend 방식으로 결과를 기다리며 예외/취소를 그대로 전파합니다.
- * - 완료된 값이 있으면 equals/hashCode는 값 기준, 미완료면 Deferred 참조 기준으로 동작합니다.
+ * - `equals`와 `hashCode`는 계산 상태와 관계없이 인스턴스의 참조를 기준으로 하며 완료를 기다리지 않습니다.
+ * - 서로 다른 인스턴스의 결과를 비교하려면 `first.await() == second.await()`를 사용합니다.
  *
  * > **라이프사이클 주의**: [DeferredValue]는 자체 `DefaultCoroutineScope`를 소유하므로
  * > caller가 포기해도 내부 비동기 작업이 계속 실행될 수 있습니다.
@@ -131,20 +132,9 @@ class DeferredValue<T: Any>(
             null
         }
 
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is DeferredValue<*>) return false
+    override fun equals(other: Any?): Boolean = this === other
 
-        val thisValue = completedValueOrNull()
-        val otherValue = other.completedValueOrNull()
-        if (thisValue != null || otherValue != null) {
-            return thisValue == otherValue
-        }
-        return _value === other._value
-    }
-
-    override fun hashCode(): Int =
-        completedValueOrNull()?.hashCode() ?: System.identityHashCode(_value)
+    override fun hashCode(): Int = System.identityHashCode(this)
 
     override fun toString(): String {
         val completedValue = completedValueOrNull()
