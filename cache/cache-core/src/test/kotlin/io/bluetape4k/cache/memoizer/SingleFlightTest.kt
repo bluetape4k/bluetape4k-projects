@@ -3,20 +3,27 @@ package io.bluetape4k.cache.memoizer
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.concurrent.await
 import io.bluetape4k.concurrent.completableFutureOf
 import io.bluetape4k.concurrent.get
 import io.bluetape4k.junit5.coroutines.runSuspendDefault
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
-import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeout
+import org.awaitility.kotlin.atMost
+import org.awaitility.kotlin.await
+import org.awaitility.kotlin.until
+import org.junit.jupiter.api.Test
 
 class SingleFlightTest {
 
@@ -25,31 +32,29 @@ class SingleFlightTest {
         val singleFlight = SingleFlight<String, Int>()
         val evalCount = AtomicInteger(0)
         val evalStarted = CountDownLatch(1)
-        val secondReady = CountDownLatch(1)
         val evalProceed = CountDownLatch(1)
-        val executor = Executors.newFixedThreadPool(2)
+        val executor = Executors.newSingleThreadExecutor()
 
         try {
             val first = executor.submit<Int> {
                 singleFlight.run("same") {
                     evalCount.incrementAndGet()
                     evalStarted.countDown()
-                    evalProceed.await()
+                    evalProceed.await(10.seconds).shouldBeTrue()
                     42
                 }
             }
 
-            evalStarted.await()
-            val second = executor.submit<Int> {
-                secondReady.countDown()
+            evalStarted.await(2.seconds).shouldBeTrue()
+            val second = FutureTask<Int> {
                 singleFlight.run("same") {
                     evalCount.incrementAndGet()
                     99
                 }
             }
 
-            secondReady.await()
-            Thread.sleep(250)
+            val secondThread = Thread.startVirtualThread(second)
+            await atMost 2.seconds until { secondThread.state == Thread.State.WAITING }
             evalCount.get() shouldBeEqualTo 1
 
             evalProceed.countDown()
@@ -118,8 +123,10 @@ class SingleFlightTest {
             }
         }
 
-        started.await()
-        job.cancelAndJoin()
+        withTimeout(5.seconds) {
+            started.await()
+            job.cancelAndJoin()
+        }
 
         singleFlight.runSuspend("same") {
             evalCount.incrementAndGet()
