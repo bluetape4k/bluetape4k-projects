@@ -21,19 +21,13 @@ fun <T: Any, R: Any> ((T) -> CompletableFuture<R>).asyncMemoizer(): InMemoryAsyn
     InMemoryAsyncMemoizer(this)
 
 /**
- * In-memory [AsyncMemoizer] that stores evaluation results in a local [ConcurrentHashMap].
+ * 같은 키의 계산을 공유하고 성공한 결과를 메모리에 저장한다.
  *
- * ## Thread Safety / Virtual Thread Safety
- * - Uses [SingleFlight] for same-key in-flight tracking with no `synchronized` blocks.
- * - A generation token prevents write-after-clear races: if [clear] is called while an evaluator
- *   is in flight, the stale result is discarded and never written to the result cache.
- * - The caller's [CompletableFuture] is always completed regardless of the generation check.
- * - A Java future that completes with `null` completes exceptionally and is not cached.
+ * 호출마다 독립된 [CompletableFuture]를 반환한다. 반환된 Future를 취소해도 원본 계산과
+ * 다른 호출자는 영향을 받지 않는다. 원본 계산이 실패하거나 취소되면 대기자에게 원인을
+ * 전달하고 다음 요청에서 재시도한다. Java에서 전달한 null 결과는 [NullPointerException]으로 실패한다.
  *
- * ## Behaviour
- * - Result cache hit → returns an already-completed Future immediately.
- * - In-flight hit → shares the in-progress Future (no duplicate evaluation).
- * - New evaluation → runs the evaluator outside any lock.
+ * [clear] 이전에 등록된 계산은 기존 호출자에게 결과를 전달하지만 캐시에 다시 저장하지 않는다.
  */
 class InMemoryAsyncMemoizer<in T: Any, R: Any>(
     private val evaluator: (T) -> CompletableFuture<R>,
@@ -48,6 +42,7 @@ class InMemoryAsyncMemoizer<in T: Any, R: Any>(
         resultCache[input]?.let { return CompletableFuture.completedFuture(it) }
 
         return singleFlight.runAsync(input) { token ->
+            resultCache[input]?.let { return@runAsync CompletableFuture.completedFuture(it) }
             evaluator(input).thenApply { result ->
                 if (result == null) {
                     throw NullPointerException("evaluator returned null for input $input")

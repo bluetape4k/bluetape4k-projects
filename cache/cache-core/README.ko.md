@@ -63,6 +63,10 @@ Native/JCache NearCache 지원 경계는
 `ResilientSuspendNearCacheDecorator`는 일반 예외에 대해서만 retry를 적용합니다.
 `CancellationException`은 코루틴 취소 신호이므로 retry하지 않고 즉시 전파합니다.
 
+#### 비동기 Memoizer 취소
+
+`InMemoryAsyncMemoizer`는 같은 키의 계산을 공유하며 호출마다 별도의 `CompletableFuture`를 반환합니다. 한 호출자가 취소해도 다른 호출자와 원본 계산은 영향을 받지 않습니다. 원본 계산이 실패하거나 취소되면 재시도할 수 있습니다. 반환 객체의 동일성에 의존하지 마세요.
+
 #### Suspend Memoizer 실패 복구
 
 `SuspendMemoizer` 구현체는 같은 키의 동시 호출을 in-flight `Deferred`로 병합합니다. evaluator가 실패하거나 호출 코루틴이 취소되면 해당 in-flight 항목을 제거하여, 다음 호출이 같은 실패를 재사용하지 않고 새 계산으로 복구할 수 있게 합니다.

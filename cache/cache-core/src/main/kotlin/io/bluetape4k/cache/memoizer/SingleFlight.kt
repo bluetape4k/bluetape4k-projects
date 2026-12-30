@@ -67,7 +67,7 @@ internal class SingleFlight<K: Any, V: Any> {
             token = generation
             asyncFlights.putIfAbsent(key, promise)
         }
-        if (existing != null) return existing
+        if (existing != null) return existing.copy()
 
         try {
             evaluator(token).whenComplete { result, error ->
@@ -85,7 +85,8 @@ internal class SingleFlight<K: Any, V: Any> {
             promise.completeExceptionally(e)
         }
 
-        return promise
+        // 최초 호출자도 내부 계산을 직접 취소하거나 완료할 수 없도록 분리한다.
+        return promise.copy()
     }
 
     suspend fun runSuspend(key: K, evaluator: suspend (SingleFlightToken) -> V): V {
