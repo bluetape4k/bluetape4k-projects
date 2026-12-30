@@ -126,6 +126,7 @@ internal suspend fun closePointInTimeBestEffort(
  *   Without sorting, `searchAfter` cannot advance safely.
  * - Do not set `index`, `pit`, `size`, or `searchAfter` inside [queryBlock]; this helper
  *   owns those fields.
+ * - 응답의 마지막 정렬 값이 요청 커서와 같으면 해당 페이지를 발행하기 전에 [IllegalStateException]을 던진다.
  * - 응답의 새 PIT ID는 다음 조회와 종료에 사용한다. ID가 없으면 마지막 ID를 유지한다.
  * - PIT close runs from a non-cancellable cleanup boundary. Close failures are logged
  *   and swallowed so the original collector cancellation or upstream failure can continue
@@ -183,10 +184,24 @@ inline fun <reified T: Any> ElasticsearchAsyncClient.searchAsFlow(
                 val hits = response.hits().hits()
                 if (hits.isEmpty()) break
 
-                hits.forEach { hit -> hit.source()?.let { emit(it) } }
-
                 val lastSort = hits.last().sort()
-                if (lastSort.isNullOrEmpty()) break
+                // FieldValue는 객체 동일성으로 비교되므로 정렬 키의 종류와 값을 각각 확인한다.
+                val cursor = request.searchAfter()
+                if (lastSort.isNotEmpty() && lastSort.size == cursor.size) {
+                    val stalled = lastSort.indices.all { index ->
+                        val next = lastSort[index]
+                        val previous = cursor[index]
+                        when {
+                            next._kind() != previous._kind() -> false
+                            next.isAny -> next.anyValue().toJson() == previous.anyValue().toJson()
+                            else -> next._get() == previous._get()
+                        }
+                    }
+                    check(!stalled) { "Elasticsearch search_after cursor did not advance" }
+                }
+
+                hits.forEach { hit -> hit.source()?.let { emit(it) } }
+                if (lastSort.isEmpty()) break
                 searchAfter = lastSort
             }
         } finally {

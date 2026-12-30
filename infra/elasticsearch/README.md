@@ -151,7 +151,14 @@ suspend fun scrollAllDocuments() {
 }
 ```
 
-**Important**: You must include a tie-breaker in sort clause (e.g., `_shard_doc`) for search_after to work correctly. `searchAsFlow` closes the PIT from a non-cancellable cleanup boundary, so timeout or collector cancellation still attempts PIT cleanup before the original cancellation is propagated.
+Use a stable sort with a tie-breaker such as `_shard_doc`. When a response supplies
+a new PIT ID, `searchAsFlow` uses it for the next request and for cleanup, even on
+an empty page. If the ID is omitted, the previous ID remains active.
+
+If the last sort key matches the request’s `search_after` cursor, the flow throws
+`IllegalStateException` before emitting any item from that page. On completion,
+failure, or cancellation, it attempts to close the latest PIT once in a
+non-cancellable context.
 
 ### 4. Bulk Indexing with Flow
 

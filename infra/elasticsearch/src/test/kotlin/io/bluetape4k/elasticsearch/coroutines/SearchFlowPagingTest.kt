@@ -9,6 +9,7 @@ import co.elastic.clients.elasticsearch.core.OpenPointInTimeResponse
 import co.elastic.clients.elasticsearch.core.SearchRequest
 import co.elastic.clients.elasticsearch.core.SearchResponse
 import co.elastic.clients.elasticsearch.core.search.Hit
+import co.elastic.clients.json.JsonData
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.mockk.every
@@ -25,10 +26,14 @@ import java.util.concurrent.CompletableFuture.completedFuture
 
 class SearchFlowPagingTest {
 
-    private fun page(pitId: String?, vararg rows: Long): SearchResponse<String> {
+    private fun page(
+        pitId: String?,
+        vararg rows: Long,
+        sortKeys: (Long) -> List<FieldValue> = { listOf(FieldValue.of("group"), FieldValue.of(it)) },
+    ): SearchResponse<String> {
         val hits = rows.map { row ->
             Hit.Builder<String>().index("docs").id(row.toString()).source("doc-$row")
-                .sort(listOf(FieldValue.of("group"), FieldValue.of(row))).build()
+                .sort(sortKeys(row)).build()
         }
         return SearchResponse.Builder<String>()
             .took(1).timedOut(false)
@@ -102,6 +107,38 @@ class SearchFlowPagingTest {
         }
         received.await() shouldBeEqualTo "doc-1"
         job.cancelAndJoin()
+        stub.requests.size shouldBeEqualTo 1
+        stub.closed shouldBeEqualTo listOf("B")
+    }
+
+    @Test
+    fun `정렬 값이 같은 별도 객체를 받으면 정체된 페이지 전체를 발행 전에 거부한다`() = runTest {
+        val stub = SearchStub(page("B", 1, 2), page("C", 1, 2), page("D"))
+        val documents = mutableListOf<String>()
+        val failure = assertFailsWith<IllegalStateException> { stub.documents().toList(documents) }
+        check(failure.message.orEmpty().contains("search_after"))
+        documents shouldBeEqualTo listOf("doc-1", "doc-2")
+        stub.requests.size shouldBeEqualTo 2
+        stub.closed shouldBeEqualTo listOf("C")
+    }
+
+    @Test
+    fun `복합 키의 null과 JSON 값도 객체가 아닌 내용으로 비교한다`() = runTest {
+        fun repeated(id: String) = page(id, 1) {
+            listOf(FieldValue.NULL, FieldValue.of(JsonData.fromJson("[1,2]")))
+        }
+        val stub = SearchStub(repeated("B"), repeated("C"), page("D"))
+        val documents = mutableListOf<String>()
+        assertFailsWith<IllegalStateException> { stub.documents().toList(documents) }
+        documents shouldBeEqualTo listOf("doc-1")
+        stub.requests.size shouldBeEqualTo 2
+        stub.closed shouldBeEqualTo listOf("C")
+    }
+
+    @Test
+    fun `정렬 키가 없으면 현재 페이지를 전달하고 추가 조회 없이 종료한다`() = runTest {
+        val stub = SearchStub(page("B", 1) { emptyList() })
+        stub.documents().toList() shouldBeEqualTo listOf("doc-1")
         stub.requests.size shouldBeEqualTo 1
         stub.closed shouldBeEqualTo listOf("B")
     }
