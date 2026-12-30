@@ -121,6 +121,17 @@ class MyTest {
 }
 ```
 
+## 취소와 일회성 입력
+
+- `assertTimeout`은 자체 기한이 만료될 때만 검증에 실패합니다. 상위 취소와 내부 시간 초과는
+  그대로 전파하며 정상 결과로 `null`을 반환할 수 있습니다.
+- `Flow.assertEmpty`와 `Flow.shouldBeEmpty`는 `null`을 포함한 첫 방출에서 실패합니다.
+  방출이 없는 Flow는 수집이 끝나야 검증에 성공합니다.
+- 일회성 원본에 `shouldContainAll`, `shouldContainAny`, `shouldContainNone`을 사용할 때는
+  유한한 기대값을 전달하세요. 원본을 최대 한 번 순회하며 결과가 정해지면 멈춥니다.
+  반환된 원본은 처음으로 되감기지 않습니다. 금지된 값이 발견되면 나머지 입력을 수집하지 않고
+  첫 일치 값을 보고합니다.
+
 ## API 레퍼런스
 
 ### 기본 검증

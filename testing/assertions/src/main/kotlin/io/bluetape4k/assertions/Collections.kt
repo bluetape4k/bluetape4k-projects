@@ -88,10 +88,11 @@ infix fun <T> Iterable<T>?.shouldNotContain(expected: T): Iterable<T>? {
  * @return non-null receiver (체이닝 지원)
  */
 infix fun <T> Iterable<T>?.shouldContainAll(expected: Iterable<T>): Iterable<T> {
-    val missing = expected.filter { this == null || !this.contains(it) }
+    val candidates = expected.toList()
+    val missing = missingCandidates(candidates)
     if (missing.isNotEmpty()) {
         Failures.fail(
-            "Expected ${Messages.stringify(this)} to contain all of ${Messages.stringify(expected)}, " +
+            "Expected $containmentSubject to contain all of ${Messages.stringify(candidates)}, " +
                     "but was missing: ${Messages.stringify(missing)}."
         )
     }
@@ -116,9 +117,9 @@ fun <T> Iterable<T>?.shouldContainAll(vararg expected: T): Iterable<T> =
  * @return non-null receiver (체이닝 지원)
  */
 infix fun <T> Iterable<T>?.shouldContainAny(expected: Iterable<T>): Iterable<T> {
-    if (this == null || expected.none { this.contains(it) }) {
+    if (this == null || !containsCandidate(expected)) {
         Failures.fail(
-            "Expected ${Messages.stringify(this)} to contain at least one of ${Messages.stringify(expected)}, " +
+            "Expected $containmentSubject to contain at least one of ${expected.containmentSubject}, " +
                     "but contained none."
         )
     }
@@ -143,16 +144,51 @@ fun <T> Iterable<T>?.shouldContainAny(vararg expected: T): Iterable<T> =
  * @return receiver (체이닝 지원)
  */
 infix fun <T> Iterable<T>?.shouldContainNone(expected: Iterable<T>): Iterable<T>? {
-    if (this != null) {
-        val found = expected.filter { this.contains(it) }
-        if (found.isNotEmpty()) {
-            Failures.fail(
-                "Expected ${Messages.stringify(this)} to contain none of ${Messages.stringify(expected)}, " +
-                        "but contained: ${Messages.stringify(found)}."
-            )
-        }
+    if (this == null) return null
+    containsCandidate(expected) { match ->
+        Failures.fail(
+            "Expected $containmentSubject to contain none of ${expected.containmentSubject}, " +
+                    "but contained: ${Messages.stringify(listOf(match))}."
+        )
     }
     return this
+}
+
+private fun <T> Iterable<T>?.missingCandidates(candidates: List<T>): List<T> {
+    if (this == null || candidates.isEmpty()) return candidates
+    // 정렬 집합 등에서 정의한 고유한 포함 판정 방식을 유지한다.
+    if (this is Set<T>) return candidates.filterNot { contains(it) }
+
+    val remaining = candidates.toMutableSet()
+    for (item in this) {
+        if (remaining.remove(item) && remaining.isEmpty()) return emptyList()
+    }
+    return candidates.filter { it in remaining }
+}
+
+// 실패 메시지를 만들 때 일회성 원본의 iterator나 toString을 다시 호출하지 않는다.
+private val Iterable<*>?.containmentSubject: String
+    get() = if (this == null || this is Collection<*>) Messages.stringify(this) else "<Iterable>"
+
+private inline fun <T> Iterable<T>.containsCandidate(
+    candidates: Iterable<T>,
+    onMatch: (T) -> Unit = {},
+): Boolean {
+    // 집합의 포함 규약을 지키고, 기대값만 지연 입력이면 첫 일치에서 순회를 끝낸다.
+    if (this is Set<T> || (this is Collection<T> && candidates !is Collection<T>)) {
+        return candidates.any { candidate ->
+            if (!contains(candidate)) return@any false
+            onMatch(candidate)
+            true
+        }
+    }
+    val lookup = candidates.toHashSet()
+    if (lookup.isEmpty()) return false
+    return any { item ->
+        if (item !in lookup) return@any false
+        onMatch(item)
+        true
+    }
 }
 
 /**
@@ -412,14 +448,9 @@ infix fun <T> Sequence<T>?.shouldContentEqual(expected: Sequence<T>?): Sequence<
 /** 컬렉션이 [expected]의 모든 원소를 포함하지는 않는지 검증한다. */
 infix fun <T> Iterable<T>?.shouldNotContainAll(expected: Iterable<T>): Iterable<T>? {
     val expectedList = expected.toList()
-    val allContained = if (this == null) {
-        expectedList.isEmpty()
-    } else {
-        expectedList.all(this::contains)
-    }
-    if (allContained) {
+    if (missingCandidates(expectedList).isEmpty()) {
         Failures.fail(
-            "Expected ${Messages.stringify(this)} to not contain all of " +
+            "Expected $containmentSubject to not contain all of " +
                 "${Messages.stringify(expectedList)}, but all were present."
         )
     }
