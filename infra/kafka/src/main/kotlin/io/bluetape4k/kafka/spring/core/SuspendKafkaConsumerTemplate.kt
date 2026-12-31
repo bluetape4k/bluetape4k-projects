@@ -22,6 +22,8 @@ import org.apache.kafka.common.MetricName
 import org.apache.kafka.common.PartitionInfo
 import org.apache.kafka.common.TopicPartition
 import org.springframework.beans.factory.DisposableBean
+import reactor.core.publisher.Flux
+import reactor.core.publisher.Sinks
 import reactor.kafka.receiver.KafkaReceiver
 import reactor.kafka.receiver.ReceiverOptions
 import reactor.kafka.receiver.ReceiverRecord
@@ -61,6 +63,11 @@ import java.util.regex.Pattern
  *
  * @param K 키 타입
  * @param V 값 타입
+ * [close] 또는 [destroy]는 외부 코루틴에서 시작한 수신 구독과 트랜잭션 배치 구독도 해제한다.
+ * 외부 수집자의 부모 작업은 취소하지 않으며 이미 버퍼에 들어온 레코드는 전달될 수 있다.
+ * 종료 후에는 미리 얻은 Flow를 포함해 모든 수신 Flow가 구독 없이 완료된다.
+ * 트랜잭션의 커밋과 중단은 호출자가 담당한다.
+ *
  * @property receiver [KafkaReceiver] instance.
  *
  * @see [org.springframework.kafka.core.reactive.ReactiveKafkaConsumerTemplate]
@@ -70,6 +77,7 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
 ): CoroutineScope, Closeable, DisposableBean {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val closed = atomic(false)
+    private val closeSignal = Sinks.empty<Void>()
 
     override val coroutineContext = scope.coroutineContext
 
@@ -94,7 +102,7 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
      * }
      * ```
      */
-    fun receive(): Flow<ReceiverRecord<K, V>> = receiver.receive().asFlow()
+    fun receive(): Flow<ReceiverRecord<K, V>> = receiveFlow { receiver.receive() }
 
     /**
      * 레코드를 자동 acknowledgment 방식으로 수신합니다.
@@ -107,7 +115,7 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
      * }
      * ```
      */
-    fun receiveAutoAck(): Flow<ConsumerRecord<K, V>> = receiver.receiveAutoAck().concatMap { it }.asFlow()
+    fun receiveAutoAck(): Flow<ConsumerRecord<K, V>> = receiveFlow { receiver.receiveAutoAck().concatMap { it } }
 
     /**
      * exactly once 처리에 사용할 수 있는 consumer record batch의 {@link Flux}를 반환합니다
@@ -140,7 +148,14 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
      * @return Flux of consumer record batches processed within a transaction
      */
     fun receiveExactlyOnce(transactionManager: TransactionManager): Flow<Flow<ConsumerRecord<K, V>>> =
-        receiver.receiveExactlyOnce(transactionManager).map { it.asFlow() }.asFlow()
+        receiveFlow {
+            receiver.receiveExactlyOnce(transactionManager).map { batch -> receiveFlow { batch } }
+        }
+
+    private fun <T: Any> receiveFlow(source: () -> Flux<T>): Flow<T> =
+        Flux.defer<T> { if (closed.value) Flux.empty() else source() }
+            .takeUntilOther(closeSignal.asMono())
+            .asFlow()
 
     private suspend inline fun <T> doOnConsumer(
         crossinline function: (Consumer<K, V>) -> T,
@@ -524,6 +539,7 @@ class SuspendKafkaConsumerTemplate<K, V> private constructor(
 
     private fun doClose() {
         if (closed.compareAndSet(expect = false, update = true)) {
+            closeSignal.tryEmitEmpty()
             scope.cancel("SuspendKafkaConsumerTemplate closed")
             val closeable = receiver as? AutoCloseable
             if (closeable == null) {
