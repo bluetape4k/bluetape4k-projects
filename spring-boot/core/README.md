@@ -28,6 +28,7 @@ A unified module providing common features for Spring Boot 4.x applications.
 
 ### Spring WebFlux + Coroutines
 
+- `join(maxByteCount)` enforces the same limit for Mono and Flux. Use `-1` for unlimited input. Empty input throws `NoSuchElementException`.
 - Release each pooled `DataBuffer` you collect. The Flow adapter releases undelivered buffers on cancellation.
 - Coroutines-based WebFlux handler utilities
 - `WebClient` extension functions (`httpGet`, `httpPost`, `httpPut`, `httpPatch`, `httpDelete`)

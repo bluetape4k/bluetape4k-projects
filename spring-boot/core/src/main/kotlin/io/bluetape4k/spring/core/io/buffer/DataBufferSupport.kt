@@ -317,6 +317,8 @@ fun DataBuffer.release(): Boolean = DataBufferUtils.release(this)
  *
  * ## 동작/계약
  * - [maxByteCount]가 `-1`이면 제한 없이 결합합니다.
+ * - Mono와 Flux 모두 한도를 초과하면 DataBufferLimitException이 발생합니다.
+ * - 입력이 비어 있으면 [NoSuchElementException]이 발생합니다.
  * - 테스트에서 `"abc"`와 `"def"` 버퍼를 결합하면 `"abcdef"`가 됩니다.
  *
  * ```kotlin
@@ -325,4 +327,4 @@ fun DataBuffer.release(): Boolean = DataBufferUtils.release(this)
  * ```
  */
 suspend fun Publisher<out DataBuffer>.join(maxByteCount: Int = -1): DataBuffer =
-    DataBufferUtils.join(this, maxByteCount).awaitSingle()
+    DataBufferUtils.join(Flux.from(this), maxByteCount).awaitSingle()
