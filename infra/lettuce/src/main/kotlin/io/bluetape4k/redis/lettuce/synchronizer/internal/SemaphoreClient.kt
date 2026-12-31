@@ -2,6 +2,7 @@ package io.bluetape4k.redis.lettuce.synchronizer.internal
 
 import io.bluetape4k.concurrent.completableFutureOf
 import io.bluetape4k.logging.coroutines.KLoggingChannel
+import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationDeadline
 import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationRuntime
 import io.bluetape4k.redis.lettuce.script.RedisScript
 import io.bluetape4k.redis.lettuce.script.RedisScriptRunner
@@ -28,12 +29,13 @@ import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.api.async.RedisScriptingAsyncCommands
 import io.lettuce.core.api.sync.RedisScriptingCommands
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection
-import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.future.await
 import java.time.Duration
 import java.util.*
 import java.util.concurrent.CompletableFuture
+import kotlin.time.toKotlinDuration
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.future.await
 
 internal class SemaphoreClient private constructor(
     private val keys: SemaphoreKeys,
@@ -139,14 +141,14 @@ internal class SemaphoreClient private constructor(
         waitTime: Duration,
     ): PermitAcquireResult<PermitHandle> {
         validateWait(waitTime)
-        val deadline = System.nanoTime() + waitTime.toNanos()
+        val deadline = CoordinationDeadline.after(waitTime.toKotlinDuration())
 
         do {
             when (val result = tryAcquire(ownerId, requestId, permits)) {
-                PermitAcquireResult.Unavailable -> Thread.sleep(config.pollInterval.toMillis().coerceAtLeast(1))
+                PermitAcquireResult.Unavailable -> Thread.sleep(deadline.pollDelay(config.pollInterval))
                 else -> return result
             }
-        } while (System.nanoTime() < deadline)
+        } while (!deadline.isExpired())
 
         return PermitAcquireResult.TimedOut
     }
@@ -159,7 +161,7 @@ internal class SemaphoreClient private constructor(
     ): CompletableFuture<PermitAcquireResult<PermitHandle>> {
         validateWait(waitTime)
         return poller.poll(
-            deadlineNanos = System.nanoTime() + waitTime.toNanos(),
+            deadline = CoordinationDeadline.after(waitTime.toKotlinDuration()),
             interval = config.pollInterval,
             closedResult = PermitAcquireResult.Closed,
             capacityResult = PermitAcquireResult.CapacityExceeded,
@@ -176,13 +178,13 @@ internal class SemaphoreClient private constructor(
         waitTime: Duration,
     ): PermitAcquireResult<PermitHandle> {
         validateWait(waitTime)
-        val deadline = System.nanoTime() + waitTime.toNanos()
+        val deadline = CoordinationDeadline.after(waitTime.toKotlinDuration())
         do {
             when (val result = tryAcquireAsync(ownerId, requestId, permits).await()) {
-                PermitAcquireResult.Unavailable -> delay(config.pollInterval.toMillis().coerceAtLeast(1))
+                PermitAcquireResult.Unavailable -> delay(deadline.pollDelay(config.pollInterval).toKotlinDuration())
                 else -> return result
             }
-        } while (System.nanoTime() < deadline)
+        } while (!deadline.isExpired())
         return PermitAcquireResult.TimedOut
     }
 

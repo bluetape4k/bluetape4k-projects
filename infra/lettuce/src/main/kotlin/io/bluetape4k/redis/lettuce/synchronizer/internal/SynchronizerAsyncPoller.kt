@@ -1,6 +1,7 @@
 package io.bluetape4k.redis.lettuce.synchronizer.internal
 
 import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationCapacityException
+import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationDeadline
 import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationRuntime
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
@@ -27,7 +28,7 @@ internal class SynchronizerAsyncPoller(
     }
 
     fun <T> poll(
-        deadlineNanos: Long,
+        deadline: CoordinationDeadline,
         interval: Duration,
         closedResult: T,
         capacityResult: T,
@@ -46,13 +47,15 @@ internal class SynchronizerAsyncPoller(
             inFlight.getAndSet(null)?.cancel(false)
         }
 
-        lateinit var retry: () -> Unit
+        lateinit var retry: (Boolean) -> Unit
 
-        fun schedule(delay: Duration) {
+        fun schedule(delay: Duration, initial: Boolean = false) {
             if (result.isDone) return
             try {
-                val task = registration.registerTask(delay.toKotlinDuration(), retry)
-                scheduled.getAndSet(task)?.close()
+                // 지연이 0이면 등록이 반환되기 전에 실행될 수 있으므로 핸들 게시와 회수를 직렬화한다.
+                synchronized(scheduled) {
+                    scheduled.set(registration.registerTask(delay.toKotlinDuration()) { retry(initial) })
+                }
                 if (result.isDone) scheduled.getAndSet(null)?.close()
             } catch (_: CoordinationCapacityException) {
                 result.complete(capacityResult)
@@ -61,10 +64,12 @@ internal class SynchronizerAsyncPoller(
             }
         }
 
-        retry = {
-            scheduled.getAndSet(null)?.close()
+        retry = { initial ->
+            synchronized(scheduled) { scheduled.getAndSet(null) }?.close()
             if (registration.isClosed) {
                 result.complete(closedResult)
+            } else if (!initial && deadline.isExpired()) {
+                result.complete(timedOutResult)
             } else if (!result.isDone) {
                 val future = try {
                     attempt()
@@ -81,14 +86,14 @@ internal class SynchronizerAsyncPoller(
                             result.isDone       -> Unit
                             error != null       -> result.completeExceptionally(error)
                             !shouldRetry(value) -> result.complete(value)
-                            System.nanoTime() >= deadlineNanos -> result.complete(timedOutResult)
-                            else                -> schedule(interval)
+                            deadline.isExpired() -> result.complete(timedOutResult)
+                            else                -> schedule(deadline.pollDelay(interval))
                         }
                     }
                 }
             }
         }
-        schedule(Duration.ZERO)
+        schedule(Duration.ZERO, initial = true)
         return result
     }
 
@@ -96,3 +101,6 @@ internal class SynchronizerAsyncPoller(
         registration.close()
     }
 }
+
+internal fun CoordinationDeadline.pollDelay(interval: Duration): Duration =
+    minOf(interval, Duration.ofNanos(remainingNanos()))

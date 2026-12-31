@@ -275,7 +275,10 @@ class LettucePermitExpirableSemaphoreTest: AbstractLettuceTest() {
     fun `invalid bounds and closed adapters remain explicit`() = runTest {
         val connection = LettuceTestUtils.client.connect(StringCodec.UTF8)
         val name = "expirable-boundary-${randomName().substringAfterLast(':')}"
-        val config = ExpirableSemaphoreConfig(leaseTime = Duration.ofSeconds(5))
+        val config = ExpirableSemaphoreConfig(
+            semaphore = SemaphoreConfig(pollInterval = Duration.ofSeconds(1)),
+            leaseTime = Duration.ofSeconds(5),
+        )
         val keys = deriveSemaphoreKeys(name, config.semaphore, StringCodec.UTF8)
         connection.sync().del(*keys.all.toTypedArray())
         val future = LettucePermitExpirableSemaphore.create(connection, name, config)

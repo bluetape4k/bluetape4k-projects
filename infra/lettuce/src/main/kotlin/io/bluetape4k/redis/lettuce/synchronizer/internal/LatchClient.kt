@@ -1,6 +1,7 @@
 package io.bluetape4k.redis.lettuce.synchronizer.internal
 
 import io.bluetape4k.concurrent.completableFutureOf
+import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationDeadline
 import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationRuntime
 import io.bluetape4k.redis.lettuce.script.RedisScript
 import io.bluetape4k.redis.lettuce.script.RedisScriptRunner
@@ -25,17 +26,17 @@ import io.lettuce.core.api.StatefulRedisConnection
 import io.lettuce.core.api.async.RedisScriptingAsyncCommands
 import io.lettuce.core.api.sync.RedisScriptingCommands
 import io.lettuce.core.cluster.api.StatefulRedisClusterConnection
-import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.toKotlinDuration
+import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withContext
 
 internal class LatchClient private constructor(
     private val keys: LatchKeys,
@@ -163,7 +164,7 @@ internal class LatchClient private constructor(
         if (registered != null) return registered
 
         val outcome = try {
-            val deadline = System.nanoTime() + waitTime.toNanos()
+            val deadline = CoordinationDeadline.after(waitTime.toKotlinDuration())
             var result: LatchAwaitResult? = null
             do {
                 when (val count = getCount(generation)) {
@@ -178,8 +179,8 @@ internal class LatchClient private constructor(
                     is LatchCountResult.IntegrityFailure -> result = LatchAwaitResult.IntegrityFailure(count.failure)
                 }
                 if (result != null) break
-                Thread.sleep(config.pollInterval.toMillis().coerceAtLeast(1))
-            } while (System.nanoTime() < deadline)
+                Thread.sleep(deadline.pollDelay(config.pollInterval))
+            } while (!deadline.isExpired())
             result ?: LatchAwaitResult.TimedOut
         } catch (error: Exception) {
             ambiguousAwait(error, requestId)
@@ -201,7 +202,7 @@ internal class LatchClient private constructor(
         validateWait(waitTime)
         if (closed.value) return completableFutureOf(LatchAwaitResult.Closed)
 
-        val source = runAsync(
+        val polling = runAsync(
             LatchScripts.REGISTER_WAITER_SCRIPT,
             generation.value.toString(),
             requestId.value,
@@ -209,20 +210,26 @@ internal class LatchClient private constructor(
             config.maxWaiters.toString(),
             config.waiterCleanupGrace.toMillis().toString(),
         )
-            .thenCompose { raw ->
-                decodeAwait(raw)?.let { CompletableFuture.completedFuture(it) }
+            .thenApply { raw ->
+                decodeAwait(raw)?.let { CompletableFuture.completedFuture<LatchAwaitResult?>(it) }
                     ?: poller.poll<LatchAwaitResult?>(
-                        deadlineNanos = System.nanoTime() + waitTime.toNanos(),
+                        deadline = CoordinationDeadline.after(waitTime.toKotlinDuration()),
                         interval = config.pollInterval,
                         closedResult = LatchAwaitResult.Closed,
                         capacityResult = LatchAwaitResult.CapacityExceeded,
                         timedOutResult = LatchAwaitResult.TimedOut,
                         shouldRetry = { it == null },
                         attempt = { getCountAsync(generation).thenApply(::countToAwaitResult) },
-                    ).thenApply { it ?: LatchAwaitResult.TimedOut }
-            }.exceptionally { ambiguousAwait(it, requestId) }
+                    )
+            }
+        val source = polling.thenCompose { it }
+            .thenApply { it ?: LatchAwaitResult.TimedOut }
+            .exceptionally { ambiguousAwait(it, requestId) }
 
-        return cleanupAfter(source, generation, requestId)
+        return cleanupAfter(source, generation, requestId) {
+            // thenCompose의 취소는 내부 Future에 전달되지 않는다. 등록 중 취소해도 폴링을 중단한다.
+            polling.thenAccept { it.cancel(false) }
+        }
     }
 
     suspend fun awaitSuspending(
@@ -260,7 +267,7 @@ internal class LatchClient private constructor(
         if (registered != null) return registered
 
         return try {
-            val deadline = System.nanoTime() + waitTime.toNanos()
+            val deadline = CoordinationDeadline.after(waitTime.toKotlinDuration())
             do {
                 when (val count = getCountAsync(generation).await()) {
                     is LatchCountResult.Active         -> {
@@ -273,8 +280,8 @@ internal class LatchClient private constructor(
                     is LatchCountResult.BackendFailure -> return LatchAwaitResult.BackendFailure(count.failure)
                     is LatchCountResult.IntegrityFailure -> return LatchAwaitResult.IntegrityFailure(count.failure)
                 }
-                delay(config.pollInterval.toMillis().coerceAtLeast(1).milliseconds)
-            } while (System.nanoTime() < deadline)
+                delay(deadline.pollDelay(config.pollInterval).toKotlinDuration())
+            } while (!deadline.isExpired())
             LatchAwaitResult.TimedOut
         } finally {
             withContext(NonCancellable) {
@@ -382,6 +389,7 @@ internal class LatchClient private constructor(
         source: CompletableFuture<LatchAwaitResult>,
         generation: LatchGeneration,
         requestId: LatchRequestId,
+        cancelPolling: () -> Unit,
     ): CompletableFuture<LatchAwaitResult> {
         val result = CleanupCompletableFuture<LatchAwaitResult>(
             cleanup = {
@@ -392,7 +400,10 @@ internal class LatchClient private constructor(
                 )
             },
             cleanupFailure = { ambiguousAwait(it, requestId) },
-            cancelSource = { source.cancel(false) },
+            cancelSource = {
+                source.cancel(false)
+                cancelPolling()
+            },
         )
         source.whenComplete(result::completeFrom)
         return result
