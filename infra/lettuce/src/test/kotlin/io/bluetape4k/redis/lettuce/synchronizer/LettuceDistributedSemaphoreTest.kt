@@ -20,7 +20,7 @@ class LettuceDistributedSemaphoreTest: AbstractLettuceTest() {
     fun `invalid bounds and terminal states remain explicit`() = runSuspendIO {
         val connection = LettuceTestUtils.client.connect(StringCodec.UTF8)
         val name = "semaphore-boundaries-${randomName().substringAfterLast(':')}"
-        val config = SemaphoreConfig(maxPermits = 2)
+        val config = SemaphoreConfig(maxPermits = 2, pollInterval = java.time.Duration.ofSeconds(1))
         val keys = deriveSemaphoreKeys(name, config, StringCodec.UTF8)
         connection.sync().del(*keys.all.toTypedArray())
         val blocking = LettuceDistributedSemaphore.create(connection, name, config)

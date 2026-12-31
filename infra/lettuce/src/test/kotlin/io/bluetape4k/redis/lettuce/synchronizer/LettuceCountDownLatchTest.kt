@@ -11,6 +11,7 @@ import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.redis.lettuce.AbstractLettuceTest
 import io.bluetape4k.redis.lettuce.LettuceTestUtils
+import io.bluetape4k.redis.lettuce.coordination.internal.CoordinationRuntime
 import io.bluetape4k.redis.lettuce.script.RedisScriptRunner
 import io.bluetape4k.redis.lettuce.synchronizer.internal.deriveLatchKeys
 import io.lettuce.core.ScriptOutputType
@@ -32,7 +33,7 @@ class LettuceCountDownLatchTest: AbstractLettuceTest() {
     fun `zero count and stale generation preserve lifecycle`() = runSuspendIO {
         val connection = LettuceTestUtils.client.connect(StringCodec.UTF8)
         val name = "latch-boundaries-${randomName().substringAfterLast(':')}"
-        val config = LatchConfig(maxCount = 2)
+        val config = LatchConfig(maxCount = 2, pollInterval = Duration.ofSeconds(1))
         val keys = deriveLatchKeys(name, config, StringCodec.UTF8)
         connection.sync().del(*keys.all.toTypedArray())
         val latch = LettuceCountDownLatch.create(connection, name, config)
@@ -173,7 +174,11 @@ class LettuceCountDownLatchTest: AbstractLettuceTest() {
 
     @Test
     fun `waiter cap fails closed and async completion waits for durable cleanup`() {
-        val config = LatchConfig(maxWaiters = 1, waiterCleanupGrace = Duration.ofMillis(50))
+        val config = LatchConfig(
+            maxWaiters = 1,
+            pollInterval = Duration.ofSeconds(1),
+            waiterCleanupGrace = Duration.ofMillis(50),
+        )
         val connection = LettuceTestUtils.client.connect(StringCodec.UTF8)
         val name = "latch-waiters-${randomName().substringAfterLast(':')}"
         val keys = deriveLatchKeys(name, config, StringCodec.UTF8)
@@ -184,10 +189,11 @@ class LettuceCountDownLatchTest: AbstractLettuceTest() {
             val generation = latch.trySetCount(1, LatchRequestId.from("create"))
                 .shouldBeInstanceOf<LatchSetCountResult.Created>()
                 .generation
+            val runtime = CoordinationRuntime.forConnection(connection)
             val first = latch.awaitAsync(generation, LatchRequestId.from("wait-1"), Duration.ofSeconds(2))
 
             await atMost 2.seconds until {
-                (latch.inspect(generation) as? LatchCountResult.Active)?.waiters == 1
+                runtime.activeTasks == 1 && (latch.inspect(generation) as? LatchCountResult.Active)?.waiters == 1
             }
 
             latch.inspect(generation).shouldBeInstanceOf<LatchCountResult.Active>().waiters shouldBeEqualTo 1
@@ -202,6 +208,7 @@ class LettuceCountDownLatchTest: AbstractLettuceTest() {
                 first.get(2.seconds)
             }
             first.isDone.shouldBeTrue()
+            runtime.activeTasks shouldBeEqualTo 0
             latch.delete(generation, LatchRequestId.from("delete")) shouldBeEqualTo LatchMutationResult.Deleted
         } finally {
             latch.close()
