@@ -106,14 +106,14 @@ class LettuceNearCacheStorageAccess(
         when (value) {
             null            -> writeUTF("null")
             is Array<*>     -> writeObjectArray(value)
-            is BooleanArray -> writePrimitiveArray("boolean[]", value.toList()) { writeBoolean(it) }
+            is BooleanArray -> writePrimitiveArray("boolean[]", value.size) { writeBoolean(value[it]) }
             is ByteArray    -> writeByteArray(value)
-            is CharArray    -> writePrimitiveArray("char[]", value.toList()) { writeChar(it.code) }
-            is DoubleArray  -> writePrimitiveArray("double[]", value.toList()) { writeDouble(it) }
-            is FloatArray   -> writePrimitiveArray("float[]", value.toList()) { writeFloat(it) }
-            is IntArray     -> writePrimitiveArray("int[]", value.toList()) { writeInt(it) }
-            is LongArray    -> writePrimitiveArray("long[]", value.toList()) { writeLong(it) }
-            is ShortArray   -> writePrimitiveArray("short[]", value.toList()) { writeShort(it.toInt()) }
+            is CharArray    -> writePrimitiveArray("char[]", value.size) { writeChar(value[it].code) }
+            is DoubleArray  -> writePrimitiveArray("double[]", value.size) { writeDouble(value[it]) }
+            is FloatArray   -> writePrimitiveArray("float[]", value.size) { writeFloat(value[it]) }
+            is IntArray     -> writePrimitiveArray("int[]", value.size) { writeInt(value[it]) }
+            is LongArray    -> writePrimitiveArray("long[]", value.size) { writeLong(value[it]) }
+            is ShortArray   -> writePrimitiveArray("short[]", value.size) { writeShort(value[it].toInt()) }
             is Serializable -> writeSerializableValue(value)
             else            -> throw UnsupportedCacheKeyException(value)
         }
@@ -126,15 +126,15 @@ class LettuceNearCacheStorageAccess(
         values.forEach { writeCanonicalValue(it) }
     }
 
-    private inline fun <T> ObjectOutputStream.writePrimitiveArray(
+    private inline fun ObjectOutputStream.writePrimitiveArray(
         typeName: String,
-        values: List<T>,
-        writeElement: ObjectOutputStream.(T) -> Unit,
+        size: Int,
+        writeElement: ObjectOutputStream.(Int) -> Unit,
     ) {
         writeUTF("array")
         writeUTF(typeName)
-        writeInt(values.size)
-        values.forEach { writeElement(it) }
+        writeInt(size)
+        repeat(size) { writeElement(it) }
     }
 
     private fun ObjectOutputStream.writeByteArray(values: ByteArray) {
