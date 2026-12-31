@@ -7,6 +7,8 @@ import io.lettuce.core.codec.RedisCodec
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
+private val SYNCHRONIZER_COMPONENT_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
 internal data class SemaphoreKeys(
     val available: String,
     val generation: String,
@@ -76,8 +78,8 @@ internal fun deriveLatchKeys(
 }
 
 private fun prefix(namespace: String, hashTag: String, kind: String, name: String): String {
-    require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "name has an invalid format" }
-    require(hashTag.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}"))) { "hashTag has an invalid format" }
+    require(name.matches(SYNCHRONIZER_COMPONENT_PATTERN)) { "name has an invalid format" }
+    require(hashTag.matches(SYNCHRONIZER_COMPONENT_PATTERN)) { "hashTag has an invalid format" }
     return "$namespace:{$hashTag}:$kind:$name"
 }
 
