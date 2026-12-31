@@ -141,6 +141,13 @@ dependencies {
 
 #### `/jsonplaceholder/**`
 
+`PATCH` updates only the fields supplied in the request. For example, `{"title":""}` clears the title and preserves other fields.
+`PUT` replaces the record. Both use the ID in the path and return 404 for missing records.
+PATCH returns 400 for null or incorrectly typed values in editable fields.
+
+During a reload, each repository serves either its previous data or its replacement.
+The six resources switch independently. Filtered queries collect only matching records without copying the entire list.
+
 Mirrors [jsonplaceholder.typicode.com](https://jsonplaceholder.typicode.com). All resources support full CRUD.
 
 | Resource | Base Path                   |

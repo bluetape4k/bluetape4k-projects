@@ -90,13 +90,20 @@ class CommentsController(private val service: JsonplaceholderService) {
      * 댓글 일부를 수정한다.
      *
      * @param id 수정할 댓글 ID
-     * @param comment 수정할 댓글 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 댓글
      * @throws NoSuchElementException 댓글이 없을 경우
      */
     @PatchMapping("/{id}")
-    suspend fun patch(@PathVariable id: Long, @RequestBody comment: CommentRecord): CommentRecord =
-        service.comments.update(id, comment) ?: throw NoSuchElementException("Comment $id not found")
+    suspend fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): CommentRecord =
+        service.comments.updateIfPresent(id) { current ->
+            current.copy(
+                postId = patch.longField("postId", current.postId),
+                name = patch.stringField("name", current.name),
+                email = patch.stringField("email", current.email),
+                body = patch.stringField("body", current.body),
+            )
+        } ?: throw NoSuchElementException("Comment $id not found")
 
     /**
      * 댓글을 삭제한다.

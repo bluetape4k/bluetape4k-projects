@@ -90,13 +90,19 @@ class TodosController(private val service: JsonplaceholderService) {
      * 할 일 일부를 수정한다.
      *
      * @param id 수정할 할 일 ID
-     * @param todo 수정할 할 일 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 할 일
      * @throws NoSuchElementException 할 일이 없을 경우
      */
     @PatchMapping("/{id}")
-    suspend fun patch(@PathVariable id: Long, @RequestBody todo: TodoRecord): TodoRecord =
-        service.todos.update(id, todo) ?: throw NoSuchElementException("Todo $id not found")
+    suspend fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): TodoRecord =
+        service.todos.updateIfPresent(id) { current ->
+            current.copy(
+                userId = patch.longField("userId", current.userId),
+                title = patch.stringField("title", current.title),
+                completed = patch.booleanField("completed", current.completed),
+            )
+        } ?: throw NoSuchElementException("Todo $id not found")
 
     /**
      * 할 일을 삭제한다.

@@ -76,13 +76,20 @@ class PhotosController(private val service: JsonplaceholderService) {
      * 사진 일부를 수정한다.
      *
      * @param id 수정할 사진 ID
-     * @param photo 수정할 사진 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 사진
      * @throws NoSuchElementException 사진이 없을 경우
      */
     @PatchMapping("/{id}")
-    fun patch(@PathVariable id: Long, @RequestBody photo: PhotoRecord): PhotoRecord =
-        service.photos.update(id, photo) ?: throw NoSuchElementException("Photo $id not found")
+    fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): PhotoRecord =
+        service.photos.updateIfPresent(id) { current ->
+            current.copy(
+                albumId = patch.longField("albumId", current.albumId),
+                title = patch.stringField("title", current.title),
+                url = patch.stringField("url", current.url),
+                thumbnailUrl = patch.stringField("thumbnailUrl", current.thumbnailUrl),
+            )
+        } ?: throw NoSuchElementException("Photo $id not found")
 
     /**
      * 사진을 삭제한다.

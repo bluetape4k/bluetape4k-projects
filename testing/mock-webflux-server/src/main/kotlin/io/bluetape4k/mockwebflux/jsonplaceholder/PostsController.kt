@@ -94,13 +94,19 @@ class PostsController(private val service: JsonplaceholderService) {
      * 게시글 일부를 수정한다.
      *
      * @param id 수정할 게시글 ID
-     * @param post 수정할 게시글 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 게시글
      * @throws NoSuchElementException 게시글이 없을 경우
      */
     @PatchMapping("/{id}")
-    suspend fun patch(@PathVariable id: Long, @RequestBody post: PostRecord): PostRecord =
-        service.posts.update(id, post) ?: throw NoSuchElementException("Post $id not found")
+    suspend fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): PostRecord =
+        service.posts.updateIfPresent(id) { current ->
+            current.copy(
+                userId = patch.longField("userId", current.userId),
+                title = patch.stringField("title", current.title),
+                body = patch.stringField("body", current.body),
+            )
+        } ?: throw NoSuchElementException("Post $id not found")
 
     /**
      * 게시글을 삭제하고 빈 객체를 반환한다.

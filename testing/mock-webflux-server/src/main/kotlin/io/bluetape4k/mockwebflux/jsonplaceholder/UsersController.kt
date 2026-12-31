@@ -86,13 +86,21 @@ class UsersController(private val service: JsonplaceholderService) {
      * 사용자 정보 일부를 수정한다.
      *
      * @param id 수정할 사용자 ID
-     * @param user 수정할 사용자 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 사용자
      * @throws NoSuchElementException 사용자가 없을 경우
      */
     @PatchMapping("/{id}")
-    suspend fun patch(@PathVariable id: Long, @RequestBody user: UserRecord): UserRecord =
-        service.users.update(id, user) ?: throw NoSuchElementException("User $id not found")
+    suspend fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): UserRecord =
+        service.users.updateIfPresent(id) { current ->
+            current.copy(
+                name = patch.stringField("name", current.name),
+                username = patch.stringField("username", current.username),
+                email = patch.stringField("email", current.email),
+                phone = patch.stringField("phone", current.phone),
+                website = patch.stringField("website", current.website),
+            )
+        } ?: throw NoSuchElementException("User $id not found")
 
     /**
      * 사용자를 삭제한다.

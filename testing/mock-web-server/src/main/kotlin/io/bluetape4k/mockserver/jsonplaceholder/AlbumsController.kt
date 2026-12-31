@@ -76,13 +76,18 @@ class AlbumsController(private val service: JsonplaceholderService) {
      * 앨범 일부를 수정한다.
      *
      * @param id 수정할 앨범 ID
-     * @param album 수정할 앨범 데이터
+     * @param patch 변경할 필드와 값. 생략한 필드는 유지합니다.
      * @return 수정된 앨범
      * @throws NoSuchElementException 앨범이 없을 경우
      */
     @PatchMapping("/{id}")
-    fun patch(@PathVariable id: Long, @RequestBody album: AlbumRecord): AlbumRecord =
-        service.albums.update(id, album) ?: throw NoSuchElementException("Album $id not found")
+    fun patch(@PathVariable id: Long, @RequestBody patch: Map<String, Any?>): AlbumRecord =
+        service.albums.updateIfPresent(id) { current ->
+            current.copy(
+                userId = patch.longField("userId", current.userId),
+                title = patch.stringField("title", current.title),
+            )
+        } ?: throw NoSuchElementException("Album $id not found")
 
     /**
      * 앨범을 삭제한다.
