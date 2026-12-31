@@ -103,9 +103,18 @@ class RetrofitCallMetricsCollector(
         error: Throwable,
         async: Boolean = false,
     ) {
+        recordFailure(duration, request.method, error, async)
+    }
+
+    internal fun recordFailure(
+        duration: Duration,
+        method: String,
+        error: Throwable,
+        async: Boolean,
+    ) {
         metricsRecorder.recordTiming(
             buildList(7) {
-                add(Tag.of("method", request.method))
+                add(Tag.of("method", method))
                 add(if (async) TAG_COROUTINES_TRUE else TAG_COROUTINES_FALSE)
                 // 예외 경로의 outcome/status_code는 항상 동일하므로 사전 할당된 상수 Tag 인스턴스 재사용
                 add(TAG_OUTCOME_UNKNOWN)

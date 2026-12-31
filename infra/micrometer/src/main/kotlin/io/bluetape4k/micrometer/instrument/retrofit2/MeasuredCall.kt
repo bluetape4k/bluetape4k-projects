@@ -35,7 +35,7 @@ class MeasuredCall<T: Any> internal constructor(
         log.debug { "Execute call ... wrappedCall=$wrappedCall" }
 
         val stopwatch = StopWatch.createStarted()
-        val request = wrappedCall.request()
+        val request = measuredRequest(stopwatch, async = false) { throw it }
         try {
             val response = wrappedCall.execute()
             metrics.measureRequestDuration(stopwatch.duration, request, response, false)
@@ -52,7 +52,28 @@ class MeasuredCall<T: Any> internal constructor(
      */
     override fun enqueue(callback: Callback<T>) {
         log.debug { "Enqueue call ... wrappedCall=$wrappedCall" }
-        wrappedCall.enqueue(measuredCallback(wrappedCall.request(), callback))
+        val stopwatch = StopWatch.createStarted()
+        val request = measuredRequest(stopwatch, async = true) { error ->
+            callback.onFailure(wrappedCall, error)
+            return
+        }
+        wrappedCall.enqueue(measuredCallback(request, callback, stopwatch))
+    }
+
+    private inline fun measuredRequest(
+        stopwatch: StopWatch,
+        async: Boolean,
+        onFailure: (Exception) -> Nothing,
+    ): Request = try {
+        wrappedCall.request()
+    } catch (error: Exception) {
+        // 요청이 생성되지 않았으므로 HTTP 메서드는 알 수 없다. 계측 실패가 원인을 가리지 않게 한다.
+        try {
+            metrics.recordFailure(stopwatch.duration, "UNKNOWN", error, async)
+        } catch (recordingError: Exception) {
+            if (recordingError !== error) error.addSuppressed(recordingError)
+        }
+        onFailure(error)
     }
 
     /**
@@ -63,10 +84,9 @@ class MeasuredCall<T: Any> internal constructor(
     private fun measuredCallback(
         request: Request,
         callback: Callback<T>,
+        stopwatch: StopWatch,
     ): Callback<T> =
         object: Callback<T> {
-            val stopwatch = StopWatch.createStarted()
-
             override fun onResponse(
                 call: Call<T>,
                 response: Response<T>,
