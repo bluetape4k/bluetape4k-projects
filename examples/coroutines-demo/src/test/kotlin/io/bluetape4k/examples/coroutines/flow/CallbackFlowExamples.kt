@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -78,7 +79,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration.Companion.microseconds
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class CallbackFlowExamples {
@@ -174,13 +174,22 @@ class CallbackFlowExamples {
             }
 
             val inFlight = ConcurrentHashMap.newKeySet<SendState>()
+            val sendRegistrationClosed = AtomicBoolean()
+            val sendsDrained = CompletableDeferred<Unit>()
             val upstreamJobRef = AtomicReference<Job?>()
+
+            fun completeDrainIfReady() {
+                if (sendRegistrationClosed.get() && inFlight.isEmpty()) {
+                    sendsDrained.complete(Unit)
+                }
+            }
 
             fun cancelState(state: SendState) {
                 state.future.get()?.cancel(false)
                 if (state.completed.compareAndSet(false, true)) {
                     inFlight.remove(state)
                     permits.release()
+                    completeDrainIfReady()
                 }
             }
 
@@ -214,6 +223,7 @@ class CallbackFlowExamples {
                 } finally {
                     inFlight.remove(state)
                     permits.release()
+                    completeDrainIfReady()
                 }
             }
 
@@ -264,13 +274,15 @@ class CallbackFlowExamples {
                     failOnce(cause.unwrapRecoveredCoroutineCause())
                     throw cause
                 } finally {
+                    sendRegistrationClosed.set(true)
+                    completeDrainIfReady()
                     producer?.let { activeProducer ->
                         withContext(NonCancellable + Dispatchers.IO) {
                             var cleanupFailure: Throwable? = null
                             var cleanupCancellation: CancellationException? = null
                             try {
                                 withTimeout(10.seconds) {
-                                    while (inFlight.isNotEmpty()) delay(100.milliseconds)
+                                    sendsDrained.await()
                                     runInterruptible { activeProducer.flush() }
                                 }
                             } catch (cause: TimeoutCancellationException) {
@@ -643,6 +655,17 @@ class CallbackFlowExamples {
     }
 
     @Test
+    fun `empty registration flushes and closes producer once`() = runSuspendIO {
+        val producer = TrackingProducer()
+
+        producerResults(emptyFlow(), { producer.producer }).toList()
+
+        producer.sendCount.get() shouldBeEqualTo 0
+        producer.flushCount.get() shouldBeEqualTo 1
+        producer.closeCount.get() shouldBeEqualTo 1
+    }
+
+    @Test
     fun `normal completion drains callbacks flushes and closes once`() = runSuspendIO {
         val producer = TrackingProducer()
 
@@ -666,6 +689,8 @@ class CallbackFlowExamples {
         }.log("collection")
 
         withTimeout(5.seconds) { producer.twoSendsStarted.await() }
+        producer.flushCount.get() shouldBeEqualTo 0
+        producer.closeCount.get() shouldBeEqualTo 0
 
         producer.fireCallback()
         collection.await()
