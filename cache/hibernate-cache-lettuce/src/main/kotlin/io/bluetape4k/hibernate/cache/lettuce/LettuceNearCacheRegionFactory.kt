@@ -4,7 +4,6 @@ import io.bluetape4k.cache.nearcache.LettuceNearCache
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.warn
 import io.bluetape4k.redis.lettuce.codec.LettuceBinaryCodec
-import io.bluetape4k.utils.ShutdownQueue
 import io.lettuce.core.ClientOptions
 import io.lettuce.core.RedisClient
 import io.lettuce.core.protocol.ProtocolVersion
@@ -71,10 +70,8 @@ class LettuceNearCacheRegionFactory: RegionFactoryTemplate() {
                 .protocolVersion(ProtocolVersion.RESP3)
                 .build()
         }
-        // ShutdownQueue 등록을 client 완전 초기화(redisClient 필드 할당) 이후로 배치한다.
-        // 초기화 중 예외가 발생해도 미완성 client가 ShutdownQueue에 등록되지 않도록 순서를 보장한다.
+        // RegionFactory가 소유하고 releaseFromUse에서 종료한다. 전역 큐에 등록하면 종료 후에도 참조가 남는다.
         redisClient = client
-        ShutdownQueue.register(client)
     }
 
     override fun releaseFromUse() {
