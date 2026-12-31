@@ -1,7 +1,6 @@
 package io.bluetape4k.resilience4j.bulkhead
 
 import io.github.resilience4j.bulkhead.Bulkhead
-import io.github.resilience4j.kotlin.bulkhead.decorateSuspendFunction
 import io.github.resilience4j.kotlin.bulkhead.executeSuspendFunction
 
 /**
@@ -43,7 +42,7 @@ suspend fun <T, R> withBulkhead(
     param: T,
     func: suspend (T) -> R,
 ): R =
-    bulkhead.decorateSuspendFunction1(func).invoke(param)
+    bulkhead.executeSuspendFunction { func(param) }
 
 /**
  * suspend [bifunc] 실행 시, Resilience4j의 Bulkhead 를 이용하여, 실행을 제어합니다.
@@ -67,7 +66,7 @@ suspend fun <T, U, R> withBulkhead(
     param2: U,
     bifunc: suspend (T, U) -> R,
 ): R =
-    bulkhead.decorateSuspendBiFunction(bifunc).invoke(param1, param2)
+    bulkhead.executeSuspendFunction { bifunc(param1, param2) }
 
 /**
  * suspend [func] 실행에 실패하는 경우, Resilience4j의 Bulkhead 를 이용하여, 실행을 제어합니다.
@@ -86,7 +85,7 @@ suspend fun <T, U, R> withBulkhead(
 fun <T, R> Bulkhead.decorateSuspendFunction1(
     func: suspend (input: T) -> R,
 ): suspend (T) -> R = { input: T ->
-    this.decorateSuspendFunction { func(input) }.invoke()
+    executeSuspendFunction { func(input) }
 }
 
 /**
@@ -106,5 +105,5 @@ fun <T, R> Bulkhead.decorateSuspendFunction1(
 fun <T1, T2, R> Bulkhead.decorateSuspendBiFunction(
     func: suspend (input1: T1, input2: T2) -> R,
 ): suspend (T1, T2) -> R = { input1: T1, input2: T2 ->
-    this.decorateSuspendFunction { func(input1, input2) }.invoke()
+    executeSuspendFunction { func(input1, input2) }
 }

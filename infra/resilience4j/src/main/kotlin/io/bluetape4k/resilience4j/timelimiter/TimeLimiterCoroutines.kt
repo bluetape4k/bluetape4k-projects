@@ -1,6 +1,5 @@
 package io.bluetape4k.resilience4j.timelimiter
 
-import io.github.resilience4j.kotlin.timelimiter.decorateSuspendFunction
 import io.github.resilience4j.kotlin.timelimiter.executeSuspendFunction
 import io.github.resilience4j.timelimiter.TimeLimiter
 
@@ -49,7 +48,7 @@ suspend fun <T, R> withTimeLimiter(
     param: T,
     func: suspend (T) -> R,
 ): R {
-    return timeLimiter.decorateSuspendFunction1(func).invoke(param)
+    return timeLimiter.executeSuspendFunction { func(param) }
 }
 
 /**
@@ -76,7 +75,7 @@ suspend fun <T, U, R> withTimeLimiter(
     param2: U,
     bifunc: suspend (T, U) -> R,
 ): R {
-    return timeLimiter.decorateSuspendBiFunction(bifunc).invoke(param1, param2)
+    return timeLimiter.executeSuspendFunction { bifunc(param1, param2) }
 }
 
 /**
@@ -98,7 +97,7 @@ suspend fun <T, U, R> withTimeLimiter(
 fun <T, R> TimeLimiter.decorateSuspendFunction1(
     func: suspend (T) -> R,
 ): suspend (T) -> R = { input: T ->
-    decorateSuspendFunction { func(input) }.invoke()
+    executeSuspendFunction { func(input) }
 }
 
 /**
@@ -120,5 +119,5 @@ fun <T, R> TimeLimiter.decorateSuspendFunction1(
 fun <T, U, R> TimeLimiter.decorateSuspendBiFunction(
     bifunc: suspend (T, U) -> R,
 ): suspend (T, U) -> R = { t: T, u: U ->
-    decorateSuspendFunction { bifunc(t, u) }.invoke()
+    executeSuspendFunction { bifunc(t, u) }
 }
