@@ -69,8 +69,11 @@ class InMemoryRepository<T: Any>(
      * @param item 새 엔티티 데이터
      * @return 업데이트된 엔티티, 해당 ID가 없으면 null
      */
-    fun update(id: Long, item: T): T? =
-        store[id]?.let { withId(item, id).also { updated -> store[id] = updated } }
+    fun update(id: Long, item: T): T? {
+        if (!store.containsKey(id)) return null
+        val updated = withId(item, id)
+        return if (store.replace(id, updated) != null) updated else null
+    }
 
     /**
      * 엔티티를 삭제한다. 삭제 성공 여부를 반환한다.
