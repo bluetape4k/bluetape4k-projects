@@ -26,6 +26,24 @@ class LettuceNearCachePropertiesTest {
     companion object: KLogging()
 
     @Test
+    fun `default로 끝나는 Region도 개별 TTL을 유지한다`() {
+        val props = LettuceNearCacheProperties.from(
+            mapOf(
+                "hibernate.cache.lettuce.redis_ttl.default" to "120s",
+                "hibernate.cache.lettuce.redis_ttl.app.default" to "5s",
+                "hibernate.cache.lettuce.redis_ttl.app.other" to "6s",
+            )
+        )
+
+        props.redisTtlDefault shouldBeEqualTo 120.seconds()
+        props.regionTtls shouldBeEqualTo mapOf("app.default" to 5.seconds(), "app.other" to 6.seconds())
+        props.buildNearCacheConfig("app.default").redisTtl shouldBeEqualTo 5.seconds()
+        props.buildNearCacheConfig("app.other").redisTtl shouldBeEqualTo 6.seconds()
+        props.buildNearCacheConfig("app.missing").redisTtl shouldBeEqualTo 120.seconds()
+        props.buildNearCacheConfig("default-update-timestamps-region").redisTtl.shouldBeNull()
+    }
+
+    @Test
     fun `기본값으로 생성 시 모든 필드가 합리적인 초기값을 가진다`() {
         val props = LettuceNearCacheProperties()
 
