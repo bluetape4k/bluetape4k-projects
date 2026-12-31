@@ -41,8 +41,8 @@ class LettuceCuckooFilter(
     private val configKey = "$filterName:config"
     private val commands: RedisCommands<String, String> = connection.sync()
 
-    /** 전체 버킷 수입니다. */
-    val numBuckets: Long = (options.capacity + options.bucketSize - 1) / options.bucketSize
+    /** 전체 버킷 수입니다. 양의 Long 범위에서 올림 나눗셈으로 계산합니다. */
+    val numBuckets: Long = Math.ceilDiv(options.capacity, options.bucketSize)
 
     /**
      * 필터 메타데이터를 초기화합니다.

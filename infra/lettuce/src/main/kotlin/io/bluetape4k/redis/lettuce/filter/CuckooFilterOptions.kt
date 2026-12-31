@@ -16,7 +16,7 @@ import io.bluetape4k.support.requirePositiveNumber
  * cuckooFilter.delete("hello")
  * ```
  *
- * @property capacity 최대 원소 수
+ * @property capacity 최대 원소 수. 버킷 수 계산은 `1..Long.MAX_VALUE` 범위를 지원합니다.
  * @property bucketSize 버킷당 슬롯 수. `1..8` 범위만 허용합니다.
  * @property maxIterations kick-out 재배치 최대 반복 횟수
  */
