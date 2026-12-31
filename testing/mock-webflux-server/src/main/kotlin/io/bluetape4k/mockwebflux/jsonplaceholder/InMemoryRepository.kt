@@ -99,6 +99,10 @@ class InMemoryRepository<T: Any>(
         if (store.replace(id, updated) != null) updated else null
     }
 
+    internal fun updateIfPresent(id: Long, transform: (T) -> T): T? = reloadLock.read {
+        store.computeIfPresent(id) { key, current -> withId(transform(current), key) }
+    }
+
     /**
      * 엔티티를 삭제한다. 삭제 성공 여부를 반환한다.
      *
