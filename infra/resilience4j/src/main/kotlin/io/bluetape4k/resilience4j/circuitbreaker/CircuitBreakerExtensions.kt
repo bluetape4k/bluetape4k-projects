@@ -258,9 +258,7 @@ fun <T, R> CircuitBreaker.decorateCompletableFuture(
                 .whenComplete { result, error ->
                     val durationInNanos = System.nanoTime() - start
                     if (error != null) {
-                        if (error is Exception) {
-                            onError(durationInNanos, TimeUnit.NANOSECONDS, error)
-                        }
+                        onError(durationInNanos, TimeUnit.NANOSECONDS, error)
                         promise.completeExceptionally(error)
                     } else {
                         onSuccess(durationInNanos, TimeUnit.NANOSECONDS)
