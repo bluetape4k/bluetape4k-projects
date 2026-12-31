@@ -67,7 +67,8 @@ suspend inline fun <K, V> KafkaOperations<K, V>.sendFlowAsParallel(
     records
         .async {
             suspendSend(it)
-        }.onCompletion { flush() }
+        }
+        .onCompletion { cause -> if (cause == null) flush() }
         .last()
 
 /**
@@ -93,8 +94,9 @@ suspend inline fun <K, V> KafkaOperations<K, V>.sendAndForget(
     records
         .async {
             suspendSend(it)
-        }.onCompletion {
-            if (needFlush) flush()
+        }
+        .onCompletion { cause ->
+            if (needFlush && cause == null) flush()
         }.collect()
 }
 
