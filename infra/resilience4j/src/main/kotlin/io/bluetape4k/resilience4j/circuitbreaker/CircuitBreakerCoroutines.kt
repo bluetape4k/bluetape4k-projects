@@ -1,7 +1,6 @@
 package io.bluetape4k.resilience4j.circuitbreaker
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker
-import io.github.resilience4j.kotlin.circuitbreaker.decorateSuspendFunction
 import io.github.resilience4j.kotlin.circuitbreaker.executeSuspendFunction
 
 /**
@@ -46,7 +45,7 @@ suspend fun <T, R> withCircuitBreaker(
     param: T,
     func: suspend (T) -> R,
 ): R {
-    return circuitBreaker.decorateSuspendFunction1(func).invoke(param)
+    return circuitBreaker.executeSuspendFunction { func(param) }
 }
 
 /**
@@ -72,7 +71,7 @@ suspend fun <T, U, R> withCircuitBreaker(
     param2: U,
     bifunc: suspend (T, U) -> R,
 ): R {
-    return circuitBreaker.decorateSuspendBiFunction(bifunc).invoke(param1, param2)
+    return circuitBreaker.executeSuspendFunction { bifunc(param1, param2) }
 }
 
 /**
@@ -94,7 +93,7 @@ suspend fun <T, U, R> withCircuitBreaker(
 fun <T, R> CircuitBreaker.decorateSuspendFunction1(
     func: suspend (T) -> R,
 ): suspend (T) -> R = { input: T ->
-    decorateSuspendFunction { func(input) }.invoke()
+    executeSuspendFunction { func(input) }
 }
 
 /**
@@ -116,5 +115,5 @@ fun <T, R> CircuitBreaker.decorateSuspendFunction1(
 fun <T, U, R> CircuitBreaker.decorateSuspendBiFunction(
     bifunc: suspend (T, U) -> R,
 ): suspend (T, U) -> R = { t: T, u: U ->
-    decorateSuspendFunction { bifunc(t, u) }.invoke()
+    executeSuspendFunction { bifunc(t, u) }
 }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -180,7 +181,7 @@ class FlowCircuitBreakerTest {
         metrics.numberOfBufferedCalls shouldBeEqualTo 0
 
         val parentScope = CoroutineScope(parentJob)
-        val job = parentScope.launch {
+        val job = parentScope.async {
             launch(start = CoroutineStart.ATOMIC) {
                 flow {
                     started.complete(Unit)
@@ -195,7 +196,9 @@ class FlowCircuitBreakerTest {
         }
 
         started.await()
-        parentJob.runCatching { join() }
+        val failure = assertFailsWith<IllegalStateException> { job.await() }
+        failure.message shouldBeEqualTo "exceptional cancellation"
+        parentJob.join()
 
         job.isCompleted.shouldBeTrue()
         job.isCancelled.shouldBeTrue()

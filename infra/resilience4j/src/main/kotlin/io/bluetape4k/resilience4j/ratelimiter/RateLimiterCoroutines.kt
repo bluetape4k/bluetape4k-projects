@@ -48,7 +48,7 @@ suspend fun <T, R> withRateLimiter(
     param: T,
     func: suspend (T) -> R,
 ): R {
-    return rateLimiter.decorateSuspendFunction1(func).invoke(param)
+    return rateLimiter.executeSuspendFunction { func(param) }
 }
 
 /**
@@ -68,7 +68,7 @@ suspend fun <T, U, R> withRateLimiter(
     param2: U,
     bifunc: suspend (T, U) -> R,
 ): R {
-    return rateLimiter.decorateSuspendBiFunction(bifunc).invoke(param1, param2)
+    return rateLimiter.executeSuspendFunction { bifunc(param1, param2) }
 }
 
 /**
@@ -90,6 +90,7 @@ suspend fun <T, U, R> withRateLimiter(
 fun <T, R> RateLimiter.decorateSuspendFunction1(
     func: suspend (T) -> R,
 ): suspend (T) -> R = { input ->
+    // 단일 인자 경로는 직접 실행 시 할당량이 증가해 기존 데코레이터를 유지한다 (#2431).
     decorateSuspendFunction { func(input) }.invoke()
 }
 
@@ -112,5 +113,5 @@ fun <T, R> RateLimiter.decorateSuspendFunction1(
 fun <T, U, R> RateLimiter.decorateSuspendBiFunction(
     bifunc: suspend (T, U) -> R,
 ): suspend (T, U) -> R = { t: T, u: U ->
-    decorateSuspendFunction { bifunc(t, u) }.invoke()
+    executeSuspendFunction { bifunc(t, u) }
 }
