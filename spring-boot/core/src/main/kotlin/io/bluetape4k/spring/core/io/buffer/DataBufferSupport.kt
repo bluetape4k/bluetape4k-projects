@@ -1,14 +1,23 @@
 package io.bluetape4k.spring.core.io.buffer
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.reactive.asFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.reactive.awaitSingle
 import kotlinx.coroutines.reactive.collect
+import kotlinx.coroutines.reactor.ReactorContext
 import org.reactivestreams.Publisher
+import org.reactivestreams.Subscription
 import org.springframework.core.io.Resource
 import org.springframework.core.io.buffer.DataBuffer
 import org.springframework.core.io.buffer.DataBufferFactory
 import org.springframework.core.io.buffer.DataBufferUtils
+import reactor.core.publisher.BaseSubscriber
+import reactor.core.publisher.Flux
+import reactor.util.context.Context
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.channels.AsynchronousFileChannel
@@ -17,12 +26,59 @@ import java.nio.channels.WritableByteChannel
 import java.nio.file.OpenOption
 import java.nio.file.Path
 
+// Spring 쓰기 연산자가 먼저 기록하고 발행 대기 중인 버퍼도 취소 시 반환한다.
+private fun Flux<DataBuffer>.asWriteFlow(): Flow<DataBuffer> =
+    doOnDiscard(DataBuffer::class.java) { it.release() }.asBufferFlow()
+
+// 다음 버퍼는 소비자가 이전 버퍼 처리를 끝낸 뒤 요청한다.
+// 수집이 취소되면 채널에 남거나 취소와 경합한 버퍼만 해제한다.
+private fun Flux<out DataBuffer>.asBufferFlow(): Flow<DataBuffer> = flow {
+    val coroutineContext = currentCoroutineContext()
+    val context = coroutineContext[ReactorContext]?.context ?: Context.empty()
+    val buffers = Channel<DataBuffer>(1, onUndeliveredElement = { it.release() })
+    val subscriber = object: BaseSubscriber<DataBuffer>() {
+        override fun currentContext(): Context = context
+
+        override fun hookOnSubscribe(subscription: Subscription) = request(1)
+
+        override fun hookOnNext(value: DataBuffer) {
+            if (buffers.trySend(value).isFailure) value.release()
+        }
+
+        override fun hookOnError(throwable: Throwable) {
+            buffers.close(throwable)
+        }
+
+        override fun hookOnComplete() {
+            buffers.close()
+        }
+    }
+
+    try {
+        subscribe(subscriber)
+        for (buffer in buffers) {
+            // 동기 요청에서 취소되면 채널의 즉시 수신은 중단 없이 성공할 수 있다.
+            if (!coroutineContext.isActive) {
+                buffer.release()
+                coroutineContext.ensureActive()
+            }
+            emit(buffer)
+            coroutineContext.ensureActive()
+            subscriber.request(1)
+        }
+    } finally {
+        subscriber.cancel()
+        buffers.cancel()
+    }
+}
+
 /**
  * [InputStream]을 [DataBuffer] 스트림으로 읽습니다.
  *
  * ## 동작/계약
  * - [DataBufferUtils.readInputStream]을 사용해 입력 스트림을 읽습니다.
  * - 반환 [Flow]를 수집할 때 실제 읽기가 수행됩니다.
+ * - 전달받은 버퍼는 소비자가 해제합니다. 미전달 버퍼는 수집 취소 시 해제합니다.
  *
  * ```kotlin
  * val flow = inputStream.readAsDataBuffers(bufferFactory)
@@ -33,7 +89,7 @@ fun InputStream.readAsDataBuffers(
     bufferFactory: DataBufferFactory,
     bufferSize: Int = DEFAULT_BUFFER_SIZE,
 ): Flow<DataBuffer> =
-    DataBufferUtils.readInputStream({ this }, bufferFactory, bufferSize).asFlow()
+    DataBufferUtils.readInputStream({ this }, bufferFactory, bufferSize).asBufferFlow()
 
 /**
  * [ReadableByteChannel]을 [DataBuffer] 스트림으로 읽습니다.
@@ -51,7 +107,7 @@ fun ReadableByteChannel.readAsDataBuffer(
     bufferFactory: DataBufferFactory,
     bufferSize: Int = DEFAULT_BUFFER_SIZE,
 ): Flow<DataBuffer> =
-    DataBufferUtils.readByteChannel({ this }, bufferFactory, bufferSize).asFlow()
+    DataBufferUtils.readByteChannel({ this }, bufferFactory, bufferSize).asBufferFlow()
 
 /**
  * [AsynchronousFileChannel]을 [DataBuffer] 스트림으로 읽습니다.
@@ -72,7 +128,7 @@ fun AsynchronousFileChannel.readAsDataBuffer(
 ): Flow<DataBuffer> =
     DataBufferUtils
         .readAsynchronousFileChannel({ this }, position, bufferFactory, bufferSize)
-        .asFlow()
+        .asBufferFlow()
 
 /**
  * [Path] 파일을 [DataBuffer] 스트림으로 읽습니다.
@@ -90,7 +146,7 @@ fun Path.readAsDataBuffer(
     bufferFactory: DataBufferFactory,
     bufferSize: Int = DEFAULT_BUFFER_SIZE,
 ): Flow<DataBuffer> =
-    DataBufferUtils.read(this, bufferFactory, bufferSize).asFlow()
+    DataBufferUtils.read(this, bufferFactory, bufferSize).asBufferFlow()
 
 /**
  * [Resource]를 [DataBuffer] 스트림으로 읽습니다.
@@ -109,7 +165,7 @@ fun Resource.readAsDataBuffer(
     position: Long = 0L,
     bufferSize: Int = DEFAULT_BUFFER_SIZE,
 ): Flow<DataBuffer> =
-    DataBufferUtils.read(this, position, bufferFactory, bufferSize).asFlow()
+    DataBufferUtils.read(this, position, bufferFactory, bufferSize).asBufferFlow()
 
 /**
  * [DataBuffer] 퍼블리셔를 [OutputStream]으로 씁니다.
@@ -119,14 +175,14 @@ fun Resource.readAsDataBuffer(
  * - 대상 [OutputStream]을 자동으로 닫지 않습니다.
  *
  * ```kotlin
- * publisher.write(outputStream).collect()
+ * publisher.write(outputStream).collect { it.release() }
  * // outputStream.toByteArray() == content
  * ```
  */
 @Suppress("UNCHECKED_CAST")
 @JvmName("writeDataBufferToOutputStream")
 fun Publisher<out DataBuffer>.write(outputStream: OutputStream): Flow<DataBuffer> =
-    DataBufferUtils.write(this as Publisher<DataBuffer>, outputStream).asFlow()
+    DataBufferUtils.write(this as Publisher<DataBuffer>, outputStream).asWriteFlow()
 
 /**
  * [DataBuffer] 퍼블리셔를 [WritableByteChannel]로 씁니다.
@@ -137,13 +193,13 @@ fun Publisher<out DataBuffer>.write(outputStream: OutputStream): Flow<DataBuffer
  *
  * ```kotlin
  * val flow = publisher.write(channel)
- * // flow.collect { }
+ * // flow.collect { it.release() }
  * ```
  */
 @Suppress("UNCHECKED_CAST")
 @JvmName("writeDataBufferToWritableByteChannel")
 fun Publisher<out DataBuffer>.write(channel: WritableByteChannel): Flow<DataBuffer> =
-    DataBufferUtils.write(this as Publisher<DataBuffer>, channel).asFlow()
+    DataBufferUtils.write(this as Publisher<DataBuffer>, channel).asWriteFlow()
 
 /**
  * [DataBuffer] 퍼블리셔를 [AsynchronousFileChannel]에 씁니다.
@@ -154,14 +210,14 @@ fun Publisher<out DataBuffer>.write(channel: WritableByteChannel): Flow<DataBuff
  *
  * ```kotlin
  * val flow = publisher.write(asyncChannel, position = 0)
- * // flow.collect { }
+ * // flow.collect { it.release() }
  * ```
  */
 @JvmName("writeDataBufferToAsynchronousFileChannel")
 fun Publisher<out DataBuffer>.write(
     channel: AsynchronousFileChannel,
     position: Long = 0,
-): Flow<DataBuffer> = DataBufferUtils.write(this, channel, position).asFlow()
+): Flow<DataBuffer> = DataBufferUtils.write(this, channel, position).asWriteFlow()
 
 /**
  * [DataBuffer] 퍼블리셔를 [Path] 파일에 기록합니다.
@@ -197,7 +253,7 @@ suspend fun Publisher<out DataBuffer>.write(
  * ```
  */
 fun Publisher<out DataBuffer>.takeUntilByteCount(maxByteCount: Long): Flow<DataBuffer> =
-    DataBufferUtils.takeUntilByteCount(this, maxByteCount).asFlow()
+    DataBufferUtils.takeUntilByteCount(this, maxByteCount).asBufferFlow()
 
 /**
  * 총 바이트 수가 [maxByteCount]에 도달할 때까지 버퍼를 건너뜁니다.
@@ -212,7 +268,7 @@ fun Publisher<out DataBuffer>.takeUntilByteCount(maxByteCount: Long): Flow<DataB
  * ```
  */
 fun Publisher<out DataBuffer>.skipUntilByteCount(maxByteCount: Long): Flow<DataBuffer> =
-    DataBufferUtils.skipUntilByteCount(this, maxByteCount).asFlow()
+    DataBufferUtils.skipUntilByteCount(this, maxByteCount).asBufferFlow()
 
 /**
  * 풀링 버퍼인 경우 참조 카운트를 증가시켜 버퍼를 유지합니다.
