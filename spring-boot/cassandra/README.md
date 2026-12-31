@@ -12,6 +12,7 @@ Provides coroutine extensions, convenience DSLs, and schema utilities for Spring
 - DSL helpers for CQL options (`QueryOptions`, `WriteOptions`, etc.)
 - Schema creation and truncation utilities (`SchemaGenerator`)
   - `createTableAndTypes` skips scalar properties and creates shared, nested user-defined types (UDTs) once per call, in dependency order, before the table.
+  - Table creation uses `IF NOT EXISTS` for concurrent initialization. Other schema errors propagate to the caller.
 
 ## Architecture Diagrams
 

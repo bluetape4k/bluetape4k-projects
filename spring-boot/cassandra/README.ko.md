@@ -12,6 +12,7 @@ Spring Data Cassandra 기반 개발에서 자주 쓰는 코루틴 확장, 편의
 - CQL 옵션 (`QueryOptions`, `WriteOptions` 등) DSL 헬퍼
 - 스키마 생성/트렁케이트 유틸 (`SchemaGenerator`)
   - `createTableAndTypes`는 일반 속성을 건너뛰고 중첩된 사용자 정의 타입(UDT)을 의존 순서대로 만든 뒤 테이블을 생성합니다. 공유 UDT는 호출당 한 번만 생성합니다.
+  - 동시 초기화 시 테이블 중복 생성을 막기 위해 `IF NOT EXISTS`를 사용합니다. 그 외 스키마 오류는 호출자에게 전달합니다.
 
 ## 아키텍처 다이어그램
 
