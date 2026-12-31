@@ -28,6 +28,7 @@ A unified module providing common features for Spring Boot 4.x applications.
 
 ### Spring WebFlux + Coroutines
 
+- Release each pooled `DataBuffer` you collect. The Flow adapter releases undelivered buffers on cancellation.
 - Coroutines-based WebFlux handler utilities
 - `WebClient` extension functions (`httpGet`, `httpPost`, `httpPut`, `httpPatch`, `httpDelete`)
 - `WebTestClient` extension functions

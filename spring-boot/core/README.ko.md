@@ -29,6 +29,7 @@ Spring Boot 4.x 기반 공통 기능 통합 모듈입니다.
 
 ### Spring WebFlux + Coroutines
 
+- 수집한 풀 `DataBuffer`는 소비자가 해제합니다. 수집 취소 시 Flow 어댑터가 미전달 버퍼를 해제합니다.
 - Coroutines 기반 WebFlux 핸들러 유틸리티
 - `WebClient` 확장 함수 (`httpGet`, `httpPost`, `httpPut`, `httpPatch`, `httpDelete`)
 - `WebTestClient` 확장 함수
