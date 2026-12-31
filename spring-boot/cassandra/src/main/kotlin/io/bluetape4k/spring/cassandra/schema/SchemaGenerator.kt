@@ -19,6 +19,7 @@ import kotlin.reflect.KClass
  * ## 동작/계약
  * - [createTableAndTypes]는 대상 엔티티의 UDT를 먼저 생성한 뒤 테이블 생성을 시도합니다.
  * - 중첩 UDT는 의존 순서대로 생성하며 같은 호출에서 공유 UDT를 한 번만 처리합니다.
+ * - 테이블 생성에는 동시 초기화에 대비해 `IF NOT EXISTS`를 사용합니다. 다른 DDL 오류는 전파합니다.
  * - [truncate]는 대상 테이블이 실제로 존재할 때만 `TRUNCATE`를 실행합니다.
  *
  * ```kotlin
@@ -116,6 +117,7 @@ object SchemaGenerator: KLoggingChannel() {
 
                 if (!table.isPresent) {
                     val tableSpecification = schemaFactory.getCreateTableSpecificationFor(persistentEntity)
+                        .ifNotExists()
                     val createCql = CreateTableCqlGenerator(tableSpecification).toCql()
                     log.info { "Create table. cql=\n$createCql" }
                     operations.cqlOperations.execute(createCql)
