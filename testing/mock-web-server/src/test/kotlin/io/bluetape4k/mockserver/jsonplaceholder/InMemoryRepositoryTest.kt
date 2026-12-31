@@ -1,9 +1,12 @@
 package io.bluetape4k.mockserver.jsonplaceholder
 
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContentEqual
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.BeforeEach
@@ -60,7 +63,29 @@ class InMemoryRepositoryTest {
         repo.add(Item(name = "b"))
         repo.add(Item(name = "c"))
 
-        repo.all().size shouldBeEqualTo 3
+        repo.all() shouldHaveSize 3
+    }
+
+    @Test
+    fun `filter returns matching items in the same order as all`() {
+        repo.loadAll(
+            listOf(
+                Item(id = 1L, name = "keep-1"),
+                Item(id = 2L, name = "skip"),
+                Item(id = 3L, name = "keep-3"),
+            )
+        )
+
+        val expected = repo.all().filter { it.name.startsWith("keep") }
+
+        repo.filter { it.name.startsWith("keep") } shouldContentEqual expected
+    }
+
+    @Test
+    fun `filter returns an empty list when no item matches`() {
+        repo.loadAll(listOf(Item(id = 1L, name = "one")))
+
+        repo.filter { it.name == "missing" }.shouldBeEmpty()
     }
 
     @Test

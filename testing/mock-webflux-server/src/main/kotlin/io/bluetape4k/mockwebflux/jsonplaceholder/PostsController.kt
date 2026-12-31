@@ -54,7 +54,7 @@ class PostsController(private val service: JsonplaceholderService) {
      */
     @GetMapping
     suspend fun list(@RequestParam(required = false) userId: Long?): List<PostRecord> =
-        if (userId != null) service.posts.all().filter { it.userId == userId }
+        if (userId != null) service.posts.filter { it.userId == userId }
         else service.posts.all()
 
     /**

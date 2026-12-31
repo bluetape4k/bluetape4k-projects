@@ -36,7 +36,7 @@ class PhotosController(private val service: JsonplaceholderService) {
      */
     @GetMapping
     fun list(@RequestParam(required = false) albumId: Long?): List<PhotoRecord> =
-        if (albumId != null) service.photos.all().filter { it.albumId == albumId }
+        if (albumId != null) service.photos.filter { it.albumId == albumId }
         else service.photos.all()
 
     /**
