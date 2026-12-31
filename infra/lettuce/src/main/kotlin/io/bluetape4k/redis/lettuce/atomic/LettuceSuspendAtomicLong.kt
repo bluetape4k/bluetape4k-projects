@@ -46,15 +46,6 @@ class LettuceSuspendAtomicLong(
                 """.trimIndent()
         )
 
-        /** Lua: GET and ADD (원자적) */
-        private val GET_AND_ADD_SCRIPT = RedisScript(
-            """
-                local old = tonumber(redis.call('get', KEYS[1])) or 0
-                redis.call('incrby', KEYS[1], ARGV[1])
-                return tostring(old)
-                """.trimIndent()
-        )
-
         /** Lua: Compare and Set (원자적) */
         private val COMPARE_AND_SET_SCRIPT = RedisScript(
             """
@@ -170,28 +161,14 @@ class LettuceSuspendAtomicLong(
      *
      * @return 증가 전 값
      */
-    suspend fun getAndIncrement(): Long =
-        RedisScriptRunner.runSuspending<String>(
-            asyncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "1"
-        ).toLongOrNull() ?: 0L
+    suspend fun getAndIncrement(): Long = getAndAdd(1)
 
     /**
      * 현재 값을 반환하고 1 감소시킵니다.
      *
      * @return 감소 전 값
      */
-    suspend fun getAndDecrement(): Long =
-        RedisScriptRunner.runSuspending<String>(
-            asyncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "-1"
-        ).toLongOrNull() ?: 0L
+    suspend fun getAndDecrement(): Long = getAndAdd(-1)
 
     /**
      * 현재 값을 반환하고 delta를 더합니다.
@@ -202,11 +179,11 @@ class LettuceSuspendAtomicLong(
     suspend fun getAndAdd(delta: Long): Long =
         RedisScriptRunner.runSuspending<String>(
             asyncCommands,
-            GET_AND_ADD_SCRIPT,
+            ATOMIC_LONG_GET_AND_ADD,
             ScriptOutputType.VALUE,
             arrayOf(key),
             delta.toString()
-        ).toLongOrNull() ?: 0L
+        ).toLong()
 
     /**
      * 현재 값이 expect와 같으면 update로 변경합니다.

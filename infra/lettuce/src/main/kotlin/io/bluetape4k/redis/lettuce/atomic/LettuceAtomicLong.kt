@@ -11,6 +11,15 @@ import io.lettuce.core.api.async.RedisAsyncCommands
 import io.lettuce.core.api.sync.RedisCommands
 import java.util.concurrent.CompletableFuture
 
+// Lua 숫자로 변환하면 64비트 정수의 정밀도가 손실되므로 GET 원문을 반환한다.
+internal val ATOMIC_LONG_GET_AND_ADD = RedisScript(
+    """
+    local old = redis.call('get', KEYS[1]) or '0'
+    redis.call('incrby', KEYS[1], ARGV[1])
+    return old
+    """.trimIndent()
+)
+
 /**
  * Lettuce Redis 클라이언트를 이용한 분산 AtomicLong 구현체입니다.
  *
@@ -51,19 +60,6 @@ class LettuceAtomicLong(
                 local old = redis.call('get', KEYS[1])
                 redis.call('set', KEYS[1], ARGV[1])
                 if old then return old else return '0' end
-                """.trimIndent()
-        )
-
-        /**
-         * Lua: GET and ADD (원자적)
-         * KEYS[1]=key, ARGV[1]=delta
-         * 반환: 이전 값 (없으면 "0")
-         */
-        private val GET_AND_ADD_SCRIPT = RedisScript(
-            """
-                local old = tonumber(redis.call('get', KEYS[1])) or 0
-                redis.call('incrby', KEYS[1], ARGV[1])
-                return tostring(old)
                 """.trimIndent()
         )
 
@@ -191,32 +187,14 @@ class LettuceAtomicLong(
      *
      * @return 증가 전 값
      */
-    fun getAndIncrement(): Long {
-        val result = RedisScriptRunner.run<String?>(
-            syncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "1"
-        )
-        return result?.toLongOrNull() ?: 0L
-    }
+    fun getAndIncrement(): Long = getAndAdd(1)
 
     /**
      * 현재 값을 반환하고 1 감소시킵니다.
      *
      * @return 감소 전 값
      */
-    fun getAndDecrement(): Long {
-        val result = RedisScriptRunner.run<String?>(
-            syncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "-1"
-        )
-        return result?.toLongOrNull() ?: 0L
-    }
+    fun getAndDecrement(): Long = getAndAdd(-1)
 
     /**
      * 현재 값을 반환하고 delta를 더합니다.
@@ -225,14 +203,14 @@ class LettuceAtomicLong(
      * @return 더하기 전 값
      */
     fun getAndAdd(delta: Long): Long {
-        val result = RedisScriptRunner.run<String?>(
+        val result = RedisScriptRunner.run<String>(
             syncCommands,
-            GET_AND_ADD_SCRIPT,
+            ATOMIC_LONG_GET_AND_ADD,
             ScriptOutputType.VALUE,
             arrayOf(key),
             delta.toString()
         )
-        return result?.toLongOrNull() ?: 0L
+        return result.toLong()
     }
 
     /**
@@ -293,34 +271,20 @@ class LettuceAtomicLong(
             .thenApply { it ?: delta }
 
     /** 현재 값을 반환하고 1 증가시킵니다 (비동기). */
-    fun getAndIncrementAsync(): CompletableFuture<Long> =
-        RedisScriptRunner.runAsync<String>(
-            asyncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "1"
-        ).thenApply { it?.toLongOrNull() ?: 0L }
+    fun getAndIncrementAsync(): CompletableFuture<Long> = getAndAddAsync(1)
 
     /** 현재 값을 반환하고 1 감소시킵니다 (비동기). */
-    fun getAndDecrementAsync(): CompletableFuture<Long> =
-        RedisScriptRunner.runAsync<String>(
-            asyncCommands,
-            GET_AND_ADD_SCRIPT,
-            ScriptOutputType.VALUE,
-            arrayOf(key),
-            "-1"
-        ).thenApply { it?.toLongOrNull() ?: 0L }
+    fun getAndDecrementAsync(): CompletableFuture<Long> = getAndAddAsync(-1)
 
     /** 현재 값을 반환하고 delta를 더합니다 (비동기). */
     fun getAndAddAsync(delta: Long): CompletableFuture<Long> =
         RedisScriptRunner.runAsync<String>(
             asyncCommands,
-            GET_AND_ADD_SCRIPT,
+            ATOMIC_LONG_GET_AND_ADD,
             ScriptOutputType.VALUE,
             arrayOf(key),
             delta.toString()
-        ).thenApply { it?.toLongOrNull() ?: 0L }
+        ).thenApply { it.toLong() }
 
     /** 현재 값이 expect와 같으면 update로 변경합니다 (비동기). */
     fun compareAndSetAsync(expect: Long, update: Long): CompletableFuture<Boolean> =
