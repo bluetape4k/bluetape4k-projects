@@ -2,7 +2,9 @@ package io.bluetape4k.resilience4j.retry
 
 import io.bluetape4k.resilience4j.rethrowIfCancellation
 import io.github.resilience4j.retry.Retry
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -133,6 +135,7 @@ internal suspend fun <T> Retry.executeSuspendFunctionPreservingCancellation(
     val retryContext = asyncContext<Any?>()
 
     while (true) {
+        currentCoroutineContext().ensureActive()
         try {
             val result = block()
             val delayMs = RetryAsyncContextBridge.onResult(retryContext, result)
