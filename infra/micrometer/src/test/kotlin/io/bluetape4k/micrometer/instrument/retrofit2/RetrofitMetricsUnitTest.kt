@@ -1,7 +1,9 @@
 package io.bluetape4k.micrometer.instrument.retrofit2
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeInstanceOf
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.micrometer.AbstractMicrometerTest
@@ -81,9 +83,73 @@ class RetrofitMetricsUnitTest: AbstractMicrometerTest() {
         )
     }
 
+    @Test
+    fun `요청 생성 실패를 한 번 기록하고 원본 예외를 던진다`() {
+        val failure = IllegalArgumentException("request")
+        val recorder = CapturingMetricsRecorder()
+        val call = failingCall(failure, recorder)
+
+        assertFailsWith<IllegalArgumentException> { call.execute() } shouldBeSameInstanceAs failure
+        recorder.verifyFailure(async = false)
+    }
+
+    @Test
+    fun `요청 생성 실패를 한 번 기록하고 onFailure로 한 번 전달한다`() {
+        val failure = IllegalArgumentException("request")
+        val recorder = CapturingMetricsRecorder()
+        val measured = failingCall(failure, recorder)
+        val errors = mutableListOf<Throwable>()
+
+        measured.enqueue(object: Callback<String> {
+            override fun onResponse(call: Call<String>, response: Response<String>) = error("unexpected response")
+
+            override fun onFailure(call: Call<String>, t: Throwable) {
+                errors.add(t)
+            }
+        })
+
+        errors.single() shouldBeSameInstanceAs failure
+        recorder.verifyFailure(async = true)
+    }
+
+    @Test
+    fun `기록 실패가 요청 생성 예외를 가리지 않는다`() {
+        val failure = IllegalArgumentException("request")
+        val recordingError = IllegalStateException("recorder")
+        val measured = failingCall(failure) { _, _ -> throw recordingError }
+
+        assertFailsWith<IllegalArgumentException> { measured.execute() } shouldBeSameInstanceAs failure
+        failure.suppressed.single() shouldBeSameInstanceAs recordingError
+    }
+
+    private fun failingCall(failure: Throwable, recorder: MetricsRecorder): MeasuredCall<String> {
+        val delegate = FakeCall(getRequest("https://example.com"), Response.success("ok"), AtomicInteger())
+        val call = object: Call<String> by delegate {
+            override fun request(): Request = throw failure
+            override fun execute(): Response<String> = error("unexpected execute")
+            override fun enqueue(callback: Callback<String>) = error("unexpected enqueue")
+        }
+        return MeasuredCall(call, RetrofitCallMetricsCollector("https://example.com", "/posts", recorder))
+    }
+
+    private fun CapturingMetricsRecorder.verifyFailure(async: Boolean) {
+        count shouldBeEqualTo 1
+        lastTags shouldBeEqualTo mapOf(
+            "method" to "UNKNOWN",
+            "coroutines" to async.toString(),
+            "outcome" to Outcome.UNKNOWN.name,
+            "status_code" to "IO_ERROR",
+            "exception" to "IllegalArgumentException",
+            "base_url" to "https://example.com",
+            "uri" to "/posts",
+        )
+    }
+
     private fun getRequest(url: String): Request = Request.Builder().url(url).get().build()
 
     private class CapturingMetricsRecorder: MetricsRecorder {
+        var count = 0
+            private set
         var lastTags: Map<String, String> = emptyMap()
             private set
 
@@ -91,6 +157,7 @@ class RetrofitMetricsUnitTest: AbstractMicrometerTest() {
             tags: Iterable<Tag>,
             duration: Duration,
         ) {
+            count++
             lastTags = tags.associate { it.key to it.value }
         }
     }
