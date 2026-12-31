@@ -11,6 +11,7 @@ Provides coroutine extensions, convenience DSLs, and schema utilities for Spring
 - Coroutine extensions for `ReactiveSession`, `ReactiveCassandraOperations`, and `AsyncCassandraOperations`
 - DSL helpers for CQL options (`QueryOptions`, `WriteOptions`, etc.)
 - Schema creation and truncation utilities (`SchemaGenerator`)
+  - `createTableAndTypes` skips scalar properties and creates shared, nested user-defined types (UDTs) once per call, in dependency order, before the table.
 
 ## Architecture Diagrams
 

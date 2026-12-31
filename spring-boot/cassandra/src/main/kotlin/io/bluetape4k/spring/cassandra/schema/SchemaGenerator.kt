@@ -1,7 +1,6 @@
 package io.bluetape4k.spring.cassandra.schema
 
 import io.bluetape4k.logging.coroutines.KLoggingChannel
-import io.bluetape4k.logging.debug
 import io.bluetape4k.logging.info
 import io.bluetape4k.spring.cassandra.schema.SchemaGenerator.potentiallyCreateTableFor
 import io.bluetape4k.spring.cassandra.schema.SchemaGenerator.potentiallyCreateUdtFor
@@ -11,7 +10,6 @@ import org.springframework.data.cassandra.core.cql.SessionCallback
 import org.springframework.data.cassandra.core.cql.generator.CreateTableCqlGenerator
 import org.springframework.data.cassandra.core.cql.generator.CreateUserTypeCqlGenerator
 import org.springframework.data.cassandra.core.mapping.CassandraPersistentEntity
-import org.springframework.data.cassandra.core.mapping.CassandraPersistentProperty
 import org.springframework.data.cassandra.core.mapping.EmbeddedEntityOperations
 import kotlin.reflect.KClass
 
@@ -20,7 +18,7 @@ import kotlin.reflect.KClass
  *
  * ## 동작/계약
  * - [createTableAndTypes]는 대상 엔티티의 UDT를 먼저 생성한 뒤 테이블 생성을 시도합니다.
- * - 테이블/UDT가 이미 존재하면 생성 CQL을 실행하지 않습니다.
+ * - 중첩 UDT는 의존 순서대로 생성하며 같은 호출에서 공유 UDT를 한 번만 처리합니다.
  * - [truncate]는 대상 테이블이 실제로 존재할 때만 `TRUNCATE`를 실행합니다.
  *
  * ```kotlin
@@ -131,23 +129,29 @@ object SchemaGenerator: KLoggingChannel() {
         persistentEntity: CassandraPersistentEntity<*>,
         schemaFactory: SchemaFactory,
     ) {
-        if (persistentEntity.isUserDefinedType) {
-            val udtSpec = schemaFactory.getCreateUserTypeSpecificationFor(persistentEntity).ifNotExists()
-            operations.cqlOperations.execute(CreateUserTypeCqlGenerator.toCql(udtSpec))
-        } else {
-            val mappingContext = operations.converter.mappingContext
-            persistentEntity
-                .filterNot { it.isEntity }
-                .forEach { property: CassandraPersistentProperty ->
-                    val propertyEntity =
-                        when {
-                            property.isEmbedded -> EmbeddedEntityOperations(mappingContext).getEntity(property)
-                            else -> mappingContext.getRequiredPersistentEntity(property)
-                        }
-                    log.debug { "property=$property, propertyEntity=$propertyEntity" }
-                    potentiallyCreateUdtFor(operations, propertyEntity, schemaFactory)
+        val mappingContext = operations.converter.mappingContext
+        val embedded = EmbeddedEntityOperations(mappingContext)
+        val visited = mutableSetOf<Class<*>>()
+
+        fun visit(entity: CassandraPersistentEntity<*>) {
+            if (!visited.add(entity.type)) return
+
+            // 중첩 UDT를 참조하는 타입보다 먼저 생성한다.
+            for (property in entity) {
+                when {
+                    property.isEmbedded -> visit(embedded.getEntity(property))
+                    property.isEntity -> mappingContext.getPersistentEntity(property)
+                        ?.takeIf { it.isUserDefinedType }
+                        ?.let { visit(it) }
                 }
+            }
+            if (entity.isUserDefinedType) {
+                val udtSpec = schemaFactory.getCreateUserTypeSpecificationFor(entity).ifNotExists()
+                operations.cqlOperations.execute(CreateUserTypeCqlGenerator.toCql(udtSpec))
+            }
         }
+
+        visit(persistentEntity)
     }
 
     /**
