@@ -110,7 +110,7 @@ data class LettuceNearCacheProperties(
             }
 
             val regionTtls = configValues.entries
-                .filter { it.key.startsWith("${PREFIX}redis_ttl.") && !it.key.endsWith(".default") }
+                .filter { it.key.startsWith("${PREFIX}redis_ttl.") && it.key != "${PREFIX}redis_ttl.default" }
                 .associate { (k, v) ->
                     val regionName = k.removePrefix("${PREFIX}redis_ttl.")
                     regionName to (
