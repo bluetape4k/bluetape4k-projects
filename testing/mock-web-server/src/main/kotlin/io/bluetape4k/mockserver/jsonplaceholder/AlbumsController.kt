@@ -36,7 +36,7 @@ class AlbumsController(private val service: JsonplaceholderService) {
      */
     @GetMapping
     fun list(@RequestParam(required = false) userId: Long?): List<AlbumRecord> =
-        if (userId != null) service.albums.all().filter { it.userId == userId }
+        if (userId != null) service.albums.filter { it.userId == userId }
         else service.albums.all()
 
     /**

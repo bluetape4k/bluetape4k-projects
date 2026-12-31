@@ -36,7 +36,7 @@ class CommentsController(private val service: JsonplaceholderService) {
      */
     @GetMapping
     fun list(@RequestParam(required = false) postId: Long?): List<CommentRecord> =
-        if (postId != null) service.comments.all().filter { it.postId == postId }
+        if (postId != null) service.comments.filter { it.postId == postId }
         else service.comments.all()
 
     /**

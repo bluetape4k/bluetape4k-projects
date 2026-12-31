@@ -63,6 +63,8 @@ class InMemoryRepository<T: Any>(
      */
     fun all(): List<T> = store.values.toList()
 
+    internal fun filter(predicate: (T) -> Boolean): List<T> = store.values.filter(predicate)
+
     /**
      * ID로 단일 엔티티를 조회한다.
      *

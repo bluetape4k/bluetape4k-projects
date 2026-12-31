@@ -36,7 +36,7 @@ class TodosController(private val service: JsonplaceholderService) {
      */
     @GetMapping
     fun list(@RequestParam(required = false) userId: Long?): List<TodoRecord> =
-        if (userId != null) service.todos.all().filter { it.userId == userId }
+        if (userId != null) service.todos.filter { it.userId == userId }
         else service.todos.all()
 
     /**
