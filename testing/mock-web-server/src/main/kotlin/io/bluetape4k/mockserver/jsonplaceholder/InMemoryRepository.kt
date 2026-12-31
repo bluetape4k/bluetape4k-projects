@@ -3,6 +3,9 @@ package io.bluetape4k.mockserver.jsonplaceholder
 import io.bluetape4k.logging.KLogging
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * 메모리 기반 CRUD 저장소.
@@ -20,7 +23,11 @@ class InMemoryRepository<T: Any>(
 ) {
     companion object: KLogging()
 
-    private val store = ConcurrentHashMap<Long, T>()
+    // 일반 변경은 서로 병행하되 재적재 중에는 새 저장소가 준비될 때까지 기다린다.
+    private val reloadLock = ReentrantReadWriteLock()
+
+    @Volatile
+    private var store = ConcurrentHashMap<Long, T>()
     private val seq = AtomicLong(0L)
 
     /**
@@ -28,10 +35,11 @@ class InMemoryRepository<T: Any>(
      *
      * @param items 새로 적재할 엔티티 목록
      */
-    fun loadAll(items: List<T>) {
-        store.clear()
-        items.forEach { store[idExtractor(it)] = it }
-        seq.set(items.maxOfOrNull { idExtractor(it) } ?: 0L)
+    fun loadAll(items: List<T>) = reloadLock.write {
+        val replacement = ConcurrentHashMap<Long, T>()
+        items.forEach { replacement[idExtractor(it)] = it }
+        seq.set(replacement.keys.maxOrNull() ?: 0L)
+        store = replacement
     }
 
     /**
@@ -55,11 +63,11 @@ class InMemoryRepository<T: Any>(
      * @param item 추가할 엔티티
      * @return ID가 할당된 저장된 엔티티
      */
-    fun add(item: T): T {
+    fun add(item: T): T = reloadLock.read {
         val id = seq.incrementAndGet()
         val saved = withId(item, id)
         store[id] = saved
-        return saved
+        saved
     }
 
     /**
@@ -69,10 +77,10 @@ class InMemoryRepository<T: Any>(
      * @param item 새 엔티티 데이터
      * @return 업데이트된 엔티티, 해당 ID가 없으면 null
      */
-    fun update(id: Long, item: T): T? {
+    fun update(id: Long, item: T): T? = reloadLock.read {
         if (!store.containsKey(id)) return null
         val updated = withId(item, id)
-        return if (store.replace(id, updated) != null) updated else null
+        if (store.replace(id, updated) != null) updated else null
     }
 
     /**
@@ -81,7 +89,7 @@ class InMemoryRepository<T: Any>(
      * @param id 삭제할 엔티티 ID
      * @return 삭제 성공이면 true, 해당 ID가 없으면 false
      */
-    fun delete(id: Long): Boolean = store.remove(id) != null
+    fun delete(id: Long): Boolean = reloadLock.read { store.remove(id) != null }
 
     /**
      * 현재 저장된 엔티티 수를 반환한다.
