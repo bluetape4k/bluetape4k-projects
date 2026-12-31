@@ -5,6 +5,7 @@ import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContainSame
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.hibernate.cache.lettuce.model.Person
@@ -13,9 +14,7 @@ import io.bluetape4k.hibernate.getServiceOrNull
 import io.bluetape4k.junit5.concurrency.MultithreadingTester
 import io.bluetape4k.junit5.concurrency.StructuredTaskScopeTester
 import io.bluetape4k.logging.KLogging
-import io.bluetape4k.support.classIsPresent
 import org.hibernate.cache.spi.RegionFactory
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -215,8 +214,6 @@ class HibernateEntityCacheTest: AbstractHibernateNearCacheTest() {
 
     @Test
     fun `동일 Entity를 StructuredTaskScopeTester로 병렬 조회해도 값 일관성을 유지한다`() {
-        assumeTrue(structuredTaskScopeAvailable(), "StructuredTaskScope runtime is not available")
-
         val personId = sessionFactory.openSession().use { session ->
             session.beginTransaction()
             val p = Person().apply { name = "Structured Bob"; age = 29 }
@@ -238,10 +235,6 @@ class HibernateEntityCacheTest: AbstractHibernateNearCacheTest() {
             }
             .run()
 
-        loadedNames shouldHaveSize 6
-        loadedNames.all { it == "Structured Bob" }.shouldBeTrue()
+        loadedNames shouldContainSame List(6) { "Structured Bob" }
     }
-
-    private fun structuredTaskScopeAvailable(): Boolean =
-        classIsPresent("java.util.concurrent.StructuredTaskScope\$ShutdownOnFailure")
 }
