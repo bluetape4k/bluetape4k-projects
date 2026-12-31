@@ -27,7 +27,7 @@ function assertContains(source, pattern, label) {
 assertContains(sources[0], /Layer Structure[\s\S]*cache-hibernate-cache-lettuce-diagram-02\.png/, "README layer structure slot");
 assertContains(sources[1], /LettuceNearCacheConfig[\s\S]*createCodec[\s\S]*buildNearCacheConfig/, "properties to codec/config layer");
 assertContains(sources[2], /RegionFactoryTemplate[\s\S]*createDomainDataStorageAccess[\s\S]*createStorageAccess/, "Hibernate SPI layer");
-assertContains(sources[2], /RedisClient\.create[\s\S]*ProtocolVersion\.RESP3[\s\S]*ShutdownQueue\.register/, "Lettuce client lifecycle layer");
+assertContains(sources[2], /RedisClient\.create[\s\S]*ProtocolVersion\.RESP3[\s\S]*releaseFromUse[\s\S]*cache\.close\(\)[\s\S]*client\.shutdown\(\)/, "Lettuce client lifecycle layer");
 assertContains(sources[3], /DomainDataStorageAccess[\s\S]*cacheKey[\s\S]*nearCache\.(get|put|remove|clearAll)/, "StorageAccess bridge layer");
 
 const palette = {
@@ -100,7 +100,7 @@ const body = [
   band({ id: "HibernateLayer", x: left, y: 445, w: bandWidth, h: 250, color: "blue", label: "Hibernate cache SPI layer" }),
   card({ id: "RegionFactory", x: 210, y: 500, w: 620, h: 150, color: "blue", title: "LettuceNearCacheRegionFactory", lines: ["extends RegionFactoryTemplate", "creates domain/query/timestamp StorageAccess", "default access type is NONSTRICT_READ_WRITE"] }),
   card({ id: "FactoryState", x: 1040, y: 500, w: 620, h: 150, color: "blue", title: "factory runtime state", lines: ["single RedisClient per factory", "single LettuceBinaryCodec per factory", "ConcurrentHashMap regionName -> LettuceNearCache"] }),
-  card({ id: "Lifecycle", x: 1870, y: 500, w: 520, h: 150, color: "blue", title: "lifecycle", lines: ["prepareForUse initializes client", "releaseFromUse closes caches first", "ShutdownQueue also shuts RedisClient down"] }),
+  card({ id: "Lifecycle", x: 1870, y: 500, w: 520, h: 150, color: "blue", title: "lifecycle", lines: ["prepareForUse initializes client", "releaseFromUse closes caches first", "then shuts down RedisClient"] }),
 
   band({ id: "BridgeLayer", x: left, y: 750, w: bandWidth, h: 240, color: "teal", label: "Hibernate to NearCache bridge layer" }),
   card({ id: "StorageAccess", x: 300, y: 805, w: 700, h: 140, color: "teal", title: "LettuceNearCacheStorageAccess", lines: ["wraps DomainDataStorageAccess", "normalizes Hibernate cache keys", "delegates get, put, contains, evict to nearCache"] }),

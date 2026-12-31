@@ -5,12 +5,14 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.cache.nearcache.LettuceNearCache
 import io.bluetape4k.hibernate.getServiceOrNull
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
 import io.bluetape4k.testcontainers.storage.RedisServer
+import io.bluetape4k.utils.ShutdownQueue
 import io.lettuce.core.RedisClient
 import io.lettuce.core.codec.StringCodec
 import org.hibernate.boot.MetadataSources
@@ -183,6 +185,40 @@ class LettuceNearCacheRegionFactoryTest {
 
         // 두 번째 close는 no-op이어야 한다 (예외 없음)
         runCatching { sessionFactory.close() }
+    }
+
+    @Test
+    fun `반복적인 SessionFactory 종료 후 ShutdownQueue가 RedisClient를 보관하지 않는다`() {
+        val redisUri = "redis://${redis.host}:${redis.port}"
+        val registered = ShutdownQueue::class.java.getDeclaredField("registered")
+            .apply { isAccessible = true }.get(ShutdownQueue) as Set<*>
+        val initialSize = registered.size
+        val clientField = LettuceNearCacheRegionFactory::class.java.getDeclaredField("redisClient")
+            .apply { isAccessible = true }
+
+        repeat(3) { index ->
+            val registry = StandardServiceRegistryBuilder()
+                .applySetting("hibernate.connection.driver_class", "org.h2.Driver")
+                .applySetting("hibernate.connection.url", "jdbc:h2:mem:shutdownQueueRetention$index")
+                .applySetting("hibernate.connection.username", "sa")
+                .applySetting("hibernate.connection.password", "")
+                .applySetting("hibernate.hbm2ddl.auto", "create-drop")
+                .applySetting("hibernate.cache.use_second_level_cache", "true")
+                .applySetting("hibernate.cache.region.factory_class", LettuceNearCacheRegionFactory::class.java.name)
+                .applySetting("hibernate.cache.lettuce.redis_uri", redisUri)
+                .build()
+            val sessionFactory = MetadataSources(registry)
+                .buildMetadata()
+                .buildSessionFactory()
+            val factory = sessionFactory.use {
+                val factory = it.getServiceOrNull<RegionFactory>() as LettuceNearCacheRegionFactory
+                clientField.get(factory).shouldNotBeNull()
+                factory
+            }
+            factory.stop()
+            clientField.get(factory).shouldBeNull()
+            registered shouldHaveSize initialSize
+        }
     }
 
     @Test
