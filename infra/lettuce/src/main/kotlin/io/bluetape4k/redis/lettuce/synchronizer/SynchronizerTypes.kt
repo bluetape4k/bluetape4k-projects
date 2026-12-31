@@ -11,6 +11,7 @@ private const val MAX_ID_BYTES = 256
 private const val MAX_NAMESPACE_BYTES = 128
 private const val MAX_PERMITS = 1_000_000
 private const val MAX_LATCH_COUNT = 1_000_000
+private val SYNCHRONIZER_NAMESPACE_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9:._-]*")
 
 /** Stable, caller-supplied semaphore owner identity. Its value is redacted from [toString]. */
 class SemaphoreOwnerId private constructor(internal val value: String): Serializable {
@@ -453,7 +454,7 @@ private fun validateNamespace(value: String) {
     require(value.isNotBlank() && size in 1..MAX_NAMESPACE_BYTES) {
         "Namespace must contain 1..$MAX_NAMESPACE_BYTES UTF-8 bytes."
     }
-    require(value.matches(Regex("[A-Za-z0-9][A-Za-z0-9:._-]*"))) { "Namespace has an invalid format." }
+    require(value.matches(SYNCHRONIZER_NAMESPACE_PATTERN)) { "Namespace has an invalid format." }
 }
 
 internal fun requirePositive(value: Duration, label: String) {
