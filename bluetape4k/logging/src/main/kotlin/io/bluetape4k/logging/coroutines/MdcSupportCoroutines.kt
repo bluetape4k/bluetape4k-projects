@@ -1,7 +1,6 @@
 package io.bluetape4k.logging.coroutines
 
 import io.bluetape4k.logging.toMdcValues
-import io.bluetape4k.logging.withLoggingContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.slf4j.MDCContext
 import kotlinx.coroutines.withContext
@@ -58,9 +57,9 @@ suspend inline fun <T> withCoroutineLoggingContext(
  * 코루틴 컨텍스트에서 MDC를 적용한 뒤 블록을 실행합니다.
  *
  * ## 동작/계약
- * - `withContext(MDCContext())` 안에서 실행되어 코루틴 전환 시 MDC가 전파됩니다.
- * - `restorePrevious=true`면 `withLoggingContext(map, true)`로 복원 정책을 따릅니다.
- * - `restorePrevious=false`면 블록 종료 후 적용 키를 `MDC.remove`로 정리합니다.
+ * - 호출자의 MDC와 변환을 마친 값을 합쳐 코루틴 재개 및 자식 실행에 전달합니다.
+ * - 종료 시 호출자의 MDC를 복원합니다. 복원을 끄면 현재 스레드에서 적용한 키를 제거합니다.
+ * - 상위 MDCContext가 있으면 이후 재개 시 해당 스냅샷이 다시 적용됩니다.
  *
  * ```kotlin
  * withCoroutineLoggingContext(mapOf("traceId" to "t-1")) {
@@ -77,21 +76,12 @@ suspend inline fun <T> withCoroutineLoggingContext(
     restorePrevious: Boolean = true,
     crossinline block: suspend CoroutineScope.() -> T,
 ): T {
-    return if (restorePrevious) {
-        withContext(MDCContext()) {
-            withLoggingContext(map, restorePrevious) {
-                block(this)
-            }
-        }
-    } else {
-        val values = map.toMdcValues()
-        try {
-            withContext(MDCContext()) {
-                withLoggingContext(values, false) {
-                    block(this)
-                }
-            }
-        } finally {
+    val values = map.toMdcValues()
+    val context = MDC.getCopyOfContextMap().orEmpty() + values
+    return try {
+        withContext(MDCContext(context)) { block() }
+    } finally {
+        if (!restorePrevious) {
             values.keys.forEach { MDC.remove(it) }
         }
     }

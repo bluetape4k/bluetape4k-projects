@@ -235,6 +235,8 @@ suspend fun processOrder(orderId: String) = coroutineScope {
 - `withLoggingContext`: for regular blocking code
 - `withCoroutineLoggingContext`: for suspend functions; propagates MDC across coroutines
 
+Duplicate keys use the last non-null value. If string conversion fails, the original MDC remains intact. Coroutines inherit a snapshot of the current MDC merged with the new values across suspension and child execution. With `restorePrevious = false`, the applied keys are removed from the current thread on exit. A parent `MDCContext` reinstalls its own snapshot on subsequent resumes.
+
 ### 6. KLoggingChannel — Asynchronous Logging (Coroutines Channel)
 
 A channel-based logger for asynchronous log processing in coroutine environments. Uses
