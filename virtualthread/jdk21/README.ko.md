@@ -262,3 +262,6 @@ dependencies {
 ## 실패와 생명주기 계약
 
 throwIfFailed는 handler를 한 번 호출하고 원래 작업 실패를 전파합니다. handler의 별도 실패는 suppressed에 보존하며 원래 예외 자체를 다시 던진 경우 self-suppression을 추가하지 않습니다. JDK21과 JDK25에서 같은 계약 테스트를 실행합니다.
+
+작업을 등록한 소유자는 `join()` 또는 `joinUntil(deadline)`이 정상 반환한 뒤 `throwIfFailed()`와 `result(mapper)`를 호출하세요.
+JDK 21에서는 두 메서드 모두 선행 대기 없이 호출하면 `IllegalStateException`이 발생합니다.

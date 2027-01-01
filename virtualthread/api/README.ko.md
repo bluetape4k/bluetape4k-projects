@@ -261,3 +261,7 @@ class VirtualThreadsTest {
 ## 실패와 생명주기 계약
 
 throwIfFailed는 handler를 한 번 호출하고 원래 작업 실패를 전파합니다. handler의 별도 실패는 suppressed에 보존하며 원래 예외 자체를 다시 던진 경우 self-suppression을 추가하지 않습니다. JDK21과 JDK25에서 같은 계약 테스트를 실행합니다.
+
+작업을 등록한 소유자는 `join()` 또는 `joinUntil(deadline)`이 정상 반환한 뒤 `throwIfFailed()`와 `result(mapper)`를 호출하세요.
+JDK 21에서는 두 메서드 모두 선행 대기 없이 호출하면 `IllegalStateException`이 발생합니다.
+JDK 25에서 `throwIfFailed()`는 기다리지 않으므로 작업이 진행 중이면 실패를 놓칠 수 있고, 이미 실패해도 원인 조회가 거부될 수 있습니다. `result(mapper)`는 직접 대기해 성공값(`null` 포함)이나 작업 실패를 저장합니다. 실패는 조회마다 다시 매핑하며 소유자 인터럽트는 즉시 전파합니다.
