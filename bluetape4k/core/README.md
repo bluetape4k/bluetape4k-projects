@@ -1021,6 +1021,10 @@ A timeout also requests interruption, and `await()` throws an `ExecutionExceptio
 If submission fails partway through, previously accepted tasks receive a cancellation request and the original exception propagates.
 The caller retains ownership of the executor. Tasks that ignore interruptions may keep running.
 
+## Capturing process output
+
+`Runtimex.run(process)` reads stdout and stderr concurrently. Each line includes its prefix (`out>` or `err>`) and a platform line separator. Ordering is preserved within each stream. On a read failure, both streams are closed and the original exception propagates. An interrupted wait restores the interrupt flag and throws `InterruptedException`. The caller retains ownership of the process.
+
 ## References
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)
