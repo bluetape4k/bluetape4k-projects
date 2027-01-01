@@ -332,6 +332,7 @@ class AsyncService {
 - `close()` cancels this channel's background collector
 - `closeAndJoin()` waits for collector cancellation in suspend shutdown or tests
 - `drainAndClose()` rejects new sends and processes buffered events and senders already waiting for space. Multiple callers can wait for the same collector.
+- All five levels skip message evaluation once shutdown or collector cancellation is observed. A supplier already running may finish.
 - Use `withTimeout` to bound the wait. Collection continues after a timeout. Calling `close()` or `closeAndJoin()`, or cancelling the supplied scope, can discard remaining events.
 - Each send captures the current MDC. Keep identifiers small and exclude secrets and personal data.
 - Custom `CoroutineScope` injection is supported, but the caller still owns that scope

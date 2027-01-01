@@ -9,10 +9,12 @@ import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldBeZero
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.junit5.awaitility.untilSuspending
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.logging.withMdcSnapshot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +26,7 @@ import kotlinx.coroutines.slf4j.MDCContext
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.awaitility.kotlin.await
@@ -283,6 +286,97 @@ class KLoggingChannelTest {
         } finally {
             channel.closeAndJoin()
             channel.detachCapturingAppender(appender)
+        }
+    }
+
+    @Test
+    fun `종료 전에는 활성 레벨을 한 번씩 평가하고 종료 후에는 모두 생략한다`() = runTest {
+        val channel = ScopedChannel(this)
+        val evaluated = mutableListOf<String>()
+        suspend fun logAll() {
+            channel.trace { evaluated.add("trace") }
+            channel.debug { evaluated.add("debug") }
+            channel.info { evaluated.add("info") }
+            channel.warn { evaluated.add("warn") }
+            channel.error { evaluated.add("error") }
+        }
+
+        logAll()
+        evaluated shouldBeEqualTo listOf("trace", "debug", "info", "warn", "error")
+        channel.closeAndJoin()
+        evaluated.clear()
+        logAll()
+        evaluated.shouldBeEmpty()
+    }
+
+    @Test
+    fun `외부 스코프 취소 즉시 메시지 평가를 멈추고 대기 중인 발행자를 해제한다`() = runTest {
+        val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
+        val channel = ScopedChannel(scope)
+        try {
+            val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+                repeat(80) { channel.info { "pending-$it" } }
+            }
+            sender.isCompleted.shouldBeFalse()
+
+            scope.cancel()
+            channel.isClosed.shouldBeTrue()
+            var calls = 0
+            channel.info { ++calls }
+            calls.shouldBeZero()
+            sender.join()
+            sender.isCancelled.shouldBeFalse()
+        } finally {
+            scope.cancel()
+            channel.closeAndJoin()
+        }
+    }
+
+    @Test
+    fun `처리 후 종료가 시작되면 수집 중에도 메시지 생성을 생략한다`() = runTest {
+        val channel = ScopedChannel(this)
+        channel.info { "pending" }
+        val drain = launch(start = CoroutineStart.UNDISPATCHED) { channel.drainAndClose() }
+
+        var calls = 0
+        channel.info { ++calls }
+        calls.shouldBeZero()
+        drain.join()
+    }
+
+    @Test
+    fun `버퍼 대기 중 발행자 자체가 취소되면 취소 예외를 삼키지 않는다`() = runTest {
+        val channel = ScopedChannel(this)
+        try {
+            var propagated = false
+            val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    repeat(80) { channel.info { "pending-$it" } }
+                } catch (cancelled: CancellationException) {
+                    propagated = true
+                    throw cancelled
+                }
+            }
+            sender.isCompleted.shouldBeFalse()
+            sender.cancel()
+            channel.closeAndJoin()
+            sender.join()
+            propagated.shouldBeTrue()
+        } finally {
+            channel.closeAndJoin()
+        }
+    }
+
+    @Test
+    fun `closeAndJoin은 하위 클래스가 close를 재정의해도 직접 수집기를 종료한다`() = runTest {
+        val channel = object: KLoggingChannel(this@runTest) {
+            override fun close() = Unit
+        }
+        try {
+            withTimeout(100.milliseconds) { channel.closeAndJoin() }
+            channel.collectorActive.shouldBeFalse()
+        } finally {
+            channel.drainAndClose()
         }
     }
 
