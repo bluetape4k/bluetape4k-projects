@@ -265,3 +265,6 @@ throwIfFailed는 handler를 한 번 호출하고 원래 작업 실패를 전파�
 
 작업을 등록한 소유자는 `join()` 또는 `joinUntil(deadline)`이 정상 반환한 뒤 `throwIfFailed()`와 `result(mapper)`를 호출하세요.
 JDK 21에서는 두 메서드 모두 선행 대기 없이 호출하면 `IllegalStateException`이 발생합니다.
+
+JDK 21은 정상 완료 후나 대기 중 시간 초과 후에도 같은 스코프에서 다시 `join()`할 수 있습니다.
+공통 코드에서는 한 번만 대기하고, 성공적으로 대기를 마친 뒤 필요한 결과를 블록 안에서 읽으세요. 스코프가 닫히면 `fork`와 `join`은 허용되지 않습니다.

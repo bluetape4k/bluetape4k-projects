@@ -4,11 +4,14 @@ import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContentEqual
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** 같은 시나리오에서 공통 사용법과 두 JDK의 선행 조건 차이를 검증합니다. */
 abstract class ScopeLifecycleContractTest(
@@ -99,6 +102,77 @@ abstract class ScopeLifecycleContractTest(
                 scope.result { UnsupportedOperationException(it) }
             }
             mapped.cause shouldBeSameInstanceAs failure
+        }
+    }
+
+    @Test
+    fun `정상 대기 뒤 반복 join 지원 여부와 결과 재조회는 별개다`() {
+        provider.withAll { scope ->
+            val task = scope.fork { 42 }
+            scope.join()
+            verifyRepeatedJoin { scope.join() }
+            scope.throwIfFailed()
+            task.get() shouldBeEqualTo 42
+        }
+        provider.withAny<Int> { scope ->
+            scope.fork { 42 }
+            scope.join()
+            verifyRepeatedJoin { scope.join() }
+            scope.result { IllegalStateException(it) }
+        } shouldBeEqualTo 42
+        provider.withSupervised<Int, Unit> { scope ->
+            scope.fork { 42 }
+            scope.join()
+            verifyRepeatedJoin { scope.join() }
+            scope.successfulResults() shouldContentEqual listOf(42)
+        }
+    }
+
+    @Test
+    fun `대기 중 시간 초과 후 JDK 21만 같은 scope에서 다시 대기할 수 있다`() {
+        provider.withAll { scope ->
+            val release = CountDownLatch(1)
+            val task = scope.fork { release.await(10, TimeUnit.SECONDS) }
+            try {
+                assertFailsWith<TimeoutException> { scope.joinUntil(Instant.now().plusMillis(200)) }
+            } finally {
+                release.countDown()
+            }
+            verifyRepeatedJoin { scope.join() }
+            if (jdk21) task.get().shouldBeTrue()
+        }
+    }
+
+    @Test
+    fun `닫힌 scope에는 작업을 등록하거나 다시 대기할 수 없다`() {
+        val closed = provider.withAll { scope ->
+            scope.fork { 42 }
+            scope.join()
+        }
+        assertFailsWith<IllegalStateException> { closed.join() }
+        assertFailsWith<IllegalStateException> { closed.fork { 1 } }
+    }
+
+    @Test
+    fun `미완료 작업에 이미 지난 기한을 주면 실제 대기를 시작하지 않아 다시 대기할 수 있다`() {
+        provider.withAll { scope ->
+            val release = CountDownLatch(1)
+            val task = scope.fork { release.await(10, TimeUnit.SECONDS) }
+            try {
+                assertFailsWith<TimeoutException> { scope.joinUntil(Instant.EPOCH) }
+            } finally {
+                release.countDown()
+            }
+            scope.join().throwIfFailed()
+            task.get().shouldBeTrue()
+        }
+    }
+
+    private fun verifyRepeatedJoin(join: () -> Unit) {
+        if (jdk21) {
+            join()
+        } else {
+            assertFailsWith<IllegalStateException> { join() }
         }
     }
 }
