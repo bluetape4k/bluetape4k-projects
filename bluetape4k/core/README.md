@@ -1025,6 +1025,12 @@ The caller retains ownership of the executor. Tasks that ignore interruptions ma
 
 `Runtimex.run(process)` reads stdout and stderr concurrently. Each line includes its prefix (`out>` or `err>`) and a platform line separator. Ordering is preserved within each stream. On a read failure, both streams are closed and the original exception propagates. An interrupted wait restores the interrupt flag and throws `InterruptedException`. The caller retains ownership of the process.
 
+## Converting a Future
+
+`asCompletableFuture()` and `asCompletionStage()` return the original object when it already implements the requested type. Otherwise, the adapter reads a completed future on the calling thread. Only pending futures need a virtual thread to wait for the result.
+
+A runtime exception from `get()` completes the adapter exceptionally. An `ExecutionException` retains its cause, cancellation remains cancellation, and an interrupted read restores the interrupt flag on the reading thread. Cancelling the adapter propagates to the source and stops any waiting task.
+
 ## References
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)
