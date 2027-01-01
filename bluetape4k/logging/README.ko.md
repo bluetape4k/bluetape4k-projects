@@ -237,6 +237,8 @@ suspend fun processOrder(orderId: String) = coroutineScope {
 - `withLoggingContext`: 일반 블로킹 코드용
 - `withCoroutineLoggingContext`: Suspend 함수용, Coroutines 간 MDC 전파
 
+중복 키는 null을 무시하고 마지막 유효 값을 사용합니다. 문자열 변환에 실패하면 기존 MDC를 유지합니다. 코루틴은 기존 MDC와 새 값을 합친 스냅샷을 재개 시점과 자식 실행에 사용합니다. `restorePrevious = false`이면 종료 시 현재 스레드에서 적용한 키를 제거합니다. 상위 `MDCContext`는 이후 재개 시 자체 스냅샷을 다시 적용합니다.
+
 ### 6. KLoggingChannel - 비동기 로깅 (Coroutines Channel)
 
 Coroutines 환경에서 로깅을 비동기적으로 처리하기 위한 채널 기반 로거입니다. `MutableSharedFlow`를 버퍼로 사용하여 로깅 성능을 최적화합니다.

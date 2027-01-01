@@ -6,7 +6,14 @@ import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeNullOrEmpty
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.debug
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.slf4j.MDC
@@ -123,7 +130,10 @@ class MdcSupportCoroutinesTest {
             MDC.get("spanId") shouldBeEqualTo "keep"
         }
         MDC.get("traceId") shouldBeEqualTo "outer"
-        withCoroutineLoggingContext("traceId" to null, "traceId" to "inner", "spanId" to null, restorePrevious = false) {
+        withCoroutineLoggingContext(
+            "traceId" to null, "traceId" to "inner", "spanId" to null,
+            restorePrevious = false,
+        ) {
             MDC.get("traceId") shouldBeEqualTo "inner"
         }
         MDC.get("traceId").shouldBeNull()
@@ -166,6 +176,55 @@ class MdcSupportCoroutinesTest {
             failure.message shouldBeEqualTo "block"
             if (restore) MDC.get("traceId") shouldBeEqualTo "outer" else MDC.get("traceId").shouldBeNull()
             MDC.get("spanId") shouldBeEqualTo "keep"
+        }
+    }
+
+    @Test
+    fun `추가한 MDC와 기존 MDC가 중단과 자식 코루틴 및 중첩 범위를 따라간다`() = runTest {
+        MDC.put("spanId", "keep")
+        for (restore in listOf(true, false)) {
+            MDC.put("traceId", "outer")
+            withCoroutineLoggingContext("traceId" to "inner", restorePrevious = restore) {
+                delay(1)
+                MDC.get("traceId") shouldBeEqualTo "inner"
+                withContext(Dispatchers.Default) {
+                    async { MDC.getCopyOfContextMap() }.await() shouldBeEqualTo
+                        mapOf("traceId" to "inner", "spanId" to "keep")
+                }
+                withCoroutineLoggingContext("traceId" to "nested") {
+                    yield()
+                    MDC.get("traceId") shouldBeEqualTo "nested"
+                }
+                MDC.get("traceId") shouldBeEqualTo "inner"
+            }
+            if (restore) MDC.get("traceId") shouldBeEqualTo "outer" else MDC.get("traceId").shouldBeNull()
+            MDC.get("spanId") shouldBeEqualTo "keep"
+        }
+    }
+
+    @Test
+    fun `중단 후 실패하거나 취소되어도 복원 정책을 따른다`() = runTest {
+        MDC.put("traceId", "outer")
+        assertFailsWith<IllegalStateException> {
+            withCoroutineLoggingContext("traceId" to "inner") {
+                yield()
+                MDC.get("traceId") shouldBeEqualTo "inner"
+                error("failure")
+            }
+        }
+        MDC.get("traceId") shouldBeEqualTo "outer"
+        for (restore in listOf(true, false)) {
+            MDC.put("traceId", "outer")
+            withTimeoutOrNull<Unit>(10) {
+                withCoroutineLoggingContext("traceId" to "inner", restorePrevious = restore) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        MDC.get("traceId") shouldBeEqualTo "inner"
+                    }
+                }
+            }.shouldBeNull()
+            if (restore) MDC.get("traceId") shouldBeEqualTo "outer" else MDC.get("traceId").shouldBeNull()
         }
     }
 }
