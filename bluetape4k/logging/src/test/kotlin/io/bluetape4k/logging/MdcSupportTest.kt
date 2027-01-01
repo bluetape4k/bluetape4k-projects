@@ -2,6 +2,7 @@ package io.bluetape4k.logging
 
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeNullOrEmpty
 import io.bluetape4k.assertions.shouldBeTrue
 import org.junit.jupiter.api.AfterEach
@@ -127,5 +128,21 @@ class MdcSupportTest {
             }
         result shouldBeEqualTo "42"
         MDC.get("traceId").shouldBeNullOrEmpty()
+    }
+
+    @Test
+    fun `중복 키는 null을 무시하고 마지막 유효 값을 적용한다`() {
+        MDC.put("traceId", "outer")
+        MDC.put("spanId", "keep")
+        withLoggingContext("traceId" to "first", "traceId" to "last", "traceId" to null, "spanId" to null) {
+            MDC.get("traceId") shouldBeEqualTo "last"
+            MDC.get("spanId") shouldBeEqualTo "keep"
+        }
+        MDC.get("traceId") shouldBeEqualTo "outer"
+        withLoggingContext("traceId" to null, "traceId" to "inner", "spanId" to null, restorePrevious = false) {
+            MDC.get("traceId") shouldBeEqualTo "inner"
+        }
+        MDC.get("traceId").shouldBeNull()
+        MDC.get("spanId") shouldBeEqualTo "keep"
     }
 }

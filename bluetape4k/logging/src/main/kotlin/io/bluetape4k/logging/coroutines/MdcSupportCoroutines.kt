@@ -34,8 +34,7 @@ suspend inline fun <T> withCoroutineLoggingContext(
  * 코루틴 컨텍스트에서 여러 MDC 키-값을 적용한 뒤 블록을 실행합니다.
  *
  * ## 동작/계약
- * - 내부적으로 `pairs.toMap()`으로 변환해 map 오버로드에 위임합니다.
- * - 중복 키가 있으면 마지막 값이 적용됩니다.
+ * - `null`을 무시하고 같은 키의 마지막 유효 값을 적용합니다.
  *
  * ```kotlin
  * withCoroutineLoggingContext("traceId" to "t-1", "userId" to "u-42") {
@@ -52,7 +51,7 @@ suspend inline fun <T> withCoroutineLoggingContext(
     restorePrevious: Boolean = true,
     crossinline block: suspend CoroutineScope.() -> T,
 ): T =
-    withCoroutineLoggingContext(pairs.toMap(), restorePrevious, block)
+    withCoroutineLoggingContext(pairs.filter { it.second != null }.toMap(), restorePrevious, block)
 
 /**
  * 코루틴 컨텍스트에서 MDC를 적용한 뒤 블록을 실행합니다.
