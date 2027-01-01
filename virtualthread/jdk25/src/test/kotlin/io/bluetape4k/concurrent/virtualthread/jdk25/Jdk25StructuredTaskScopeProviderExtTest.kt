@@ -174,10 +174,7 @@ class Jdk25StructuredTaskScopeProviderExtTest {
     fun `interruptJoinUntil timeout interrupt는 TimeoutException 으로 변환하고 interrupt 상태를 clear 해야 한다`() {
         try {
             assertFailsWith<TimeoutException> {
-                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(
-                    deadline = Instant.now().plusMillis(100),
-                    threadName = "jdk25-test-timeout",
-                ) {
+                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(Instant.now().plusMillis(100)) {
                     Thread.sleep(5_000)
                 }
             }
@@ -194,10 +191,7 @@ class Jdk25StructuredTaskScopeProviderExtTest {
             Thread.currentThread().interrupt()
 
             assertFailsWith<InterruptedException> {
-                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(
-                    deadline = Instant.now().plusSeconds(5),
-                    threadName = "jdk25-test-pre-interrupted",
-                ) {
+                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(Instant.now().plusSeconds(5)) {
                     Thread.sleep(10)
                 }
             }
@@ -215,10 +209,7 @@ class Jdk25StructuredTaskScopeProviderExtTest {
         try {
             assertFailsWith<InterruptedException> {
                 interrupter.schedule({ ownerThread.interrupt() }, 100, TimeUnit.MILLISECONDS)
-                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(
-                    deadline = Instant.now().plusSeconds(5),
-                    threadName = "jdk25-test-external-interrupt",
-                ) {
+                Jdk25StructuredTaskScopeProvider.interruptJoinUntil(Instant.now().plusSeconds(5)) {
                     Thread.sleep(5_000)
                 }
             }
@@ -233,10 +224,7 @@ class Jdk25StructuredTaskScopeProviderExtTest {
     @Test
     fun `interruptJoinUntil 정상 완료는 interrupt 상태를 변경하지 않아야 한다`() {
         try {
-            Jdk25StructuredTaskScopeProvider.interruptJoinUntil(
-                deadline = Instant.now().plusSeconds(5),
-                threadName = "jdk25-test-normal-completion",
-            ) {
+            Jdk25StructuredTaskScopeProvider.interruptJoinUntil(Instant.now().plusSeconds(5)) {
                 Thread.sleep(10)
             }
 
