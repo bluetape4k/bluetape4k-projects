@@ -1,17 +1,14 @@
 package io.bluetape4k.utils
 
+import io.bluetape4k.concurrent.virtualthread.virtualThread
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.info
-import java.io.BufferedReader
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import java.io.InputStreamReader
-import java.io.OutputStream
 import java.io.Serializable
 import java.net.URL
-import java.util.concurrent.locks.ReentrantLock
+import java.util.concurrent.ArrayBlockingQueue
 import kotlin.concurrent.thread
-import kotlin.concurrent.withLock
 
 /**
  * [Runtime]이 제공하는 다양한 정보를 조회할 수 있는 유틸리티 클래스
@@ -160,74 +157,47 @@ object Runtimex: KLogging() {
      * // result.out 에 "out>hello\n" 포함
      * ```
      *
+     * 두 스트림을 동시에 끝까지 읽고 수집에 실패하면 원래 예외를 전달합니다.
+     * 호출자가 대기를 중단해도 전달받은 프로세스를 강제로 종료하지 않습니다.
+     *
+     * @throws InterruptedException 대기 중 인터럽트가 발생하면 상태를 복구하고 다시 던집니다.
      * @param process 실행 중인 프로세스
      * @return [ProcessResult] (종료 코드 + 출력 문자열)
      */
-    fun run(process: Process): ProcessResult =
-        ByteArrayOutputStream().use { bos ->
-            val outputCapture = StreamGobbler(process.inputStream, bos, "out>")
-            val errorCapture = StreamGobbler(process.errorStream, bos, "err>")
+    fun run(process: Process): ProcessResult {
+        val output = ByteArrayOutputStream()
+        val completed = ArrayBlockingQueue<Result<Unit>>(2)
 
-            outputCapture.start()
-            errorCapture.start()
-
-            val result = process.waitFor()
-
-            outputCapture.waitFor()
-            errorCapture.waitFor()
-
-            ProcessResult(result, bos.toString(Charsets.UTF_8.name()))
-        }
-
-    /**
-     * Consumes a stream
-     */
-    internal class StreamGobbler(
-        private val input: InputStream,
-        private val output: OutputStream? = null,
-        private val prefix: String? = null,
-    ): Thread() {
-        private val lock = ReentrantLock()
-        private val condition = lock.newCondition()
-
-        private var end = false
-
-        private val prefixBytes: ByteArray get() = prefix?.let { prefix.toByteArray() } ?: ByteArray(0)
-        private val newLineBytes: ByteArray get() = System.lineSeparator().toByteArray()
-
-        override fun run() {
-            InputStreamReader(input).use { isr ->
-                BufferedReader(isr).use { br ->
-                    output?.let {
-                        var line: String? = br.readLine()
-                        while (line != null) {
-                            output.write(prefixBytes)
-                            output.write(line.toByteArray())
-                            output.write(newLineBytes)
-                            line = br.readLine()
-                        }
-                        output.flush()
+        fun capture(input: InputStream, prefix: String) = virtualThread {
+            val result = runCatching {
+                input.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        output.write(prefix.toByteArray())
+                        output.write(line.toByteArray())
+                        output.write(System.lineSeparator().toByteArray())
                     }
                 }
             }
-
-            lock.withLock {
-                end = true
-                condition.signalAll()
-            }
+            completed.add(result)
         }
 
-        /**
-         * Lock 이 풀릴 때까지 기다린다.
-         */
-        fun waitFor() {
-            try {
-                lock.withLock {
-                    if (!end) condition.await()
+        val stdout = process.inputStream
+        val stderr = process.errorStream
+        val readers = listOf(capture(stdout, "out>"), capture(stderr, "err>"))
+        try {
+            runCatching {
+                repeat(readers.size) { completed.take().getOrThrow() }
+            }.onFailure { failure ->
+                // 인터럽트에 반응하지 않는 읽기도 끝나도록 원본 스트림을 닫는다.
+                readers.forEach { it.interrupt() }
+                listOf(stdout, stderr).forEach { stream ->
+                    runCatching { stream.close() }.onFailure { failure.addSuppressed(it) }
                 }
-            } catch (ignored: InterruptedException) {
-                Thread.currentThread().interrupt()
-            }
+            }.getOrThrow()
+            return ProcessResult(process.waitFor(), output.toString(Charsets.UTF_8))
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw interrupted
         }
     }
 }
