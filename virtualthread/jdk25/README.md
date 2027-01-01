@@ -189,6 +189,7 @@ fun main() {
 - `withAny` opens `StructuredTaskScope` with `Joiner.anySuccessfulResultOrThrow()`.
 - `withSupervised` opens `StructuredTaskScope` with `Joiner.awaitAll()` and keeps both successful and failed subtask results.
 - `joinUntil` uses the module's `interruptJoinUntil` bridge because the JDK 25 scope API used here does not expose `joinUntil(Instant)`.
+- Deadlines beyond the nanosecond range, including `Instant.MAX`, use the maximum representable delay without overflowing.
 
 ## Tests
 
