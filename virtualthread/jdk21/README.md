@@ -266,3 +266,6 @@ throwIfFailed invokes the handler once and rethrows the original task failure. A
 
 After forking, the owner should wait for `join()` or `joinUntil(deadline)` to return normally before calling `throwIfFailed()` or `result(mapper)`.
 On JDK 21 both methods throw `IllegalStateException` if called before joining.
+
+JDK 21 allows another `join()` after a successful wait or a timeout during the wait.
+For portable code, wait once and read results inside the block after the wait returns normally. A closed scope rejects `fork` and `join`.

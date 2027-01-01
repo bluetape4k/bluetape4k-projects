@@ -109,12 +109,15 @@ interface StructuredTaskScopeAll: AutoCloseable {
      *
      * **주의**: 타임아웃 없이 호출하면 subtask가 무한 차단될 수 있습니다.
      * 프로덕션 코드에서는 [joinUntil]을 사용하세요.
+     * JDK 21은 반복 대기를 허용합니다. JDK 25에서 다시 대기하면 [IllegalStateException]이 발생합니다.
      */
     fun join(): StructuredTaskScopeAll
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
      * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
+     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAll
 
@@ -129,7 +132,7 @@ interface StructuredTaskScopeAll: AutoCloseable {
      */
     fun throwIfFailed(handler: (e: Throwable) -> Unit = {}): StructuredTaskScopeAll
 
-    /** scope 자원을 정리합니다. */
+    /** scope 자원을 정리합니다. 종료 후에는 새 작업 등록과 대기를 허용하지 않습니다. */
     override fun close()
 }
 
@@ -167,12 +170,17 @@ interface StructuredTaskScopeAny<T>: AutoCloseable {
     /** 새 subtask를 scope에 등록합니다. */
     fun <V: T> fork(task: () -> V): StructuredSubtask<V>
 
-    /** 등록된 subtask 완료를 대기합니다. */
+    /**
+     * 등록된 subtask 완료를 대기합니다.
+     * JDK 21은 반복 대기를 허용합니다. JDK 25에서 다시 대기하면 [IllegalStateException]이 발생합니다.
+     */
     fun join(): StructuredTaskScopeAny<T>
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
      * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
+     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAny<T>
 
@@ -185,7 +193,7 @@ interface StructuredTaskScopeAny<T>: AutoCloseable {
      */
     fun result(mapper: (Throwable) -> RuntimeException): T
 
-    /** scope 자원을 정리합니다. */
+    /** scope 자원을 정리합니다. 종료 후에는 새 작업 등록과 대기를 허용하지 않습니다. */
     override fun close()
 }
 
@@ -243,12 +251,15 @@ interface StructuredTaskScopeSupervised<T>: AutoCloseable {
     /**
      * 등록된 모든 subtask 완료를 대기합니다.
      * subtask 실패 시에도 나머지 subtask를 계속 실행합니다.
+     * JDK 21은 반복 대기를 허용합니다. JDK 25에서 다시 대기하면 [IllegalStateException]이 발생합니다.
      */
     fun join(): StructuredTaskScopeSupervised<T>
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
      * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
+     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeSupervised<T>
 
@@ -279,7 +290,7 @@ interface StructuredTaskScopeSupervised<T>: AutoCloseable {
      */
     fun failedExceptions(): List<Throwable> = results().mapNotNull { it.exceptionOrNull() }
 
-    /** scope 자원을 정리합니다. */
+    /** scope 자원을 정리합니다. 종료 후에는 새 작업 등록과 대기를 허용하지 않습니다. */
     override fun close()
 }
 
