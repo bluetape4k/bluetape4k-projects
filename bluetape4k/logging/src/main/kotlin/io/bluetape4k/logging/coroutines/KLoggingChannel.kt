@@ -4,6 +4,7 @@ import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.WARN_ERROR_PREFIX
 import io.bluetape4k.logging.error
 import io.bluetape4k.logging.logMessageSafe
+import io.bluetape4k.logging.withMdcSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.slf4j.MDC
 import org.slf4j.event.Level
 import java.io.Serializable
 import java.util.concurrent.atomic.AtomicBoolean
@@ -28,6 +30,7 @@ import kotlin.concurrent.thread
  *
  * ## 계약
  * - `send(LogEvent)`는 내부 `MutableSharedFlow`로 이벤트를 발행합니다.
+ * - 발행 시점의 MDC를 이벤트별로 전달하고 기록 후 수집자의 MDC를 복원합니다.
  * - 기본 생성자는 모든 인스턴스가 공유하는 IO coroutine scope와 하나의 JVM shutdown hook을 사용합니다.
  * - `close()`는 이 channel의 collector job만 취소하며, 여러 번 호출해도 같은 결과를 유지합니다.
  * - `closeAndJoin()`은 테스트나 lifecycle 소유자가 collector 종료를 확정적으로 확인할 때 사용하는 suspend 종료 경로입니다.
@@ -52,7 +55,9 @@ open class KLoggingChannel(
         private const val DEFAULT_BUFFER_CAPACITY = 64
     }
 
-    private val sharedFlow = MutableSharedFlow<LogEvent>(
+    private class PendingLog(val event: LogEvent, val mdc: Map<String, String>)
+
+    private val sharedFlow = MutableSharedFlow<PendingLog>(
         replay = 0,
         extraBufferCapacity = DEFAULT_BUFFER_CAPACITY,
         onBufferOverflow = BufferOverflow.SUSPEND
@@ -70,20 +75,8 @@ open class KLoggingChannel(
     private val job: Job by lazy {
         channelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             sharedFlow
-                .onEach { event ->
-                    try {
-                        when (event.level) {
-                            Level.TRACE -> log.trace(event.msg, event.error)
-                            Level.DEBUG -> log.debug(event.msg, event.error)
-                            Level.INFO  -> log.info(event.msg, event.error)
-                            Level.WARN  -> log.warn(WARN_ERROR_PREFIX + event.msg, event.error)
-                            Level.ERROR -> log.error(WARN_ERROR_PREFIX + event.msg, event.error)
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        log.error(e) { "Failed to process a log event." }
-                    }
+                .onEach { pending ->
+                    withMdcSnapshot(pending.mdc) { writeEvent(pending.event) }
                 }
                 .catch { error ->
                     if (error is CancellationException) {
@@ -92,6 +85,22 @@ open class KLoggingChannel(
                     log.error(error) { "Error during logging channel." }
                 }
                 .collect()
+        }
+    }
+
+    private fun writeEvent(event: LogEvent) {
+        try {
+            when (event.level) {
+                Level.TRACE -> log.trace(event.msg, event.error)
+                Level.DEBUG -> log.debug(event.msg, event.error)
+                Level.INFO  -> log.info(event.msg, event.error)
+                Level.WARN  -> log.warn(WARN_ERROR_PREFIX + event.msg, event.error)
+                Level.ERROR -> log.error(WARN_ERROR_PREFIX + event.msg, event.error)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            log.error(e) { "Failed to process a log event." }
         }
     }
 
@@ -112,7 +121,7 @@ open class KLoggingChannel(
      */
     suspend fun send(event: LogEvent) {
         if (!isClosed) {
-            sharedFlow.emit(event)
+            sharedFlow.emit(PendingLog(event, MDC.getCopyOfContextMap().orEmpty()))
         }
     }
 

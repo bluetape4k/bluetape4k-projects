@@ -3,18 +3,29 @@ package io.bluetape4k.logging.coroutines
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.AppenderBase
+import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldHaveSize
+import io.bluetape4k.junit5.awaitility.untilSuspending
 import io.bluetape4k.junit5.coroutines.runSuspendIO
+import io.bluetape4k.logging.withMdcSnapshot
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.slf4j.MDCContext
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
+import org.awaitility.kotlin.await
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.slf4j.MDC
+import org.slf4j.event.Level
 import java.time.Instant
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.time.Duration.Companion.milliseconds
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -70,7 +81,7 @@ class KLoggingChannelTest {
             }
             jobs.joinAll()
 
-            appender.awaitEvents(10).size shouldBeEqualTo 10
+            appender.awaitEvents(10) shouldHaveSize 10
         } finally {
             channel.detachCapturingAppender(appender)
             channel.closeAndJoin()
@@ -120,12 +131,73 @@ class KLoggingChannelTest {
 
             channel.info { "after-close" }
 
-            appender.events.size shouldBeEqualTo 0
+            appender.events.shouldBeEmpty()
         } finally {
             channel.detachCapturingAppender(appender)
             channel.closeAndJoin()
         }
     }
+
+    @Test
+    fun `같은 이벤트를 다시 보내도 발행 시점의 MDC를 각각 기록하고 수집자 상태를 복원한다`() = runTest {
+        val channel = ScopedChannel(this)
+        val appender = channel.attachCapturingAppender()
+        val event = KLoggingChannel.LogEvent(Level.INFO, "same")
+        val previous = MDC.getCopyOfContextMap()
+        try {
+            MDC.setContextMap(mapOf("traceId" to "request"))
+            channel.send(event)
+            MDC.clear()
+            channel.send(event)
+            MDC.put("traceId", "worker")
+            yield()
+
+            appender.events.map { it.mdcPropertyMap } shouldBeEqualTo listOf(
+                mapOf("traceId" to "request"), emptyMap(),
+            )
+            MDC.get("traceId") shouldBeEqualTo "worker"
+        } finally {
+            channel.closeAndJoin()
+            channel.detachCapturingAppender(appender)
+            if (previous == null) MDC.clear() else MDC.setContextMap(previous)
+        }
+    }
+
+    @Test
+    fun `동시에 보낸 메시지마다 요청 MDC를 격리한다`() = runSuspendIO {
+        val channel = TestLoggingChannel()
+        val appender = channel.attachCapturingAppender()
+        try {
+            val ids = List(32) { "request-$it" }
+            ids.map { id ->
+                launch(Dispatchers.Default + MDCContext(mapOf("traceId" to id))) {
+                    channel.info { id }
+                }
+            }.joinAll()
+
+            val events = appender.awaitEvents(ids.size)
+            events shouldHaveSize ids.size
+            events.associate { it.message to it.mdcPropertyMap["traceId"] } shouldBeEqualTo ids.associateWith { it }
+        } finally {
+            channel.closeAndJoin()
+            channel.detachCapturingAppender(appender)
+        }
+    }
+
+    @Test
+    fun `기록 중 예외가 발생해도 수집자의 전체 MDC를 복원한다`() {
+        withMdcSnapshot(mapOf("worker" to "original")) {
+            assertFailsWith<IllegalStateException> {
+                withMdcSnapshot(mapOf("traceId" to "request")) {
+                    MDC.put("extra", "value")
+                    error("write failed")
+                }
+            }
+            MDC.getCopyOfContextMap() shouldBeEqualTo mapOf("worker" to "original")
+        }
+    }
+
+    private class ScopedChannel(scope: CoroutineScope): KLoggingChannel(scope)
 
     private suspend fun runSuspending(delayMillis: Long = 100): Long {
         kotlinx.coroutines.delay(delayMillis.milliseconds)
@@ -135,10 +207,11 @@ class KLoggingChannelTest {
     private class TestLoggingChannel: KLoggingChannel()
 
     private class CapturingAppender: AppenderBase<ILoggingEvent>() {
-        val events = CopyOnWriteArrayList<ILoggingEvent>()
+        val events = ConcurrentLinkedQueue<ILoggingEvent>()
 
         override fun append(eventObject: ILoggingEvent) {
-            events += eventObject
+            eventObject.prepareForDeferredProcessing()
+            events.add(eventObject)
         }
     }
 
@@ -158,11 +231,7 @@ class KLoggingChannelTest {
     }
 
     private suspend fun CapturingAppender.awaitEvents(expectedCount: Int): List<ILoggingEvent> {
-        withTimeout(2_000.milliseconds) {
-            while (events.size < expectedCount) {
-                kotlinx.coroutines.delay(10.milliseconds)
-            }
-        }
+        await.atMost(java.time.Duration.ofSeconds(2)) untilSuspending { events.size >= expectedCount }
         return events.toList()
     }
 }

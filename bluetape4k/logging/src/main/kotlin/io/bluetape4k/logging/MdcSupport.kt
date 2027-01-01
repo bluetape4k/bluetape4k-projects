@@ -148,11 +148,14 @@ private fun replaceMdcContext(context: Map<String, String>) {
  * @param context 범위 안에서 사용할 전체 MDC map
  * @param block MDC가 대체된 상태에서 실행할 코드
  */
-fun <T> withMdcContext(context: Map<String, String>, block: () -> T): T {
-    val previous = captureMdcContext()
-    val applied = immutableMdcCopy(context)
+fun <T> withMdcContext(context: Map<String, String>, block: () -> T): T =
+    withMdcSnapshot(immutableMdcCopy(context), block)
+
+/** MDC에서 직접 복사해 외부에 노출하지 않은 스냅샷을 적용한다. */
+internal inline fun <T> withMdcSnapshot(context: Map<String, String>, block: () -> T): T {
+    val previous = MDC.getCopyOfContextMap().orEmpty()
     return try {
-        replaceMdcContext(applied)
+        replaceMdcContext(context)
         block()
     } finally {
         replaceMdcContext(previous)
