@@ -8,7 +8,14 @@ Kotlin에서 SLF4J 로깅을 더 쉽고 효율적으로 사용하기 위한 라�
 
 ### 클래스 계층 다이어그램
 
+`KLoggingChannel`은 `KLogging`을 상속하고 `AutoCloseable`을 구현합니다. 공개 `LogEvent`의 세 필드는 그대로 두고 내부 큐에서만 이벤트와 MDC를 함께 보관합니다.
+
+<details>
+<summary>이전 SharedFlow 구현 참고</summary>
+
 ![KLogging, KotlinLogging, MDC 도우미, 비동기 채널 로깅의 클래스 구조](../../docs/images/readme-diagrams/bluetape4k-logging-diagram-01.png)
+
+</details>
 
 ---
 
@@ -20,7 +27,14 @@ Kotlin에서 SLF4J 로깅을 더 쉽고 효율적으로 사용하기 위한 라�
 
 ### KLoggingChannel 비동기 로깅 시퀀스
 
+발행자가 로그 레벨을 확인한 뒤 메시지를 만들고 현재 MDC와 함께 전송합니다. 수집자는 이벤트마다 해당 MDC를 적용하고 SLF4J 호출이 끝나면 원래 MDC를 복원합니다.
+
+<details>
+<summary>이전 SharedFlow 구현 참고</summary>
+
 ![SharedFlow 버퍼와 백그라운드 collector로 로그 이벤트를 출력하는 KLoggingChannel 시퀀스](../../docs/images/readme-diagrams/bluetape4k-logging-sequence-01.png)
+
+</details>
 
 ## 주요 기능
 
@@ -241,7 +255,7 @@ suspend fun processOrder(orderId: String) = coroutineScope {
 
 ### 6. KLoggingChannel - 비동기 로깅 (Coroutines Channel)
 
-Coroutines 환경에서 로깅을 비동기적으로 처리하기 위한 채널 기반 로거입니다. `MutableSharedFlow`를 버퍼로 사용하여 로깅 성능을 최적화합니다.
+Coroutines 환경에서 로깅을 비동기적으로 처리하기 위한 채널 기반 로거입니다. `Channel`를 버퍼로 사용하여 로깅 성능을 최적화합니다.
 
 #### 기본 사용법
 
@@ -305,7 +319,7 @@ class AsyncService {
 
 **1. 버퍼링**
 
-- `MutableSharedFlow`를 사용하여 64개의 로그 이벤트 버퍼링
+- `Channel`를 사용하여 64개의 로그 이벤트 버퍼링
 - 버퍼가 가득 차면 suspend (BackPressure 제어)
 
 **2. 비동기 처리**
@@ -318,6 +332,9 @@ class AsyncService {
 - 기본 채널들은 JVM shutdown hook 하나를 공유
 - `close()`는 해당 채널의 백그라운드 collector를 취소
 - `closeAndJoin()`은 suspend 종료 경계나 테스트에서 collector 취소 완료까지 대기
+- `drainAndClose()`는 새 전송을 막고 버퍼에 있거나 이미 전송을 기다리던 로그까지 처리합니다. 여러 호출자가 같은 수집기의 종료를 기다릴 수 있습니다.
+- `withTimeout`으로 대기를 제한할 수 있습니다. 대기 시간 초과 후에도 수집은 계속됩니다. `close()`, `closeAndJoin()` 또는 외부 스코프 취소는 수집을 중단하고 남은 이벤트를 버릴 수 있습니다.
+- 발행 시점의 MDC는 이벤트마다 복사합니다. 토큰이나 개인정보를 넣지 말고 작은 식별자 집합만 유지하세요.
 - 직접 주입한 `CoroutineScope`는 호출자가 계속 소유하며, 채널 close가 그 scope를 취소하지 않음
 
 #### 실전 예시
@@ -429,7 +446,7 @@ suspend fun runProcessor() {
     try {
         processor.process()
     } finally {
-        processor.closeAndJoin()
+        processor.drainAndClose()
     }
 }
 ```

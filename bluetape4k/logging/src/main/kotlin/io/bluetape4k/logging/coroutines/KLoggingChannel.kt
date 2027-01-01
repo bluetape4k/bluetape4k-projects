@@ -12,12 +12,10 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.slf4j.MDC
 import org.slf4j.event.Level
@@ -29,11 +27,12 @@ import kotlin.concurrent.thread
  * 로그 이벤트를 백그라운드 coroutine collector로 전달하는 기본 logger입니다.
  *
  * ## 계약
- * - `send(LogEvent)`는 내부 `MutableSharedFlow`로 이벤트를 발행합니다.
+ * - `send(LogEvent)`는 64개까지 버퍼링하며 버퍼가 가득 차면 빈자리를 기다립니다.
  * - 발행 시점의 MDC를 이벤트별로 전달하고 기록 후 수집자의 MDC를 복원합니다.
  * - 기본 생성자는 모든 인스턴스가 공유하는 IO coroutine scope와 하나의 JVM shutdown hook을 사용합니다.
  * - `close()`는 이 channel의 collector job만 취소하며, 여러 번 호출해도 같은 결과를 유지합니다.
  * - `closeAndJoin()`은 테스트나 lifecycle 소유자가 collector 종료를 확정적으로 확인할 때 사용하는 suspend 종료 경로입니다.
+ * - `drainAndClose()`는 새 전송을 막고 대기 중인 로그를 처리한 뒤 종료합니다.
  * - 사용자 지정 [CoroutineScope]의 소유권은 호출자에게 남아 있으므로 channel을 닫아도 주입된 scope는 취소하지 않습니다.
  * - 닫힌 뒤 전송된 이벤트는 버립니다.
  *
@@ -57,12 +56,7 @@ open class KLoggingChannel(
 
     private class PendingLog(val event: LogEvent, val mdc: Map<String, String>)
 
-    private val sharedFlow = MutableSharedFlow<PendingLog>(
-        replay = 0,
-        extraBufferCapacity = DEFAULT_BUFFER_CAPACITY,
-        onBufferOverflow = BufferOverflow.SUSPEND
-    )
-
+    private val queue = Channel<PendingLog>(DEFAULT_BUFFER_CAPACITY)
     private val closed = AtomicBoolean(false)
 
     /**
@@ -72,20 +66,15 @@ open class KLoggingChannel(
 
     internal val collectorActive: Boolean get() = job.isActive
 
-    private val job: Job by lazy {
-        channelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            sharedFlow
-                .onEach { pending ->
-                    withMdcSnapshot(pending.mdc) { writeEvent(pending.event) }
-                }
-                .catch { error ->
-                    if (error is CancellationException) {
-                        throw error
-                    }
-                    log.error(error) { "Error during logging channel." }
-                }
-                .collect()
+    private val job: Job = channelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        for (pending in queue) {
+            ensureActive()
+            withMdcSnapshot(pending.mdc) { writeEvent(pending.event) }
         }
+    }
+
+    init {
+        job.invokeOnCompletion { queue.cancel() }
     }
 
     private fun writeEvent(event: LogEvent) {
@@ -104,10 +93,6 @@ open class KLoggingChannel(
         }
     }
 
-    init {
-        job
-    }
-
     /**
      * 로그 이벤트를 내부 channel로 발행합니다.
      *
@@ -120,8 +105,15 @@ open class KLoggingChannel(
      * @param event 발행할 로그 이벤트입니다.
      */
     suspend fun send(event: LogEvent) {
-        if (!isClosed) {
-            sharedFlow.emit(PendingLog(event, MDC.getCopyOfContextMap().orEmpty()))
+        if (isClosed) return
+        val pending = PendingLog(event, MDC.getCopyOfContextMap().orEmpty())
+        try {
+            queue.send(pending)
+        } catch (_: ClosedSendChannelException) {
+            // 전송과 정상 종료가 겹치면 새 이벤트를 버린다.
+        } catch (_: CancellationException) {
+            // 큐가 취소돼도 발행자 자체의 취소는 전파한다.
+            currentCoroutineContext().ensureActive()
         }
     }
 
@@ -132,11 +124,24 @@ open class KLoggingChannel(
      * 확정적 증거가 필요한 호출 지점에서 사용합니다.
      */
     suspend fun closeAndJoin() {
-        if (closed.compareAndSet(false, true)) {
-            job.cancelAndJoin()
-        } else {
-            job.join()
-        }
+        close()
+        job.join()
+    }
+
+    /**
+     * 새 전송을 막고 이미 큐에 들어간 이벤트와 전송 대기 중인 이벤트를 처리한 뒤 종료합니다.
+     *
+     * 여러 번 호출하면 같은 수집기의 종료를 기다립니다. 호출자의 시간 제한이나 취소는
+     * 대기만 중단합니다. [close], [closeAndJoin] 또는 외부 스코프 취소는 수집을 즉시 중단할 수 있습니다.
+     *
+     * ```kotlin
+     * withTimeout(2.seconds) { channel.drainAndClose() }
+     * ```
+     */
+    suspend fun drainAndClose() {
+        closed.set(true)
+        queue.close()
+        job.join()
     }
 
     /**
@@ -146,9 +151,9 @@ open class KLoggingChannel(
      * 소유하므로 이 메서드에서 취소하지 않습니다.
      */
     override fun close() {
-        if (closed.compareAndSet(false, true)) {
-            job.cancel()
-        }
+        closed.set(true)
+        job.cancel()
+        queue.cancel()
     }
 
     /**
