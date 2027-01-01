@@ -7,7 +7,9 @@ import io.bluetape4k.concurrent.sequence
 import io.bluetape4k.concurrent.virtualthread.api.VirtualThreads
 import io.bluetape4k.javatimes.requirePositiveDuration
 import io.bluetape4k.utils.ShutdownQueue
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -47,7 +49,9 @@ inline fun <T> virtualFuture(
 }
 
 /**
- * 복수의 작업들을 Virtual thread 를 이용하여 비동기로 수행합니다. 결과는 [List]로 반환됩니다.
+ * 여러 작업을 비동기로 수행하고 입력 순서대로 결과를 반환합니다.
+ * 집계 결과를 취소하면 미완료 작업에 인터럽트를 동반한 취소를 요청합니다.
+ * 제출 도중 실패하면 앞서 수락된 작업을 취소하고 원래 예외를 전파합니다. 실행기는 종료하지 않습니다.
  *
  * ```kotlin
  * val tasks = listOf(
@@ -71,9 +75,7 @@ fun <T> virtualFutureAll(
     if (tasks.isEmpty()) {
         return VirtualFuture(completableFutureOf(emptyList()))
     }
-    val futures = tasks.map { task ->
-        executor.submit<T> { task() }.asCompletableFuture()
-    }
+    val futures = submitAll(tasks, executor)
     val combined = futures.sequence(executor)
 
     return VirtualFuture(combined)
@@ -83,6 +85,7 @@ fun <T> virtualFutureAll(
  * 여러 작업을 virtual thread에서 비동기로 실행하고 입력 순서대로 결과를 반환합니다.
  * 모든 작업이 [timeout] 안에 완료되지 않으면 집계 future는 [java.util.concurrent.TimeoutException]으로 실패합니다.
  *
+ * 제출 도중 실패하면 앞서 수락된 작업을 취소하고 원래 예외를 전파합니다. 실행기는 종료하지 않습니다.
  * 집계 결과를 직접 취소하거나 제한 시간이 초과되면 미완료 작업에 인터럽트를 동반한 취소를 요청합니다.
  * 취소는 협력적으로 처리되므로 interruption을 무시하는 작업 코드는 집계 future가 완료된 뒤에도 계속 실행될 수 있습니다.
  * 제한 시간이 초과된 결과를 기다리면 [java.util.concurrent.TimeoutException]을 원인으로 하는
@@ -112,11 +115,9 @@ fun <T> virtualFutureAll(
     if (tasks.isEmpty()) {
         return VirtualFuture(completableFutureOf(emptyList()))
     }
-    val futures = tasks.map { task ->
-        executor.submit<T> { task() }.asCompletableFuture()
-    }
-    val combined = futures.sequence(executor)
-        .orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS)
+    val timeoutNanos = timeout.toNanos()
+    val futures = submitAll(tasks, executor)
+    val combined = futures.sequence(executor).orTimeout(timeoutNanos, TimeUnit.NANOSECONDS)
 
     // 파생 단계를 반환하면 sequence가 등록한 취소 전파 경로가 끊긴다.
     combined.whenComplete { _, error ->
@@ -126,6 +127,23 @@ fun <T> virtualFutureAll(
     }
 
     return VirtualFuture(combined)
+}
+
+private fun <T> submitAll(
+    tasks: Collection<() -> T>,
+    executor: ExecutorService,
+): List<CompletableFuture<T>> {
+    val accepted = ArrayList<Future<T>>(tasks.size)
+    return runCatching {
+        tasks.forEach { task -> accepted.add(executor.submit<T> { task() }) }
+        accepted.map { it.asCompletableFuture() }
+    }.onFailure { failure ->
+        accepted.forEach { task ->
+            runCatching { task.cancel(true) }.onFailure { cleanup ->
+                if (cleanup !== failure) failure.addSuppressed(cleanup)
+            }
+        }
+    }.getOrThrow()
 }
 
 /**
