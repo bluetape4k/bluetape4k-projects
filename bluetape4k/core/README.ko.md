@@ -1017,6 +1017,12 @@ XXHasher.hash("test") == XXHasher.hash("test")  // true
 
 `Runtimex.run(process)`는 표준 출력과 오류를 동시에 읽습니다. 행마다 접두사(`out>` 또는 `err>`)와 시스템 개행을 붙이며 각 스트림 내부의 순서를 유지합니다. 읽기에 실패하면 양쪽 스트림을 닫고 원래 예외를 전달합니다. 대기 중 인터럽트가 발생하면 상태를 복구하고 `InterruptedException`을 던집니다. 프로세스 종료 책임은 호출자에게 있습니다.
 
+## Future 변환
+
+`asCompletableFuture()`와 `asCompletionStage()`는 원본이 요청한 타입이면 같은 객체를 반환합니다. 그 외에는 이미 완료된 입력의 결과를 호출 스레드에서 읽습니다. 미완료 입력만 가상 스레드에서 기다립니다.
+
+`get()`이 런타임 예외를 던지면 변환 결과도 예외로 완료됩니다. `ExecutionException`의 원인과 취소 상태를 보존하며, 인터럽트가 발생하면 결과를 읽던 스레드의 인터럽트 상태를 복구합니다. 어댑터를 취소하면 원본에 취소를 요청하고 대기 작업이 있으면 함께 취소합니다.
+
 ## 참고 자료
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)

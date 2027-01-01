@@ -3,6 +3,7 @@ package io.bluetape4k.concurrent
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
@@ -113,6 +114,101 @@ class FutureSupportTest {
         thrown.cause shouldBeSameInstanceAs interruption
         interrupted.get(1.seconds).shouldBeTrue()
         Thread.currentThread().isInterrupted.shouldBeFalse()
+    }
+
+    @Test
+    fun `완료된 입력은 두 변환 모두 호출 스레드에서 즉시 읽는다`() {
+        val caller = Thread.currentThread()
+        repeat(1_000) { index ->
+            val source = BlockingFuture<Int>().apply { complete(index) }
+            val result = if (index % 2 == 0) {
+                source.asCompletableFuture()
+            } else {
+                source.asCompletionStage().toCompletableFuture()
+            }
+            result.isDone.shouldBeTrue()
+            result.get(1.seconds) shouldBeEqualTo index
+            source.getterThread.get() shouldBeSameInstanceAs caller
+            result.cancel(true).shouldBeFalse()
+            source.isCancelled.shouldBeFalse()
+        }
+    }
+
+    @Test
+    fun `이미 실패하거나 취소된 Future와 정상 null 결과를 보존한다`() {
+        val failure = IllegalArgumentException("failed task")
+        val failed = FutureTask<Int> { throw failure }.apply { run() }
+        val result = failed.asCompletionStage().toCompletableFuture()
+        result.isCompletedExceptionally.shouldBeTrue()
+        assertFailsWith<ExecutionException> { result.get(1.seconds) }.cause shouldBeSameInstanceAs failure
+
+        val cancelled = FutureTask { 42 }.apply { cancel(false) }.asCompletableFuture()
+        cancelled.isCancelled.shouldBeTrue()
+        assertFailsWith<CancellationException> { cancelled.get(1.seconds) }
+
+        val nullable = FutureTask<String?> { null }.apply { run() }.asCompletableFuture()
+        nullable.isDone.shouldBeTrue()
+        nullable.get(1.seconds).shouldBeNull()
+    }
+
+    @Test
+    fun `완료된 입력의 get 실패도 호출자에게 직접 던지지 않고 결과로 전달한다`() {
+        val failure = IllegalStateException("failed get")
+        val source = object: FutureTask<Int>({ 42 }) {
+            override fun get(): Int = throw failure
+        }.apply { run() }
+
+        val result = source.asCompletableFuture()
+        result.isCompletedExceptionally.shouldBeTrue()
+        assertFailsWith<ExecutionException> { result.get(1.seconds) }.cause shouldBeSameInstanceAs failure
+    }
+
+    @Test
+    fun `완료된 입력에서 발생한 인터럽트는 호출 스레드에 복원한다`() {
+        val interruption = InterruptedException("interrupted get")
+        val source = object: FutureTask<Int>({ 42 }) {
+            override fun get(): Int = throw interruption
+        }.apply { run() }
+
+        try {
+            val result = source.asCompletionStage().toCompletableFuture()
+            Thread.currentThread().isInterrupted.shouldBeTrue()
+            assertFailsWith<ExecutionException> { result.get(1.seconds) }.cause shouldBeSameInstanceAs interruption
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
+    fun `상태 확인과 대기 작업 제출 사이에 완료돼도 결과를 한 번만 읽는다`() {
+        val reads = AtomicInteger()
+        val source = object: FutureTask<Int>({ 42 }) {
+            override fun isDone(): Boolean {
+                val done = super.isDone()
+                if (!done) run()
+                return done
+            }
+
+            override fun get(): Int {
+                reads.incrementAndGet()
+                return super.get()
+            }
+        }
+
+        val result = source.asCompletableFuture()
+        try {
+            result.get(1.seconds) shouldBeEqualTo 42
+            reads.get() shouldBeEqualTo 1
+        } finally {
+            source.cancel(true)
+        }
+    }
+
+    @Test
+    fun `이미 CompletableFuture인 입력은 같은 인스턴스를 반환한다`() {
+        val source = CompletableFuture.completedFuture(42)
+        source.asCompletableFuture() shouldBeSameInstanceAs source
+        source.asCompletionStage() shouldBeSameInstanceAs source
     }
 
     @EnabledForJreRange(min = JRE.JAVA_21)
