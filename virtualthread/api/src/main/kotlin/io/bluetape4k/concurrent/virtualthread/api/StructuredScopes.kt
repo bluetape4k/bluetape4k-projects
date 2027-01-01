@@ -82,7 +82,7 @@ interface StructuredSubtask<T> {
  *
  * ## 동작/계약
  * - [fork]로 추가한 작업들을 [join] 이후 [throwIfFailed]로 일괄 실패 검사할 수 있습니다.
- * - 타임아웃이 필요하면 [joinUntil]을 사용하세요. 데드라인 초과 시 `TimeoutException`이 발생합니다.
+ * - 타임아웃이 필요하면 [joinUntil]을 사용하세요. 기한 내에 결과가 결정되지 않으면 `TimeoutException`이 발생합니다.
  * - [close]는 리소스 정리 및 미완료 작업 취소를 수행할 수 있으므로 `use` 블록 사용을 권장합니다.
  *
  * **의도 명확 별칭**: [StructuredTaskScopeFailFast]를 사용하면 fail-fast 의도가 더 명확해집니다.
@@ -115,9 +115,10 @@ interface StructuredTaskScopeAll: AutoCloseable {
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
-     * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * 이미 결과가 결정되었거나 작업이 없으면 기한이 지났어도 [join]과 같이 처리합니다.
+     * 대기가 더 필요하고 기한이 지났으면 [java.util.concurrent.TimeoutException]이 발생합니다.
      * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
-     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
+     * 진입 시 미완료 상태에서 기한 만료로 거부되면 두 JDK 모두 다시 대기할 수 있습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAll
 
@@ -178,9 +179,10 @@ interface StructuredTaskScopeAny<T>: AutoCloseable {
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
-     * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * 이미 결과가 결정되었거나 작업이 없으면 기한이 지났어도 [join]과 같이 처리합니다.
+     * 대기가 더 필요하고 기한이 지났으면 [java.util.concurrent.TimeoutException]이 발생합니다.
      * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
-     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
+     * 진입 시 미완료 상태에서 기한 만료로 거부되면 두 JDK 모두 다시 대기할 수 있습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAny<T>
 
@@ -215,7 +217,7 @@ typealias StructuredTaskScopeFirstSuccess<T> = StructuredTaskScopeAny<T>
  * - [fork]로 추가한 모든 subtask가 완료될 때까지 대기합니다.
  * - subtask 하나가 실패해도 나머지 subtask는 계속 실행됩니다 (fail-fast 아님).
  * - [join] 이후에 [results], [successfulResults], [failedExceptions]를 호출해야 합니다.
- * - 타임아웃이 필요하면 [joinUntil]을 사용하세요. 데드라인 초과 시 `TimeoutException`이 발생합니다.
+ * - 타임아웃이 필요하면 [joinUntil]을 사용하세요. 기한 내에 결과가 결정되지 않으면 `TimeoutException`이 발생합니다.
  *
  * ```kotlin
  * // Result<T> 통합 조회
@@ -257,9 +259,10 @@ interface StructuredTaskScopeSupervised<T>: AutoCloseable {
 
     /**
      * 지정한 데드라인까지 subtask 완료를 대기합니다.
-     * 데드라인 초과 시 [java.util.concurrent.TimeoutException]이 발생합니다.
+     * 이미 결과가 결정되었거나 작업이 없으면 기한이 지났어도 [join]과 같이 처리합니다.
+     * 대기가 더 필요하고 기한이 지났으면 [java.util.concurrent.TimeoutException]이 발생합니다.
      * JDK 21은 대기 중 시간 초과 후 다시 대기할 수 있지만 JDK 25는 대기를 한 번만 허용합니다.
-     * JDK 25에서 진입 시 이미 지난 기한은 실제 대기를 시작하지 않습니다.
+     * 진입 시 미완료 상태에서 기한 만료로 거부되면 두 JDK 모두 다시 대기할 수 있습니다.
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeSupervised<T>
 

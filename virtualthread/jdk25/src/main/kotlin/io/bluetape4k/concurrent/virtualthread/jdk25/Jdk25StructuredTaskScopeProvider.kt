@@ -48,6 +48,10 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         /** provider 우선순위 값입니다. */
         const val PRIORITY = JAVA_VERSION
 
+        // 조기 종료된 scope에서는 취소된 형제 작업이 UNAVAILABLE로 남을 수 있다.
+        private fun StructuredTaskScope<*, *>.canJoinNow(tasks: Iterable<StructuredSubtask<*>>): Boolean =
+            isCancelled || tasks.all { it.state() != StructuredTaskScope.Subtask.State.UNAVAILABLE }
+
         /**
          * JDK25 scope 구현체들에서 공유하는 interrupt 기반 타임아웃 패턴입니다.
          *
@@ -60,14 +64,21 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
          * - [joinAction]은 [InterruptedException]을 catch하지 않고 전파해야 합니다.
          * - JDK25 `StructuredTaskScope`는 `joinUntil(Instant)` API가 없으므로 이 패턴으로 대체합니다.
          *
-         * @throws TimeoutException [deadline] 초과 시
+         * @throws TimeoutException 대기가 필요한 상태에서 [deadline] 초과 시
          */
         internal fun interruptJoinUntil(
             deadline: Instant,
             joinAction: () -> Unit,
+        ) = interruptJoinUntil(deadline, { false }, joinAction)
+
+        private inline fun interruptJoinUntil(
+            deadline: Instant,
+            isComplete: () -> Boolean,
+            joinAction: () -> Unit,
         ) {
             val remaining = Duration.between(Instant.now(), deadline)
             if (remaining.isNegative || remaining.isZero) {
+                if (isComplete()) return joinAction()
                 throw TimeoutException("Deadline already passed")
             }
             val ownerThread = Thread.currentThread()
@@ -229,7 +240,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeAll {
             try {
-                interruptJoinUntil(deadline) { delegate.join() }
+                interruptJoinUntil(deadline, isComplete = { delegate.canJoinNow(subtasks) }) { delegate.join() }
             } catch (e: TimeoutException) {
                 throw e
             } catch (e: InterruptedException) {
@@ -263,11 +274,13 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         private val delegate: StructuredTaskScope<T, T>,
     ): StructuredTaskScopeAny<T> {
         private var joinedResult: Result<T>? = null
+        private val subtasks = mutableListOf<Jdk25Subtask<*>>()
 
         @Suppress("UNCHECKED_CAST")
         override fun <V: T> fork(task: () -> V): StructuredSubtask<V> {
             log.trace { "Add sub task..." }
             val subtask = Jdk25Subtask(delegate.fork(Callable { task() }))
+            subtasks.add(subtask)
             return subtask as StructuredSubtask<V>
         }
 
@@ -277,7 +290,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         }
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeAny<T> {
-            interruptJoinUntil(deadline) {
+            interruptJoinUntil(deadline, isComplete = { delegate.canJoinNow(subtasks) }) {
                 joinedResult = joinResult()
             }
             return this
@@ -300,7 +313,11 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
             }
 
         override fun close() {
-            delegate.close()
+            try {
+                delegate.close()
+            } finally {
+                subtasks.clear()
+            }
         }
     }
 
@@ -354,7 +371,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         }
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeSupervised<T> {
-            interruptJoinUntil(deadline) { delegate.join() }
+            interruptJoinUntil(deadline, isComplete = { delegate.canJoinNow(subtasks) }) { delegate.join() }
             return this
         }
 

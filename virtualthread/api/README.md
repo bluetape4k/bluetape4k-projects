@@ -271,7 +271,9 @@ On JDK 21 both methods throw `IllegalStateException` if called before joining.
 On JDK 25, `throwIfFailed()` does not wait and can miss a pending failure or be denied access to a completed failure. Calling `result(mapper)` directly waits and caches success (including `null`) or task failure. Each read maps the failure independently. Owner interruption propagates immediately.
 
 JDK 21 allows another `join()` after a successful wait or a timeout during the wait.
-JDK 25 permits one wait. Another `join()` after completion or a timeout during the wait throws `IllegalStateException`. A deadline already expired on entry leaves the wait available.
+JDK 25 permits one wait. Another `join()` after completion or a timeout during the wait throws `IllegalStateException`.
 For portable code, wait once and read results inside the block after the wait returns normally. A closed scope rejects `fork` and `join`.
 
 Both SPI loaders read each supported provider’s priority once. A failed priority lookup excludes only that provider. Equal priorities retain discovery order. If none remain, the runtime uses `platform-fallback` and scope provider lookup throws `IllegalStateException`.
+
+When the deadline has already expired on entry, `joinUntil` behaves like `join` if the outcome is known or the scope is empty. This preserves task failures. If waiting is still necessary, it throws `TimeoutException` immediately and allows another wait.
