@@ -419,7 +419,7 @@ object StructuredTaskScopes: KLogging() {
     internal fun discoverStructuredTaskScopeProviders(
         iterator: Iterator<StructuredTaskScopeProvider>,
     ): List<StructuredTaskScopeProvider> {
-        val discovered = mutableListOf<StructuredTaskScopeProvider>()
+        val discovered = mutableListOf<Pair<StructuredTaskScopeProvider, Int>>()
 
         while (true) {
             val hasNext = runCatching {
@@ -439,15 +439,19 @@ object StructuredTaskScopes: KLogging() {
 
             runCatching {
                 if (provider.isSupported()) {
-                    discovered += provider
-                    log.debug { "Discovered StructuredTaskScopeProvider: ${provider.providerName} (priority: ${provider.priority})" }
+                    val priority = provider.priority
+                    discovered += provider to priority
+                    log.debug {
+                        "Discovered StructuredTaskScopeProvider: ${provider.providerName} (priority: $priority)"
+                    }
                 }
             }.onFailure { error ->
                 log.warn(error) { "Failed to check StructuredTaskScopeProvider: ${provider.javaClass.name}" }
             }
         }
 
-        return discovered.sortedByDescending { it.priority }
+        discovered.sortByDescending { it.second }
+        return discovered.map { it.first }
     }
 
     /**
@@ -463,8 +467,12 @@ object StructuredTaskScopes: KLogging() {
      *
      * @throws IllegalStateException 사용 가능한 provider가 없을 때 발생합니다.
      */
-    fun provider(): StructuredTaskScopeProvider {
-        return providers.firstOrNull()
+    fun provider(): StructuredTaskScopeProvider = selectStructuredTaskScopeProvider(providers)
+
+    internal fun selectStructuredTaskScopeProvider(
+        candidates: List<StructuredTaskScopeProvider>,
+    ): StructuredTaskScopeProvider {
+        return candidates.firstOrNull()
             ?: error("No StructuredTaskScopeProvider available for current runtime.")
     }
 

@@ -3,6 +3,7 @@ package io.bluetape4k.concurrent.virtualthread.api
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.assertions.shouldContain
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.assertions.shouldNotBeNull
@@ -117,6 +118,33 @@ class VirtualThreadsTest {
     private class FailingHasNextRuntimeIterator: Iterator<VirtualThreadRuntime> {
         override fun hasNext(): Boolean = throw ServiceConfigurationError("broken runtime index")
         override fun next(): VirtualThreadRuntime = throw NoSuchElementException()
+    }
+
+    @Test
+    fun `우선순위 조회 실패만 제외하고 같은 우선순위는 발견 순서를 유지한다`() {
+        var reads = 0
+        val valid = object: VirtualThreadRuntime by TestVirtualThreadRuntime("valid", 10) {
+            override val priority: Int
+                get() {
+                    reads++
+                    return 10
+                }
+        }
+        val broken = object: VirtualThreadRuntime by TestVirtualThreadRuntime("broken", 0) {
+            override val priority: Int get() = error("priority")
+        }
+        val peer = TestVirtualThreadRuntime("peer", 10)
+        val high = TestVirtualThreadRuntime("high", 20)
+
+        val found = VirtualThreads.discoverVirtualThreadRuntimes(
+            listOf(broken, valid, peer, high).iterator()
+        )
+
+        found shouldContentEqual listOf(high, valid, peer)
+        reads shouldBeEqualTo 1
+        val empty = VirtualThreads.discoverVirtualThreadRuntimes(listOf(broken).iterator())
+        empty.shouldBeEmpty()
+        VirtualThreads.selectVirtualThreadRuntime(empty).runtimeName shouldBeEqualTo "platform-fallback"
     }
 
     private class TestVirtualThreadRuntime(
