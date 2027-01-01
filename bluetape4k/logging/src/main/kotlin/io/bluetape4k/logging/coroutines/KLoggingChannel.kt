@@ -20,7 +20,6 @@ import kotlinx.coroutines.launch
 import org.slf4j.MDC
 import org.slf4j.event.Level
 import java.io.Serializable
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 /**
@@ -34,7 +33,7 @@ import kotlin.concurrent.thread
  * - `closeAndJoin()`은 테스트나 lifecycle 소유자가 collector 종료를 확정적으로 확인할 때 사용하는 suspend 종료 경로입니다.
  * - `drainAndClose()`는 새 전송을 막고 대기 중인 로그를 처리한 뒤 종료합니다.
  * - 사용자 지정 [CoroutineScope]의 소유권은 호출자에게 남아 있으므로 channel을 닫아도 주입된 scope는 취소하지 않습니다.
- * - 닫힌 뒤 전송된 이벤트는 버립니다.
+ * - 종료가 확인되면 메시지 생성을 생략합니다. 이미 평가를 시작한 메시지는 종료와 겹치면 버릴 수 있습니다.
  *
  * ```kotlin
  * class Service {
@@ -57,12 +56,14 @@ open class KLoggingChannel(
     private class PendingLog(val event: LogEvent, val mdc: Map<String, String>)
 
     private val queue = Channel<PendingLog>(DEFAULT_BUFFER_CAPACITY)
-    private val closed = AtomicBoolean(false)
+
+    @Volatile
+    private var closed = false
 
     /**
-     * 이 channel이 명시적으로 닫혔는지 여부입니다.
+     * 종료가 시작됐거나 수집자가 중단되어 더 이상 전송을 받지 않는지 나타냅니다.
      */
-    val isClosed: Boolean get() = closed.get()
+    val isClosed: Boolean get() = closed || !job.isActive
 
     internal val collectorActive: Boolean get() = job.isActive
 
@@ -124,7 +125,7 @@ open class KLoggingChannel(
      * 확정적 증거가 필요한 호출 지점에서 사용합니다.
      */
     suspend fun closeAndJoin() {
-        close()
+        cancelCollector()
         job.join()
     }
 
@@ -139,7 +140,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend fun drainAndClose() {
-        closed.set(true)
+        closed = true
         queue.close()
         job.join()
     }
@@ -150,8 +151,10 @@ open class KLoggingChannel(
      * 여러 번 호출해도 같은 결과를 유지합니다. 생성자로 전달된 사용자 지정 [CoroutineScope]는 호출자가
      * 소유하므로 이 메서드에서 취소하지 않습니다.
      */
-    override fun close() {
-        closed.set(true)
+    override fun close() = cancelCollector()
+
+    private fun cancelCollector() {
+        closed = true
         job.cancel()
         queue.cancel()
     }
@@ -164,7 +167,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend inline fun trace(error: Throwable? = null, msg: () -> Any?) {
-        if (log.isTraceEnabled) {
+        if (!isClosed && log.isTraceEnabled) {
             send(LogEvent(Level.TRACE, logMessageSafe(msg = msg), error))
         }
     }
@@ -177,7 +180,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend inline fun debug(error: Throwable? = null, msg: () -> Any?) {
-        if (log.isDebugEnabled) {
+        if (!isClosed && log.isDebugEnabled) {
             send(LogEvent(Level.DEBUG, logMessageSafe(msg = msg), error))
         }
     }
@@ -190,7 +193,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend inline fun info(error: Throwable? = null, msg: () -> Any?) {
-        if (log.isInfoEnabled) {
+        if (!isClosed && log.isInfoEnabled) {
             send(LogEvent(Level.INFO, logMessageSafe(msg = msg), error))
         }
     }
@@ -203,7 +206,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend inline fun warn(error: Throwable? = null, msg: () -> Any?) {
-        if (log.isWarnEnabled) {
+        if (!isClosed && log.isWarnEnabled) {
             send(LogEvent(Level.WARN, logMessageSafe(msg = msg), error))
         }
     }
@@ -216,7 +219,7 @@ open class KLoggingChannel(
      * ```
      */
     suspend inline fun error(error: Throwable? = null, msg: () -> Any?) {
-        if (log.isErrorEnabled) {
+        if (!isClosed && log.isErrorEnabled) {
             send(LogEvent(Level.ERROR, logMessageSafe(msg = msg), error))
         }
     }
