@@ -84,7 +84,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
                     timeoutTriggered.set(true)
                     ownerThread.interrupt()
                 },
-                remaining.toNanos(),
+                TimeUnit.NANOSECONDS.convert(remaining),
                 TimeUnit.NANOSECONDS
             )
             var preserveInterrupt = false
