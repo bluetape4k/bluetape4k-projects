@@ -284,7 +284,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         }
 
         override fun result(mapper: (Throwable) -> RuntimeException): T {
-            val result = joinedResult ?: joinResult()
+            val result = joinedResult ?: joinResult().also { joinedResult = it }
             return result.getOrElse { throwable ->
                 throw mapper(throwable.cause ?: throwable)
             }
