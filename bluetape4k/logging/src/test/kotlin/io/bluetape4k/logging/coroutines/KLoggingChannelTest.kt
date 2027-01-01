@@ -7,17 +7,24 @@ import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.junit5.awaitility.untilSuspending
 import io.bluetape4k.junit5.coroutines.runSuspendIO
 import io.bluetape4k.logging.withMdcSnapshot
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.slf4j.MDCContext
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.awaitility.kotlin.await
 import org.junit.jupiter.api.Test
@@ -194,6 +201,88 @@ class KLoggingChannelTest {
                 }
             }
             MDC.getCopyOfContextMap() shouldBeEqualTo mapOf("worker" to "original")
+        }
+    }
+
+    @Test
+    fun `수락한 로그를 모두 기록하고 반복 종료해도 외부 스코프는 유지한다`() = runTest {
+        val channel = ScopedChannel(this)
+        val appender = channel.attachCapturingAppender()
+        try {
+            repeat(10) { channel.info { "pending-$it" } }
+            channel.drainAndClose()
+            channel.drainAndClose()
+            channel.send(KLoggingChannel.LogEvent(Level.INFO, "late"))
+
+            appender.events.map { it.message } shouldBeEqualTo List(10) { "pending-$it" }
+            channel.isClosed.shouldBeTrue()
+            channel.collectorActive.shouldBeFalse()
+            isActive.shouldBeTrue()
+        } finally {
+            channel.closeAndJoin()
+            channel.detachCapturingAppender(appender)
+        }
+    }
+
+    @Test
+    fun `버퍼가 가득 찬 상태로 종료해도 먼저 대기 중인 전송까지 처리한다`() = runTest {
+        val channel = ScopedChannel(this)
+        val appender = channel.attachCapturingAppender()
+        try {
+            val sends = List(80) { id ->
+                launch(start = CoroutineStart.UNDISPATCHED) { channel.info { "event-$id" } }
+            }
+            sends.last().isCompleted.shouldBeFalse()
+            val drains = List(2) { launch(start = CoroutineStart.UNDISPATCHED) { channel.drainAndClose() } }
+            channel.send(KLoggingChannel.LogEvent(Level.INFO, "too late"))
+            sends.joinAll()
+            drains.joinAll()
+            appender.events.map { it.message } shouldBeEqualTo List(80) { "event-$it" }
+        } finally {
+            channel.closeAndJoin()
+            channel.detachCapturingAppender(appender)
+        }
+    }
+
+    @Test
+    fun `대기 시간 제한 뒤에도 수집은 계속되고 다시 종료를 기다릴 수 있다`() = runTest {
+        val scheduler = TestCoroutineScheduler()
+        val scope = CoroutineScope(StandardTestDispatcher(scheduler))
+        val channel = ScopedChannel(scope)
+        val appender = channel.attachCapturingAppender()
+        try {
+            channel.info { "pending" }
+            withTimeoutOrNull(10.milliseconds) { channel.drainAndClose() }.shouldBeNull()
+            channel.isClosed.shouldBeTrue()
+            channel.collectorActive.shouldBeTrue()
+            scheduler.runCurrent()
+            channel.drainAndClose()
+            appender.events.single().message shouldBeEqualTo "pending"
+            scope.isActive.shouldBeTrue()
+        } finally {
+            channel.close()
+            scheduler.runCurrent()
+            scope.cancel()
+            channel.detachCapturingAppender(appender)
+        }
+    }
+
+    @Test
+    fun `즉시 종료는 대기 중인 로그를 버리고 전송자를 깨운다`() = runTest {
+        val channel = ScopedChannel(this)
+        val appender = channel.attachCapturingAppender()
+        try {
+            val sender = launch(start = CoroutineStart.UNDISPATCHED) {
+                repeat(80) { channel.info { "pending-$it" } }
+            }
+            sender.isCompleted.shouldBeFalse()
+            channel.closeAndJoin()
+            sender.join()
+            sender.isCancelled.shouldBeFalse()
+            appender.events.shouldBeEmpty()
+        } finally {
+            channel.closeAndJoin()
+            channel.detachCapturingAppender(appender)
         }
     }
 

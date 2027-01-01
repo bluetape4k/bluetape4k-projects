@@ -8,7 +8,14 @@ A library that makes SLF4J logging in Kotlin easier and more efficient.
 
 ### Class Hierarchy Diagram
 
+`KLoggingChannel` extends `KLogging` and implements `AutoCloseable`. The public `LogEvent` record keeps its three fields. Only the internal queue pairs each event with its MDC snapshot.
+
+<details>
+<summary>Previous SharedFlow implementation</summary>
+
 ![Logging class structure for KLogging, KotlinLogging, MDC helpers, and async channel logging](../../docs/images/readme-diagrams/bluetape4k-logging-diagram-01.png)
+
+</details>
 
 ---
 
@@ -20,7 +27,14 @@ A library that makes SLF4J logging in Kotlin easier and more efficient.
 
 ### KLoggingChannel Async Logging Sequence
 
+The sender checks the log level, builds the message and queues it with the current MDC. The collector applies that snapshot for the SLF4J call and restores its own MDC afterwards.
+
+<details>
+<summary>Previous SharedFlow implementation</summary>
+
 ![KLoggingChannel async logging sequence with SharedFlow buffering and background collector emission](../../docs/images/readme-diagrams/bluetape4k-logging-sequence-01.png)
+
+</details>
 
 ## Features
 
@@ -240,7 +254,7 @@ Duplicate keys use the last non-null value. If string conversion fails, the orig
 ### 6. KLoggingChannel — Asynchronous Logging (Coroutines Channel)
 
 A channel-based logger for asynchronous log processing in coroutine environments. Uses
-`MutableSharedFlow` as a buffer to optimize logging throughput.
+`Channel` as a buffer to optimize logging throughput.
 
 #### Basic Usage
 
@@ -304,7 +318,7 @@ class AsyncService {
 
 **1. Buffering**
 
-- Buffers up to 64 log events using `MutableSharedFlow`
+- Buffers up to 64 log events using `Channel`
 - Suspends when the buffer is full (backpressure)
 
 **2. Asynchronous Processing**
@@ -317,6 +331,9 @@ class AsyncService {
 - Default channels share one JVM shutdown hook
 - `close()` cancels this channel's background collector
 - `closeAndJoin()` waits for collector cancellation in suspend shutdown or tests
+- `drainAndClose()` rejects new sends and processes buffered events and senders already waiting for space. Multiple callers can wait for the same collector.
+- Use `withTimeout` to bound the wait. Collection continues after a timeout. Calling `close()` or `closeAndJoin()`, or cancelling the supplied scope, can discard remaining events.
+- Each send captures the current MDC. Keep identifiers small and exclude secrets and personal data.
 - Custom `CoroutineScope` injection is supported, but the caller still owns that scope
 
 #### Real-World Example
@@ -428,7 +445,7 @@ suspend fun runProcessor() {
     try {
         processor.process()
     } finally {
-        processor.closeAndJoin()
+        processor.drainAndClose()
     }
 }
 ```
