@@ -265,3 +265,7 @@ class VirtualThreadsTest {
 ## Failure and lifecycle contract
 
 throwIfFailed invokes the handler once and rethrows the original task failure. A distinct handler failure is retained as a suppressed exception; rethrowing the original exception does not add self-suppression. JDK21 and JDK25 run the same contract tests.
+
+After forking, the owner should wait for `join()` or `joinUntil(deadline)` to return normally before calling `throwIfFailed()` or `result(mapper)`.
+On JDK 21 both methods throw `IllegalStateException` if called before joining.
+On JDK 25, `throwIfFailed()` does not wait and can miss a pending failure or be denied access to a completed failure. Calling `result(mapper)` directly waits and caches success (including `null`) or task failure. Each read maps the failure independently. Owner interruption propagates immediately.

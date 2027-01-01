@@ -119,6 +119,10 @@ interface StructuredTaskScopeAll: AutoCloseable {
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAll
 
     /**
+     * 작업을 등록한 소유자는 [join] 또는 [joinUntil]이 정상 반환한 뒤 호출하세요.
+     * JDK 21에서는 선행 대기 없이 호출하면 [IllegalStateException]이 발생합니다.
+     * JDK 25에서는 기다리지 않으므로 진행 중인 실패를 놓치거나 실패 원인 조회가 거부될 수 있습니다.
+     *
      * 실패한 subtask가 있으면 [handler]를 한 번 호출한 뒤 원래 예외를 전파합니다.
      * handler가 다른 예외를 던지면 원래 예외의 suppressed에 추가합니다.
      * 원래 예외 자체를 다시 던진 경우에는 self-suppression을 하지 않습니다.
@@ -172,7 +176,13 @@ interface StructuredTaskScopeAny<T>: AutoCloseable {
      */
     fun joinUntil(deadline: java.time.Instant): StructuredTaskScopeAny<T>
 
-    /** 첫 성공 결과를 반환하거나 실패 시 [mapper]로 예외를 변환해 던집니다. */
+    /**
+     * 첫 성공 결과를 반환하거나 실패 시 호출마다 [mapper]로 예외를 변환해 던집니다.
+     * 이식 가능한 코드는 소유자가 먼저 [join] 또는 [joinUntil]을 완료해야 합니다.
+     * 작업 등록 후 직접 호출하면 JDK 21은 [IllegalStateException]을 던집니다.
+     * JDK 25는 직접 대기해 성공(null 포함)이나 작업 실패를 저장하므로 반복 조회할 수 있습니다.
+     * 소유자 대기 중 발생한 [InterruptedException]은 매핑하거나 저장하지 않습니다.
+     */
     fun result(mapper: (Throwable) -> RuntimeException): T
 
     /** scope 자원을 정리합니다. */
