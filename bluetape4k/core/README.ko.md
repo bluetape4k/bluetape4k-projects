@@ -1006,6 +1006,13 @@ XXHasher.hash("test") == XXHasher.hash("test")  // true
 - 클래스/인터페이스: 생성 + 핵심 메서드 조합 종합 예제
 - 메서드: 단일 호출 + 반환값 주석
 
+## virtualFutureAll 취소와 제출 실패
+
+두 오버로드 모두 반환된 집계 Future를 취소하면 미완료 작업에 인터럽트를 요청합니다.
+제한 시간이 지나면 같은 방식으로 작업을 취소하며 `await()`는 `TimeoutException`을 원인으로 한 `ExecutionException`을 던집니다.
+작업 제출이 도중에 거부되면 이미 수락된 작업을 취소하고 원래 제출 예외를 전파합니다.
+호출자가 전달한 실행기는 계속 사용할 수 있습니다. 인터럽트를 무시하는 작업은 취소 요청 후에도 실행될 수 있습니다.
+
 ## 참고 자료
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)

@@ -1014,6 +1014,13 @@ XXHasher.hash("test") == XXHasher.hash("test")  // true
 - Classes/interfaces: a comprehensive example combining construction and key method calls
 - Methods: a single call with return value comment
 
+## Cancellation and submission failures in virtualFutureAll
+
+Cancelling the aggregate future requests interruption of unfinished tasks in both overloads.
+A timeout also requests interruption, and `await()` throws an `ExecutionException` caused by a `TimeoutException`.
+If submission fails partway through, previously accepted tasks receive a cancellation request and the original exception propagates.
+The caller retains ownership of the executor. Tasks that ignore interruptions may keep running.
+
 ## References
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)
