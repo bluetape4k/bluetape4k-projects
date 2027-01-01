@@ -1,6 +1,7 @@
 package io.bluetape4k.concurrent.virtualthread.api
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
@@ -18,13 +19,13 @@ abstract class ScopeLifecycleContractTest(
     private val provider: StructuredTaskScopeProvider,
     private val jdk21: Boolean,
 ) {
-    private class SingleWorker: ThreadFactory {
+    private class LastWorker: ThreadFactory {
         private lateinit var worker: Thread
 
         override fun newThread(task: Runnable): Thread =
             Thread.ofVirtual().unstarted(task).also { worker = it }
 
-        fun awaitCompletion() {
+        fun awaitLastCompletion() {
             worker.join(Duration.ofSeconds(5)).shouldBeTrue()
         }
     }
@@ -49,10 +50,10 @@ abstract class ScopeLifecycleContractTest(
 
     @Test
     fun `성공한 작업도 JDK 21에서는 join 후에 실패 검사를 허용한다`() {
-        val factory = SingleWorker()
+        val factory = LastWorker()
         provider.withAll(factory = factory) { scope ->
             val task = scope.fork { 42 }
-            factory.awaitCompletion()
+            factory.awaitLastCompletion()
             if (jdk21) {
                 assertFailsWith<IllegalStateException> { scope.throwIfFailed() }
             } else {
@@ -65,11 +66,11 @@ abstract class ScopeLifecycleContractTest(
 
     @Test
     fun `실패한 작업은 join 후 원본 예외를 전파한다`() {
-        val factory = SingleWorker()
+        val factory = LastWorker()
         val failure = IllegalArgumentException("작업 실패")
         provider.withAll(factory = factory) { scope ->
             scope.fork<Int> { throw failure }
-            factory.awaitCompletion()
+            factory.awaitLastCompletion()
             assertFailsWith<IllegalStateException> { scope.throwIfFailed() }
             assertFailsWith<IllegalArgumentException> {
                 scope.join().throwIfFailed()
@@ -165,6 +166,114 @@ abstract class ScopeLifecycleContractTest(
             }
             scope.join().throwIfFailed()
             task.get().shouldBeTrue()
+        }
+    }
+
+    @Test
+    fun `완료된 작업은 기한이 지나도 성공 결과를 반환한다`() {
+        val factory = LastWorker()
+        provider.withAll(factory = factory) { scope ->
+            val task = scope.fork { 42 }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.EPOCH).throwIfFailed()
+            task.get() shouldBeEqualTo 42
+        }
+        provider.withAny<Int>(factory = factory) { scope ->
+            scope.fork { 42 }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.now()).result { IllegalStateException(it) }
+        } shouldBeEqualTo 42
+        provider.withSupervised<Int, Unit>(factory = factory) { scope ->
+            scope.fork { 42 }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.EPOCH).successfulResults() shouldContentEqual listOf(42)
+        }
+    }
+
+    @Test
+    fun `완료된 실패는 기한이 지나도 시간 초과로 대체하지 않는다`() {
+        val factory = LastWorker()
+        val failure = IllegalArgumentException("작업 실패")
+        provider.withAll(factory = factory) { scope ->
+            scope.fork<Int> { throw failure }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.now())
+            assertFailsWith<IllegalArgumentException> { scope.throwIfFailed() } shouldBeSameInstanceAs failure
+        }
+        provider.withAny<Unit>(factory = factory) { scope ->
+            scope.fork<Unit> { throw failure }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.EPOCH)
+            val mapped = assertFailsWith<UnsupportedOperationException> {
+                scope.result { UnsupportedOperationException(it) }
+            }
+            mapped.cause shouldBeSameInstanceAs failure
+        }
+        provider.withSupervised<Int, Unit>(factory = factory) { scope ->
+            scope.fork { throw failure }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.EPOCH).failedExceptions().single() shouldBeSameInstanceAs failure
+        }
+    }
+
+    @Test
+    fun `빈 스코프는 기한이 지나도 대기 없이 join한다`() {
+        provider.withAll { it.joinUntil(Instant.EPOCH).throwIfFailed() }
+        provider.withAny<Unit> { it.joinUntil(Instant.EPOCH) }
+        provider.withSupervised<Int, Unit> { it.joinUntil(Instant.now()).results().shouldBeEmpty() }
+    }
+
+    @Test
+    fun `현재 시각이 기한이면 미완료 작업은 즉시 시간 초과되고 다시 대기할 수 있다`() {
+        val release = CountDownLatch(1)
+        provider.withAny<Int> { scope ->
+            scope.fork {
+                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
+                42
+            }
+            try {
+                assertFailsWith<TimeoutException> { scope.joinUntil(Instant.now()) }
+            } finally {
+                release.countDown()
+            }
+            scope.join().result { IllegalStateException(it) }
+        } shouldBeEqualTo 42
+    }
+
+    @Test
+    fun `첫 성공으로 다른 작업이 취소돼도 이미 결정된 결과를 반환한다`() {
+        val factory = LastWorker()
+        val started = CountDownLatch(1)
+        provider.withAny<Int>(factory = factory) { scope ->
+            scope.fork {
+                started.countDown()
+                CountDownLatch(1).await(10, TimeUnit.SECONDS)
+                error("취소되지 않음")
+            }
+            started.await(5, TimeUnit.SECONDS).shouldBeTrue()
+            scope.fork { 42 }
+            factory.awaitLastCompletion()
+            scope.joinUntil(Instant.EPOCH).result { IllegalStateException(it) }
+        } shouldBeEqualTo 42
+    }
+
+    @Test
+    fun `일부만 완료된 supervised는 기한이 지났으면 시간 초과를 반환한다`() {
+        val factory = LastWorker()
+        val release = CountDownLatch(1)
+        provider.withSupervised<Int, Unit>(factory = factory) { scope ->
+            scope.fork { 1 }
+            factory.awaitLastCompletion()
+            scope.fork {
+                release.await(10, TimeUnit.SECONDS).shouldBeTrue()
+                2
+            }
+            try {
+                assertFailsWith<TimeoutException> { scope.joinUntil(Instant.EPOCH) }
+            } finally {
+                release.countDown()
+            }
+            scope.join().successfulResults() shouldContentEqual listOf(1, 2)
         }
     }
 
