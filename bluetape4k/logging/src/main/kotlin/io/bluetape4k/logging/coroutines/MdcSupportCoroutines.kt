@@ -1,5 +1,6 @@
 package io.bluetape4k.logging.coroutines
 
+import io.bluetape4k.logging.toMdcValues
 import io.bluetape4k.logging.withLoggingContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.slf4j.MDCContext
@@ -83,15 +84,15 @@ suspend inline fun <T> withCoroutineLoggingContext(
             }
         }
     } else {
-        val keysToRemove = map.filterValues { it != null }.keys
+        val values = map.toMdcValues()
         try {
             withContext(MDCContext()) {
-                withLoggingContext(map, false) {
+                withLoggingContext(values, false) {
                     block(this)
                 }
             }
         } finally {
-            keysToRemove.forEach { MDC.remove(it) }
+            values.keys.forEach { MDC.remove(it) }
         }
     }
 }

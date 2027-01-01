@@ -66,7 +66,7 @@ inline fun <T> withLoggingContext(
  * 맵 형태 MDC 값을 적용한 범위 안에서 블록을 실행합니다.
  *
  * ## 동작/계약
- * - `null` 값 항목은 적용하지 않습니다.
+ * - `null` 값 항목은 적용하지 않습니다. 모든 값의 문자열 변환을 마친 뒤 MDC를 변경합니다.
  * - 블록 종료 시 각 키를 이전 값으로 복원하거나 제거합니다.
  * - 복원 콜백에서 발생한 예외는 `runCatching`으로 무시합니다.
  *
@@ -85,7 +85,7 @@ inline fun <T> withLoggingContext(
     restorePrevious: Boolean = true,
     block: () -> T,
 ): T {
-    val mdcMap = map.filter { it.value != null }
+    val mdcMap = map.toMdcValues()
     if (mdcMap.isEmpty()) {
         return block()
     }
@@ -100,13 +100,20 @@ inline fun <T> withLoggingContext(
 
     return try {
         mdcMap.forEach { (key, value) ->
-            MDC.put(key, value.toString())
+            MDC.put(key, value)
         }
         block()
     } finally {
         cleanupCallbacks.forEach { callback ->
             runCatching { callback() }
         }
+    }
+}
+
+@PublishedApi
+internal fun Map<String, Any?>.toMdcValues(): Map<String, String> = buildMap {
+    this@toMdcValues.forEach { (key, value) ->
+        if (value != null) put(key, value.toString())
     }
 }
 

@@ -129,4 +129,43 @@ class MdcSupportCoroutinesTest {
         MDC.get("traceId").shouldBeNull()
         MDC.get("spanId") shouldBeEqualTo "keep"
     }
+
+    @Test
+    fun `값 변환이 실패하면 복원 정책과 관계없이 기존 MDC를 유지한다`() = runTest {
+        val invalid = object {
+            override fun toString(): String = error("conversion")
+        }
+        val before = mapOf("traceId" to "outer", "spanId" to "keep")
+        MDC.setContextMap(before)
+        for (restore in listOf(true, false)) {
+            val inputs = listOf(
+                mapOf("new" to invalid, "spanId" to 2),
+                mapOf("traceId" to 1, "new" to invalid, "spanId" to 2),
+            )
+            for (values in inputs) {
+                val failure = assertFailsWith<IllegalStateException> {
+                    withCoroutineLoggingContext(values, restore) { error("unexpected block") }
+                }
+                failure.message shouldBeEqualTo "conversion"
+                MDC.getCopyOfContextMap() shouldBeEqualTo before
+            }
+        }
+    }
+
+    @Test
+    fun `블록 예외가 발생해도 적용한 키만 복원하거나 제거한다`() = runTest {
+        MDC.put("spanId", "keep")
+        for (restore in listOf(true, false)) {
+            MDC.put("traceId", "outer")
+            val failure = assertFailsWith<IllegalStateException> {
+                withCoroutineLoggingContext(mapOf("traceId" to 1), restore) {
+                    MDC.get("traceId") shouldBeEqualTo "1"
+                    error("block")
+                }
+            }
+            failure.message shouldBeEqualTo "block"
+            if (restore) MDC.get("traceId") shouldBeEqualTo "outer" else MDC.get("traceId").shouldBeNull()
+            MDC.get("spanId") shouldBeEqualTo "keep"
+        }
+    }
 }
