@@ -113,4 +113,20 @@ class MdcSupportCoroutinesTest {
         }
         MDC.get("traceId").shouldBeNullOrEmpty()
     }
+
+    @Test
+    fun `중복 키는 null을 무시하고 마지막 유효 값을 적용한다`() = runTest {
+        MDC.put("traceId", "outer")
+        MDC.put("spanId", "keep")
+        withCoroutineLoggingContext("traceId" to "first", "traceId" to "last", "traceId" to null, "spanId" to null) {
+            MDC.get("traceId") shouldBeEqualTo "last"
+            MDC.get("spanId") shouldBeEqualTo "keep"
+        }
+        MDC.get("traceId") shouldBeEqualTo "outer"
+        withCoroutineLoggingContext("traceId" to null, "traceId" to "inner", "spanId" to null, restorePrevious = false) {
+            MDC.get("traceId") shouldBeEqualTo "inner"
+        }
+        MDC.get("traceId").shouldBeNull()
+        MDC.get("spanId") shouldBeEqualTo "keep"
+    }
 }
