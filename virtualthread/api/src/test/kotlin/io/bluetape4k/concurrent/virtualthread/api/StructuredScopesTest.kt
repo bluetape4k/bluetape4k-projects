@@ -7,6 +7,7 @@ import io.bluetape4k.assertions.shouldBeGreaterThan
 import io.bluetape4k.assertions.shouldBeInstanceOf
 import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeTrue
+import io.bluetape4k.assertions.shouldContentEqual
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeBlank
 import io.bluetape4k.assertions.shouldNotBeNull
@@ -615,6 +616,33 @@ class StructuredScopesTest {
     private class FailingHasNextIterator: Iterator<StructuredTaskScopeProvider> {
         override fun hasNext(): Boolean = throw ServiceConfigurationError("broken provider index")
         override fun next(): StructuredTaskScopeProvider = throw NoSuchElementException()
+    }
+
+    @Test
+    fun `우선순위 조회 실패만 제외하고 같은 우선순위는 발견 순서를 유지한다`() {
+        var reads = 0
+        val valid = object: StructuredTaskScopeProvider by TestStructuredTaskScopeProvider("valid", 10) {
+            override val priority: Int
+                get() {
+                    reads++
+                    return 10
+                }
+        }
+        val broken = object: StructuredTaskScopeProvider by TestStructuredTaskScopeProvider("broken", 0) {
+            override val priority: Int get() = error("priority")
+        }
+        val peer = TestStructuredTaskScopeProvider("peer", 10)
+        val high = TestStructuredTaskScopeProvider("high", 20)
+
+        val found = StructuredTaskScopes.discoverStructuredTaskScopeProviders(
+            listOf(broken, valid, peer, high).iterator()
+        )
+
+        found shouldContentEqual listOf(high, valid, peer)
+        reads shouldBeEqualTo 1
+        val empty = StructuredTaskScopes.discoverStructuredTaskScopeProviders(listOf(broken).iterator())
+        empty.shouldBeEmpty()
+        assertFailsWith<IllegalStateException> { StructuredTaskScopes.selectStructuredTaskScopeProvider(empty) }
     }
 
     private class TestStructuredTaskScopeProvider(

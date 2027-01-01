@@ -273,3 +273,5 @@ On JDK 25, `throwIfFailed()` does not wait and can miss a pending failure or be 
 JDK 21 allows another `join()` after a successful wait or a timeout during the wait.
 JDK 25 permits one wait. Another `join()` after completion or a timeout during the wait throws `IllegalStateException`. A deadline already expired on entry leaves the wait available.
 For portable code, wait once and read results inside the block after the wait returns normally. A closed scope rejects `fork` and `join`.
+
+Both SPI loaders read each supported provider’s priority once. A failed priority lookup excludes only that provider. Equal priorities retain discovery order. If none remain, the runtime uses `platform-fallback` and scope provider lookup throws `IllegalStateException`.

@@ -33,7 +33,7 @@ object VirtualThreads: KLogging() {
     internal fun discoverVirtualThreadRuntimes(
         iterator: Iterator<VirtualThreadRuntime>,
     ): List<VirtualThreadRuntime> {
-        val discovered = mutableListOf<VirtualThreadRuntime>()
+        val discovered = mutableListOf<Pair<VirtualThreadRuntime, Int>>()
 
         while (true) {
             val hasNext = runCatching {
@@ -54,15 +54,19 @@ object VirtualThreads: KLogging() {
 
             runCatching {
                 if (provider.isSupported()) {
-                    discovered += provider
-                    log.debug { "Discovered VirtualThreadRuntime provider: ${provider.runtimeName} (priority: ${provider.priority})" }
+                    val priority = provider.priority
+                    discovered += provider to priority
+                    log.debug {
+                        "Discovered VirtualThreadRuntime provider: ${provider.runtimeName} (priority: $priority)"
+                    }
                 }
             }.onFailure { error ->
                 log.warn(error) { "Failed to check VirtualThreadRuntime provider: ${provider.javaClass.name}" }
             }
         }
 
-        return discovered.sortedByDescending { it.priority }
+        discovered.sortByDescending { it.second }
+        return discovered.map { it.first }
     }
 
     /**
@@ -77,7 +81,10 @@ object VirtualThreads: KLogging() {
      * // runtime.runtimeName.isNotBlank() == true
      * ```
      */
-    fun runtime(): VirtualThreadRuntime = providers.firstOrNull() ?: PlatformThreadRuntime
+    fun runtime(): VirtualThreadRuntime = selectVirtualThreadRuntime(providers)
+
+    internal fun selectVirtualThreadRuntime(candidates: List<VirtualThreadRuntime>): VirtualThreadRuntime =
+        candidates.firstOrNull() ?: PlatformThreadRuntime
 
     /**
      * 선택된 런타임 구현의 이름을 반환합니다.
