@@ -12,12 +12,9 @@ import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.StructuredTaskScope
 import java.util.concurrent.ThreadFactory
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Function
 
 /**
@@ -67,7 +64,6 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
          */
         internal fun interruptJoinUntil(
             deadline: Instant,
-            threadName: String,
             joinAction: () -> Unit,
         ) {
             val remaining = Duration.between(Instant.now(), deadline)
@@ -75,34 +71,21 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
                 throw TimeoutException("Deadline already passed")
             }
             val ownerThread = Thread.currentThread()
-            val scheduler = ScheduledThreadPoolExecutor(1) { r ->
-                Thread(r, threadName).apply { isDaemon = true }
-            }
-            val timeoutTriggered = AtomicBoolean(false)
-            val timeoutFuture = scheduler.schedule(
-                {
-                    timeoutTriggered.set(true)
-                    ownerThread.interrupt()
-                },
-                TimeUnit.NANOSECONDS.convert(remaining),
-                TimeUnit.NANOSECONDS
-            )
-            var preserveInterrupt = false
+            val timeout = JoinTimeout(ownerThread)
+            val future = timeout.schedule(remaining)
             try {
                 joinAction()
             } catch (e: InterruptedException) {
-                if (timeoutTriggered.get()) {
+                if (timeout.disarm()) {
                     throw TimeoutException("joinUntil deadline exceeded")
                 }
-                preserveInterrupt = true
                 ownerThread.interrupt()
                 throw e
             } finally {
-                timeoutFuture.cancel(false)
-                scheduler.shutdownNow()
-                if (timeoutTriggered.get() && !preserveInterrupt) {
+                if (timeout.disarm()) {
                     Thread.interrupted()
                 }
+                future.cancel(false)
             }
         }
     }
@@ -246,7 +229,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeAll {
             try {
-                interruptJoinUntil(deadline, "jdk25-scope-timeout") { delegate.join() }
+                interruptJoinUntil(deadline) { delegate.join() }
             } catch (e: TimeoutException) {
                 throw e
             } catch (e: InterruptedException) {
@@ -294,7 +277,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         }
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeAny<T> {
-            interruptJoinUntil(deadline, "jdk25-any-scope-timeout") {
+            interruptJoinUntil(deadline) {
                 joinedResult = joinResult()
             }
             return this
@@ -371,7 +354,7 @@ class Jdk25StructuredTaskScopeProvider: StructuredTaskScopeProvider {
         }
 
         override fun joinUntil(deadline: Instant): StructuredTaskScopeSupervised<T> {
-            interruptJoinUntil(deadline, "jdk25-supervised-timeout") { delegate.join() }
+            interruptJoinUntil(deadline) { delegate.join() }
             return this
         }
 

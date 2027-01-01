@@ -187,6 +187,7 @@ fun main() {
 - `withAny`는 `Joiner.anySuccessfulResultOrThrow()`로 첫 성공 결과를 반환하는 scope를 엽니다.
 - `withSupervised`는 `Joiner.awaitAll()`로 성공/실패 subtask 결과를 함께 보존합니다.
 - `joinUntil`은 이 모듈의 `interruptJoinUntil` bridge를 사용합니다. 여기서 사용하는 JDK 25 scope API에는 `joinUntil(Instant)`가 없기 때문입니다.
+- 호출 간에 데몬 타이머 스레드를 공유하며 완료된 호출의 예약은 즉시 제거합니다. 외부 인터럽트는 인터럽트 상태를 보존하고 `InterruptedException`으로 전파합니다.
 - `Instant.MAX`처럼 나노초 범위를 넘는 기한은 표현 가능한 최대 지연 시간으로 제한합니다.
 
 ## 테스트
