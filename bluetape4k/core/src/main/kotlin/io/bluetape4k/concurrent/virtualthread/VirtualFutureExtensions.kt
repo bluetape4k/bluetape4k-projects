@@ -9,6 +9,7 @@ import io.bluetape4k.javatimes.requirePositiveDuration
 import io.bluetape4k.utils.ShutdownQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Virtual Thread를 사용하는 Executor의 Singleton 인스턴스
@@ -82,7 +83,7 @@ fun <T> virtualFutureAll(
  * 여러 작업을 virtual thread에서 비동기로 실행하고 입력 순서대로 결과를 반환합니다.
  * 모든 작업이 [timeout] 안에 완료되지 않으면 집계 future는 [java.util.concurrent.TimeoutException]으로 실패합니다.
  *
- * 제한 시간이 초과되면 아직 완료되지 않은 모든 작업에 interrupt를 동반한 취소를 요청합니다.
+ * 집계 결과를 직접 취소하거나 제한 시간이 초과되면 미완료 작업에 인터럽트를 동반한 취소를 요청합니다.
  * 취소는 협력적으로 처리되므로 interruption을 무시하는 작업 코드는 집계 future가 완료된 뒤에도 계속 실행될 수 있습니다.
  * 제한 시간이 초과된 결과를 기다리면 [java.util.concurrent.TimeoutException]을 원인으로 하는
  * [java.util.concurrent.ExecutionException]이 발생합니다.
@@ -116,13 +117,13 @@ fun <T> virtualFutureAll(
     }
     val combined = futures.sequence(executor)
         .orTimeout(timeout.toNanos(), TimeUnit.NANOSECONDS)
-        .whenComplete { _, error ->
-            if (error != null) {
-                futures.forEach {
-                    it.cancel(true)
-                }
-            }
+
+    // 파생 단계를 반환하면 sequence가 등록한 취소 전파 경로가 끊긴다.
+    combined.whenComplete { _, error ->
+        if (error is TimeoutException) {
+            futures.forEach { it.cancel(true) }
         }
+    }
 
     return VirtualFuture(combined)
 }
