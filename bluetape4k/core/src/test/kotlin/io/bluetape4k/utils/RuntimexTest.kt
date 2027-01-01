@@ -191,6 +191,26 @@ class RuntimexTest {
         }
     }
 
+    @Test
+    fun `표준 출력과 오류가 동시에 기록돼도 각 행의 접두사와 내용이 보존된다`() {
+        val count = 10_000
+        val process = TestProcess("O\n".repeat(count).byteInputStream(), "E\n".repeat(count).byteInputStream())
+
+        val result = Runtimex.run(process)
+
+        result.exitCode shouldBeEqualTo 0
+        val lines = result.out.removeSuffix(System.lineSeparator()).lineSequence()
+        lines.groupingBy { it }.eachCount() shouldBeEqualTo mapOf("out>O" to count, "err>E" to count)
+    }
+
+    @Test
+    fun `한글과 빈 행 및 개행 없는 마지막 행을 보존한다`() {
+        val process = TestProcess("한글\r\n\n끝".byteInputStream())
+        val newline = System.lineSeparator()
+
+        Runtimex.run(process).out shouldBeEqualTo "out>한글${newline}out>${newline}out>끝$newline"
+    }
+
     private open class TestProcess(
         private val stdout: InputStream = InputStream.nullInputStream(),
         private val stderr: InputStream = InputStream.nullInputStream(),

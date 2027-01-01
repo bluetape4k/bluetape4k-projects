@@ -1013,6 +1013,10 @@ XXHasher.hash("test") == XXHasher.hash("test")  // true
 작업 제출이 도중에 거부되면 이미 수락된 작업을 취소하고 원래 제출 예외를 전파합니다.
 호출자가 전달한 실행기는 계속 사용할 수 있습니다. 인터럽트를 무시하는 작업은 취소 요청 후에도 실행될 수 있습니다.
 
+## 프로세스 출력 수집
+
+`Runtimex.run(process)`는 표준 출력과 오류를 동시에 읽습니다. 행마다 접두사(`out>` 또는 `err>`)와 시스템 개행을 붙이며 각 스트림 내부의 순서를 유지합니다. 읽기에 실패하면 양쪽 스트림을 닫고 원래 예외를 전달합니다. 대기 중 인터럽트가 발생하면 상태를 복구하고 `InterruptedException`을 던집니다. 프로세스 종료 책임은 호출자에게 있습니다.
+
 ## 참고 자료
 
 - [Kotlin Contracts](https://kotlinlang.org/docs/whatsnew13.html#contracts)

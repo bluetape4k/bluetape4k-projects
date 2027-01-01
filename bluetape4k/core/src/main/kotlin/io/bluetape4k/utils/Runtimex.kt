@@ -3,12 +3,13 @@ package io.bluetape4k.utils
 import io.bluetape4k.concurrent.virtualthread.virtualThread
 import io.bluetape4k.logging.KLogging
 import io.bluetape4k.logging.info
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.Serializable
 import java.net.URL
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
 
 /**
  * [Runtime]이 제공하는 다양한 정보를 조회할 수 있는 유틸리티 클래스
@@ -157,6 +158,8 @@ object Runtimex: KLogging() {
      * // result.out 에 "out>hello\n" 포함
      * ```
      *
+     * 표준 출력은 `out>`, 오류는 `err>`로 시작하며 각 행은 시스템 개행으로 끝납니다.
+     * 각 스트림 내부의 순서는 유지하지만 두 스트림 사이의 순서는 보장하지 않습니다.
      * 두 스트림을 동시에 끝까지 읽고 수집에 실패하면 원래 예외를 전달합니다.
      * 호출자가 대기를 중단해도 전달받은 프로세스를 강제로 종료하지 않습니다.
      *
@@ -165,16 +168,18 @@ object Runtimex: KLogging() {
      * @return [ProcessResult] (종료 코드 + 출력 문자열)
      */
     fun run(process: Process): ProcessResult {
-        val output = ByteArrayOutputStream()
+        val output = StringBuilder()
+        val lock = ReentrantLock()
+        val newline = System.lineSeparator()
         val completed = ArrayBlockingQueue<Result<Unit>>(2)
 
         fun capture(input: InputStream, prefix: String) = virtualThread {
             val result = runCatching {
                 input.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
-                        output.write(prefix.toByteArray())
-                        output.write(line.toByteArray())
-                        output.write(System.lineSeparator().toByteArray())
+                        lock.withLock {
+                            output.append(prefix).append(line).append(newline)
+                        }
                     }
                 }
             }
@@ -194,7 +199,7 @@ object Runtimex: KLogging() {
                     runCatching { stream.close() }.onFailure { failure.addSuppressed(it) }
                 }
             }.getOrThrow()
-            return ProcessResult(process.waitFor(), output.toString(Charsets.UTF_8))
+            return ProcessResult(process.waitFor(), output.toString())
         } catch (interrupted: InterruptedException) {
             Thread.currentThread().interrupt()
             throw interrupted
