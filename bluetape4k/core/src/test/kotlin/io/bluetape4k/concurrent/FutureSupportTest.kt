@@ -1,6 +1,9 @@
 package io.bluetape4k.concurrent
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.assertions.shouldHaveSize
 import io.bluetape4k.assertions.shouldNotBeEqualTo
@@ -60,6 +63,56 @@ class FutureSupportTest {
         val result2 = future2.asCompletableFuture()
         result1.join() shouldBeEqualTo "value1"
         result2.join() shouldBeEqualTo "value2"
+    }
+
+    @Test
+    fun `원본 get의 런타임 예외로 두 어댑터 모두 예외 완료된다`() {
+        val failure = IllegalStateException("failed get")
+        val source = object: FutureTask<Int>({ 1 }) {
+            override fun get(): Int = throw failure
+        }
+
+        for (result in listOf(source.asCompletableFuture(), source.asCompletionStage().toCompletableFuture())) {
+            val thrown = assertFailsWith<ExecutionException> { result.get(1.seconds) }
+            thrown.cause shouldBeSameInstanceAs failure
+        }
+    }
+
+    @Test
+    fun `실행 실패의 원인을 보존하고 원본 취소는 취소 상태로 전달한다`() {
+        val failure = IllegalArgumentException("failed task")
+        val failed = FutureTask<Int> { throw failure }
+        val result = failed.asCompletableFuture()
+        failed.run()
+        val thrown = assertFailsWith<ExecutionException> { result.get(1.seconds) }
+        thrown.cause shouldBeSameInstanceAs failure
+
+        val cancelled = FutureTask { 42 }
+        val stage = cancelled.asCompletionStage().toCompletableFuture()
+        cancelled.cancel(false).shouldBeTrue()
+        assertFailsWith<CancellationException> { stage.get(1.seconds) }
+        stage.isCancelled.shouldBeTrue()
+    }
+
+    @Test
+    fun `원본 get의 인터럽트를 대기 스레드에서 복원하고 원인을 전달한다`() {
+        val release = CountDownLatch(1)
+        val interruption = InterruptedException("interrupted get")
+        val source = object: FutureTask<Int>({ 1 }) {
+            override fun get(): Int {
+                release.await()
+                throw interruption
+            }
+        }
+        val result = source.asCompletableFuture()
+        val interrupted = CompletableFuture<Boolean>()
+        result.whenComplete { _, _ -> interrupted.complete(Thread.currentThread().isInterrupted) }
+        release.countDown()
+
+        val thrown = assertFailsWith<ExecutionException> { result.get(1.seconds) }
+        thrown.cause shouldBeSameInstanceAs interruption
+        interrupted.get(1.seconds).shouldBeTrue()
+        Thread.currentThread().isInterrupted.shouldBeFalse()
     }
 
     @EnabledForJreRange(min = JRE.JAVA_21)

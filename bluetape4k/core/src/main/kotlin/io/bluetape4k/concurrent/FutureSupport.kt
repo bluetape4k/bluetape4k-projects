@@ -60,6 +60,8 @@ private class FutureToCompletableFutureWrapper<T>(private val wrapped: Future<T>
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             completeExceptionally(e)
+        } catch (e: RuntimeException) {
+            completeExceptionally(e)
         }
     }
 
