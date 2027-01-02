@@ -840,6 +840,7 @@ now.subtract(1.monthPeriod())   // 1 month earlier
 now.startOfYear()       // start of year
 now.startOfMonth()      // start of month
 now.startOfWeek()       // start of week (Monday)
+now.startOf(java.time.temporal.ChronoUnit.WEEKS)  // Monday at the start of the day (UTC for Instant)
 now.startOfDay()        // midnight
 now.startOfHour()       // top of hour
 now.startOfMinute()     // start of minute

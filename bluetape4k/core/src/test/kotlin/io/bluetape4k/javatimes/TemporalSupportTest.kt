@@ -24,6 +24,45 @@ class TemporalSupportTest {
     companion object: KLogging()
 
     @Test
+    fun `주 시작 계산은 일본력 날짜의 기존 월요일 변환을 유지한다`() {
+        val date = JapaneseDate.from(LocalDate.of(2025, 1, 1))
+        date.startOf(ChronoUnit.WEEKS) shouldBeEqualTo JapaneseDate.from(LocalDate.of(2024, 12, 30))
+    }
+
+    @Test
+    fun `일요일의 자정 공백은 월요일 시작 시각에 영향을 주지 않는다`() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val sunday = LocalDate.of(2018, 11, 4).atTime(LocalTime.NOON).atZone(zone)
+        val monday = LocalDate.of(2018, 10, 29).atStartOfDay(zone)
+
+        sunday.startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday
+        sunday.startOfWeek() shouldBeEqualTo monday
+    }
+
+    @Test
+    fun `주 시작은 연도를 넘어도 월요일이며 지역 시각의 나노초까지 제거한다`() {
+        val input = LocalDateTime.of(2025, 1, 1, 10, 15, 30, 123)
+        val monday = LocalDate.of(2024, 12, 30)
+        val offset = ZoneOffset.ofHours(9)
+        val zone = ZoneId.of("Europe/Paris")
+
+        input.toLocalDate().startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday
+        input.startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday.atStartOfDay()
+        input.atOffset(offset).startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday.atStartOfDay().atOffset(offset)
+        input.atZone(zone).startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday.atStartOfDay(zone)
+        monday.atTime(LocalTime.NOON).startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday.atStartOfDay()
+    }
+
+    @Test
+    fun `Instant의 주 시작은 UTC 월요일 자정이다`() {
+        val sunday = Instant.parse("2025-01-05T23:59:59.999999999Z")
+        val monday = Instant.parse("2025-01-06T00:00:00Z")
+
+        sunday.startOf(ChronoUnit.WEEKS) shouldBeEqualTo Instant.parse("2024-12-30T00:00:00Z")
+        monday.startOf(ChronoUnit.WEEKS) shouldBeEqualTo monday
+    }
+
+    @Test
     fun `비 ISO 지역 일시는 전달한 시간대를 적용한다`() {
         val date = LocalDate.of(2024, 1, 1)
         val local = JapaneseDate.from(date).atTime(LocalTime.NOON)

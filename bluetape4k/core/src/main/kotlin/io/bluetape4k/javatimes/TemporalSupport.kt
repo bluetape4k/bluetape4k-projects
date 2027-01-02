@@ -307,7 +307,8 @@ fun <T: Temporal> T.asTemporal(zoneId: ZoneId = ZoneOffset.UTC): T = when (this)
 }
 
 /**
- * [Temporal] 을 [chronoUnit] 단위의 시작 시각으로 변환합니다.
+ * [Temporal]을 [chronoUnit] 단위의 시작 시각으로 변환합니다.
+ * [ChronoUnit.WEEKS]는 [startOfWeek]와 같이 월요일을 기준으로 하며 [Instant]는 UTC를 사용합니다.
  *
  * ```
  * val localDateTime = LocalDateTime.now()
@@ -317,7 +318,7 @@ fun <T: Temporal> T.asTemporal(zoneId: ZoneId = ZoneOffset.UTC): T = when (this)
 fun <T: Temporal> T.startOf(chronoUnit: ChronoUnit): T = when (chronoUnit) {
     ChronoUnit.YEARS   -> startOfYear()
     ChronoUnit.MONTHS  -> startOfMonth()
-    ChronoUnit.WEEKS   -> previousOrSame(DayOfWeek.MONDAY)
+    ChronoUnit.WEEKS   -> startOfWeek()
     ChronoUnit.DAYS    -> startOfDay()
     ChronoUnit.HOURS   -> startOfHour()
     ChronoUnit.MINUTES -> startOfMinute()
@@ -375,8 +376,12 @@ fun <T: Temporal> T.startOfWeek(): T = when (this) {
     is LocalDate      -> ((startOfDay() as LocalDate).minusDays((dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())) as T
     is LocalDateTime  -> ((startOfDay() as LocalDateTime).minusDays((dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())) as T
     is OffsetDateTime -> ((startOfDay() as OffsetDateTime).minusDays((dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())) as T
-    is ZonedDateTime  -> (startOfDay().minusDays((dayOfWeek.value - DayOfWeek.MONDAY.value).toLong())) as T
-    else              -> error("Not supported class [${this.javaClass}]")
+    is ZonedDateTime  -> (this as ZonedDateTime).startOfWeek() as T
+    else              -> if (isSupported(ChronoField.DAY_OF_WEEK)) {
+        previousOrSame(DayOfWeek.MONDAY)
+    } else {
+        error("Not supported class [${this.javaClass}]")
+    }
 }
 
 /**

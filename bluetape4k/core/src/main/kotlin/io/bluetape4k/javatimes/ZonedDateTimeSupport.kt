@@ -228,7 +228,7 @@ fun ZonedDateTime.endOfMonth(): ZonedDateTime = startOfMonth().plusMonths(1).min
  * @return 해당 주 월요일 자정 시각
  */
 fun ZonedDateTime.startOfWeek(): ZonedDateTime =
-    startOfDay().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(zone)
 
 /**
  * [ZonedDateTime]의 해당 주의 마지막 시각을 반환합니다. (예: 4월 10일 23:59:59.999999999)
