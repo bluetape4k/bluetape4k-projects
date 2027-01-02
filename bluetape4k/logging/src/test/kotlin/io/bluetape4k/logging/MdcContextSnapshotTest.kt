@@ -1,6 +1,7 @@
 package io.bluetape4k.logging
 
 import io.bluetape4k.assertions.assertFailsWith
+import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -57,7 +58,7 @@ class MdcContextSnapshotTest {
         MDC.setContextMap(mapOf("seed" to "worker", "stale" to "value"))
 
         withMdcContext(emptyMap()) {
-            MDC.getCopyOfContextMap().orEmpty() shouldBeEqualTo emptyMap<String, String>()
+            MDC.getCopyOfContextMap().orEmpty().shouldBeEmpty()
         }
 
         MDC.getCopyOfContextMap() shouldBeEqualTo mapOf("seed" to "worker", "stale" to "value")
@@ -79,5 +80,21 @@ class MdcContextSnapshotTest {
 
         failure.message shouldBeEqualTo "expected"
         MDC.getCopyOfContextMap() shouldBeEqualTo mapOf("scope" to "outer", "seed" to "worker")
+    }
+
+    @Test
+    fun `적용 중 MDC를 변경해도 입력 맵과 캡처한 복사본은 재사용할 수 있다`() {
+        val input = mutableMapOf("request" to "original")
+        MDC.setContextMap(input)
+        val snapshot = captureMdcContext()
+        MDC.clear()
+        for (context in listOf(input, snapshot)) {
+            withMdcContext(context) {
+                MDC.put("request", "worker")
+                MDC.put("new", "value")
+            }
+            context shouldBeEqualTo mapOf("request" to "original")
+            MDC.getCopyOfContextMap().orEmpty().shouldBeEmpty()
+        }
     }
 }
