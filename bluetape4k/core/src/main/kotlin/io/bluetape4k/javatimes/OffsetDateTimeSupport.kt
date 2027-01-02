@@ -1,16 +1,21 @@
 package io.bluetape4k.javatimes
 
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.OffsetTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
  * [OffsetDateTime]을 생성합니다.
  *
- * 기본값은 시스템 로컬 오프셋입니다. UTC 기준이 필요하면 ZoneOffset.UTC를 명시적으로 전달하세요.
+ * [offset]을 생략하면 대상 일시의 [SystemZoneId] 규칙을 적용합니다.
+ * 중복 시각에는 전환 전 오프셋을 사용하고 존재하지 않는 시각에는 [DateTimeException]을 던집니다.
+ * [offset]을 명시하면 시스템 시간대와 무관하게 해당 값을 사용합니다.
  *
  * ```kotlin
  * val offsetDateTime = offsetDateTimeOf(2021, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
@@ -24,7 +29,9 @@ fun offsetDateTimeOf(
     minuteOfHour: Int = 0,
     secondOfMinute: Int = 0,
     milliOfSecond: Int = 0,
-    offset: ZoneOffset = SystemOffset,
+    offset: ZoneOffset = localDateTimeOf(
+        year, monthOfYear, dayOfMonth, hourOfDay, minuteOfHour, secondOfMinute, milliOfSecond
+    ).validOffsetIn(SystemZoneId),
 ): OffsetDateTime =
     OffsetDateTime.of(
         year,
@@ -40,7 +47,9 @@ fun offsetDateTimeOf(
 /**
  * [OffsetDateTime]을 생성합니다.
  *
- * 기본값은 시스템 로컬 오프셋입니다. UTC 기준이 필요하면 ZoneOffset.UTC를 명시적으로 전달하세요.
+ * [offset]을 생략하면 대상 일시의 [SystemZoneId] 규칙을 적용합니다.
+ * 중복 시각에는 전환 전 오프셋을 사용하고 존재하지 않는 시각에는 [DateTimeException]을 던집니다.
+ * [offset]을 명시하면 시스템 시간대와 무관하게 해당 값을 사용합니다.
  *
  * ```kotlin
  * val localDate = LocalDate.of(2021, 1, 1)
@@ -56,9 +65,14 @@ fun offsetDateTimeOf(
 fun offsetDateTimeOf(
     localDate: LocalDate = LocalDate.ofEpochDay(0),
     localTime: LocalTime = LocalTime.ofSecondOfDay(0),
-    offset: ZoneOffset = SystemOffset,
+    offset: ZoneOffset = localDate.atTime(localTime).validOffsetIn(SystemZoneId),
 ): OffsetDateTime =
     OffsetDateTime.of(localDate, localTime, offset)
+
+@JvmSynthetic
+internal fun LocalDateTime.validOffsetIn(zone: ZoneId): ZoneOffset =
+    zone.rules.getValidOffsets(this).firstOrNull()
+        ?: throw DateTimeException("해당 시간대에 존재하지 않는 지역 일시입니다. dateTime=$this, zone=$zone")
 
 /**
  * [OffsetTime]을 생성합니다.

@@ -79,14 +79,8 @@ val SystemTimeZone: TimeZone = TimeZone.getDefault()
 val SystemZoneId: ZoneId = ZoneId.systemDefault()
 
 /**
- * 시스템 기본 ZoneOffset
- *
- * ## 동작/계약
- * - null 입력이 없으며 상수/프로퍼티 값을 제공합니다.
- * - 수신 객체 mutate 없이 값을 조회하거나 계산해 반환합니다.
- * - 시간/타임존 의존 값은 실행 환경(JVM 기본 설정)에 따라 달라질 수 있습니다.
- *
- * JVM 시작 시점의 시스템 타임존을 캐시합니다. 런타임에 TimeZone.setDefault()로 변경해도 이 값은 갱신되지 않습니다.
+ * 초기화 시점에 시스템 시간대의 표준 오프셋을 저장합니다. 서머타임은 반영하지 않습니다.
+ * 대상 일시의 시간대 규칙을 적용하려면 [offsetDateTimeOf]에서 오프셋을 생략합니다.
  *
  * ```kotlin
  * val value = SystemOffset

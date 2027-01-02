@@ -861,6 +861,8 @@ val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 
 비 ISO 달력에서도 `toEpochMillis(zoneId)`는 지역 일시에 지정한 시간대를 적용하고 시간대가 있는 일시의 원래 시점을 유지합니다.
 
+`offsetDateTimeOf`에서 오프셋을 생략하면 대상 일시의 시스템 시간대 규칙을 적용합니다. 중복 시각에는 전환 전 오프셋을 선택하고 존재하지 않는 시각에는 `DateTimeException`을 던집니다. 오프셋을 명시하면 그 값을 그대로 사용합니다. `SystemOffset`은 서머타임을 반영하지 않는 고정 표준 오프셋입니다.
+
 #### 현재 시각 생성
 
 ```kotlin

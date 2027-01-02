@@ -1,11 +1,15 @@
 package io.bluetape4k.javatimes
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldNotBeNull
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
+import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -14,6 +18,19 @@ import java.time.ZoneOffset
 class OffsetDateTimeSupportTest {
 
     companion object: KLogging()
+
+    @Test
+    fun `뉴욕의 중복 시각은 전환 전 오프셋을 사용하고 공백은 거부한다`() {
+        val zone = ZoneId.of("America/New_York")
+        val overlap = LocalDateTime.of(2026, 11, 1, 1, 30)
+        val gap = LocalDateTime.of(2026, 3, 8, 2, 30)
+
+        overlap.validOffsetIn(zone) shouldBeEqualTo ZoneOffset.ofHours(-4)
+        assertFailsWith<DateTimeException> { gap.validOffsetIn(zone) }
+        val explicit = ZoneOffset.ofHours(-5)
+        offsetDateTimeOf(2026, 3, 8, 2, 30, offset = explicit) shouldBeEqualTo gap.atOffset(explicit)
+        offsetDateTimeOf(gap.toLocalDate(), gap.toLocalTime(), explicit) shouldBeEqualTo gap.atOffset(explicit)
+    }
 
     @Test
     fun `offsetDateTimeOf로 OffsetDateTime 생성 - 전체 파라미터`() {
@@ -157,11 +174,19 @@ class OffsetDateTimeSupportTest {
     }
 
     @Test
-    fun `SystemOffset 사용하여 OffsetDateTime 생성`() {
-        val odt = offsetDateTimeOf(2021, 1, 1)
+    fun `두 팩토리의 기본 오프셋은 대상 날짜의 시스템 시간대 규칙을 따른다`() {
+        listOf(1, 7).forEach { month ->
+            val local = LocalDateTime.of(2026, month, 1, 12, 0)
+            val expected = local.atZone(SystemZoneId).toOffsetDateTime()
+            offsetDateTimeOf(2026, month, 1, 12) shouldBeEqualTo expected
+            offsetDateTimeOf(local.toLocalDate(), local.toLocalTime()) shouldBeEqualTo expected
+        }
+    }
 
-        odt.shouldNotBeNull()
-        // SystemOffset이 기본값으로 사용됨
-        odt.offset shouldBeEqualTo SystemOffset
+    @Test
+    fun `명시한 표준 오프셋은 서머타임과 무관하게 유지한다`() {
+        val date = LocalDate.of(2026, 7, 1)
+        offsetDateTimeOf(2026, 7, 1, offset = SystemOffset).offset shouldBeEqualTo SystemOffset
+        offsetDateTimeOf(date, LocalTime.NOON, SystemOffset).offset shouldBeEqualTo SystemOffset
     }
 }

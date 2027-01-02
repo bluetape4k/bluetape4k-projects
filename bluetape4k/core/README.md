@@ -868,6 +868,8 @@ val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 
 For non-ISO calendars, `toEpochMillis(zoneId)` applies the supplied zone to a local date-time and preserves the instant of a zoned date-time.
 
+When you omit the offset, `offsetDateTimeOf` uses the system zone rules for the requested date and time. It picks the pre-transition offset during an overlap and throws `DateTimeException` for a gap. Pass an explicit offset to bypass zone rules. `SystemOffset` remains the fixed standard offset.
+
 #### Current Time Constructors
 
 ```kotlin
