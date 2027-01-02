@@ -59,3 +59,8 @@ tasks.matching { it.name.endsWith("BenchmarkJar") }.configureEach {
     this as org.gradle.jvm.tasks.Jar
     exclude("META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.SF")
 }
+
+// 실패 검증용 클래스는 BenchmarkExecutionTest 내부의 JUnit Launcher로만 실행한다.
+tasks.test {
+    exclude("**/BenchmarkExecutionTest\$*Fixture.class")
+}

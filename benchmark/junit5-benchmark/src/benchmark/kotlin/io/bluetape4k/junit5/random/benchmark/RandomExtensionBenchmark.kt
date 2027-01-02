@@ -28,6 +28,10 @@ import org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 import org.openjdk.jmh.infra.Blackhole
 import java.util.concurrent.TimeUnit
 
+private const val FIXTURE_SEED = 42L
+private const val FIELD_INVOCATIONS = 2
+private const val LARGE_LIST_SIZE = 10
+
 @State(Scope.Thread)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -52,7 +56,8 @@ class RandomExtensionBenchmark {
     fun parameterList10(blackhole: Blackhole) = execute(List10ParameterFixture::class.java, blackhole)
 
     @Benchmark
-    fun perClassFieldRefresh(blackhole: Blackhole) = execute(PerClassFieldFixture::class.java, blackhole)
+    fun perClassFieldRefresh(blackhole: Blackhole) =
+        execute(PerClassFieldFixture::class.java, blackhole, FIELD_INVOCATIONS.toLong())
 
     @Benchmark
     fun perMethodLauncher(blackhole: Blackhole) = execute(PerMethodFixture::class.java, blackhole)
@@ -60,19 +65,40 @@ class RandomExtensionBenchmark {
     @Benchmark
     fun perClassLauncher(blackhole: Blackhole) = execute(PerClassFixture::class.java, blackhole)
 
-    private fun execute(testClass: Class<*>, blackhole: Blackhole) {
-        val listener = SummaryGeneratingListener()
-        val request: LauncherDiscoveryRequest = LauncherDiscoveryRequestBuilder.request()
-            .selectors(selectClass(testClass))
-            .build()
-        launcher.execute(request, listener)
-        val summary = listener.summary
-        check(summary.totalFailureCount == 0L) {
-            "benchmark fixture failed: ${testClass.name}, failures=${summary.totalFailureCount}"
-        }
-        blackhole.consume(summary.testsSucceededCount)
+    private fun execute(testClass: Class<*>, blackhole: Blackhole, expected: Long = 1L) {
+        blackhole.consume(launcher.executeFixture(testClass, expected))
         blackhole.consume(testClass.name.hashCode())
     }
+}
+
+/** 실제 호출 수가 시나리오와 일치해야 JMH가 해당 측정값을 사용한다. */
+fun Launcher.executeFixture(testClass: Class<*>, expected: Long = 1L): Long {
+    require(expected > 0) { "Expected a positive invocation count" }
+    val listener = SummaryGeneratingListener()
+    val request: LauncherDiscoveryRequest = LauncherDiscoveryRequestBuilder.request()
+        .selectors(selectClass(testClass))
+        .build()
+    execute(request, listener)
+    val summary = listener.summary
+    with(summary) {
+        val countsMatch = testsFoundCount == expected &&
+                testsStartedCount == expected &&
+                testsSucceededCount == expected
+        val completed = totalFailureCount == 0L &&
+                testsSkippedCount == 0L && testsAbortedCount == 0L &&
+                containersSkippedCount == 0L && containersAbortedCount == 0L
+        if (!countsMatch || !completed) {
+            throw IllegalStateException(
+                "Benchmark fixture ${testClass.name}: expected=$expected, found=$testsFoundCount, " +
+                        "started=$testsStartedCount, succeeded=$testsSucceededCount, skipped=$testsSkippedCount, " +
+                        "aborted=$testsAbortedCount, failed=$testsFailedCount, " +
+                        "containersFailed=$containersFailedCount, " +
+                        "containersSkipped=$containersSkippedCount, containersAborted=$containersAbortedCount",
+                failures.firstOrNull()?.exception,
+            )
+        }
+    }
+    return summary.testsSucceededCount
 }
 
 data class BenchmarkRecord(
@@ -81,7 +107,7 @@ data class BenchmarkRecord(
     val active: Boolean = false,
 )
 
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class StringParameterFixture {
     @Test
     fun parameter(@RandomValue value: String) {
@@ -89,7 +115,7 @@ class StringParameterFixture {
     }
 }
 
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class RecordParameterFixture {
     @Test
     fun parameter(@RandomValue value: BenchmarkRecord) {
@@ -97,7 +123,7 @@ class RecordParameterFixture {
     }
 }
 
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class List2ParameterFixture {
     @Test
     fun parameter(@RandomValue(type = BenchmarkRecord::class, size = 2) values: List<BenchmarkRecord>) {
@@ -105,20 +131,18 @@ class List2ParameterFixture {
     }
 }
 
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class List10ParameterFixture {
     @Test
-    fun parameter(@RandomValue(type = BenchmarkRecord::class, size = 10) values: List<BenchmarkRecord>) {
-        check(values.size == 10)
+    fun parameter(@RandomValue(type = BenchmarkRecord::class, size = LARGE_LIST_SIZE) values: List<BenchmarkRecord>) {
+        check(values.size == LARGE_LIST_SIZE)
     }
 }
-
-private const val FIELD_INVOCATIONS = 2
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Execution(ExecutionMode.SAME_THREAD)
 @ExtendWith(PerClassFieldFixture.VerifyRestoration::class)
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class PerClassFieldFixture {
     @field:RandomValue
     private lateinit var value: BenchmarkRecord
@@ -152,7 +176,7 @@ class PerClassFieldFixture {
 }
 
 @RandomizedTest
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class PerMethodFixture {
     @Test
     fun test() = Unit
@@ -160,7 +184,7 @@ class PerMethodFixture {
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @RandomizedTest
-@RandomSeed(42L)
+@RandomSeed(FIXTURE_SEED)
 class PerClassFixture {
     @Test
     fun test() = Unit
