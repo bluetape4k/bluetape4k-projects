@@ -8,7 +8,11 @@ allOpen {
 }
 
 sourceSets {
-    create("benchmark")
+    val benchmark = create("benchmark")
+    named("test") {
+        compileClasspath += benchmark.output
+        runtimeClasspath += benchmark.output
+    }
 }
 
 kotlin {
