@@ -219,6 +219,8 @@ withLoggingContext("userId" to userId) {
 
 Use `captureMdcContext` when a task is submitted and `withMdcContext` at the worker boundary. The snapshot is copied at capture time, an empty snapshot clears the worker MDC while the task runs, and the worker's complete previous map is restored after normal or exceptional completion. The API copies values without validation or redaction. Put only sanitized, non-secret identifiers in MDC; never put raw tokens, headers, or payloads there. Copying is proportional to the number of MDC entries, and queued tasks retain their copy until execution. Keep MDC to a small, low-cardinality identifier set.
 
+The snapshot wraps SLF4J’s private copy in a read-only view. On application, `MDC.setContextMap` copies the input. Recompile callers of the inline Map and vararg overloads of `withLoggingContext` to benefit from reduced allocations and use the matching Logging runtime.
+
 ```kotlin
 import io.bluetape4k.logging.captureMdcContext
 import io.bluetape4k.logging.withMdcContext

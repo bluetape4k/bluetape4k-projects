@@ -220,6 +220,8 @@ withLoggingContext("userId" to userId) {
 작업을 제출할 때 `captureMdcContext`를 호출하고 worker 경계에서
 `withMdcContext`를 사용합니다. MDC 복사본은 캡처 시점에 고정되며, 빈 MDC 복사본은 task 실행 중 worker MDC를 비웁니다. 정상 종료와 예외 종료 모두 worker가 실행 전에 가지고 있던 전체 map을 복원합니다. MDC 값은 이 API가 검증하거나 가리지 않으므로 정제된 비밀이 아닌 식별자만 사용하고, raw token, header, payload는 MDC에 넣지 마세요. 복사 비용은 MDC 항목 수에 비례하고 queued task는 실행될 때까지 복사본을 보유하므로, MDC를 작은 low-cardinality 식별자 집합으로 유지하세요.
 
+`captureMdcContext`는 SLF4J가 반환한 복사본을 읽기 전용으로 감쌉니다. 적용할 때는 `MDC.setContextMap`이 입력을 복사합니다. `withLoggingContext`의 Map·vararg 오버로드는 인라인 함수이므로 할당량 개선을 적용하려면 호출 코드를 다시 컴파일하고 런타임에도 같은 버전의 Logging을 사용하세요.
+
 ```kotlin
 import io.bluetape4k.logging.captureMdcContext
 import io.bluetape4k.logging.withMdcContext

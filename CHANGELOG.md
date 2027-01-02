@@ -55,6 +55,8 @@
 
 ### 변경
 
+- `bluetape4k-logging`에서 `withLoggingContext`의 Map·vararg 처리와 전체 MDC 캡처·적용 시 임시 객체 할당을 줄였다. 인라인 호출부는 다시 컴파일해야 개선이 반영된다. ([#2171](https://github.com/bluetape4k/bluetape4k-projects/issues/2171), [#2172](https://github.com/bluetape4k/bluetape4k-projects/issues/2172))
+
 - Redisson `putAllFlow`의 동시 쓰기를 호출당 64건으로 제한하고 개별 요청의 실패와 취소를 전달한다 (#2003).
 - 동기 `RedissonMemoizer`가 서로 다른 키를 병렬 평가하고 `clear()` 이전 계산의 재저장을 막는다 (#2415).
 

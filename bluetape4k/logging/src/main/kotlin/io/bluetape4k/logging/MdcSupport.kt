@@ -116,9 +116,6 @@ internal fun Map<String, Any?>.toMdcValues(): Map<String, String> = buildMap {
     }
 }
 
-private fun immutableMdcCopy(context: Map<String, String>): Map<String, String> =
-    Collections.unmodifiableMap(LinkedHashMap(context))
-
 /**
  * 현재 thread의 MDC 전체를 caller와 분리된 읽기 전용 MDC map으로 복사합니다.
  *
@@ -127,7 +124,7 @@ private fun immutableMdcCopy(context: Map<String, String>): Map<String, String> 
  * context는 작은 low-cardinality 식별자 집합으로 유지하세요.
  */
 fun captureMdcContext(): Map<String, String> =
-    MDC.getCopyOfContextMap()?.let(::immutableMdcCopy) ?: emptyMap()
+    MDC.getCopyOfContextMap()?.let { Collections.unmodifiableMap(it) } ?: emptyMap()
 
 private fun replaceMdcContext(context: Map<String, String>) {
     if (context.isEmpty()) {
@@ -140,7 +137,7 @@ private fun replaceMdcContext(context: Map<String, String>) {
 /**
  * 전체 MDC를 [context]로 대체한 범위에서 [block]을 실행합니다.
  *
- * 전달 map은 적용 전에 다시 복사합니다. 빈 map은 범위 안의 MDC를 clear하며, 정상 반환과
+ * 전달 map은 SLF4J의 `MDC.setContextMap`이 적용할 때 복사합니다. 빈 map은 범위 안의 MDC를 clear하며, 정상 반환과
  * 예외 모두 범위 진입 전 전체 MDC를 복원합니다. 빈 map을 no-op으로 처리하고 key별로
  * 병합하는 [withLoggingContext]와는 다른 전체 대체 계약입니다.
  *
@@ -148,9 +145,9 @@ private fun replaceMdcContext(context: Map<String, String>) {
  * @param block MDC가 대체된 상태에서 실행할 코드
  */
 fun <T> withMdcContext(context: Map<String, String>, block: () -> T): T =
-    withMdcSnapshot(immutableMdcCopy(context), block)
+    withMdcSnapshot(context, block)
 
-/** MDC에서 직접 복사해 외부에 노출하지 않은 스냅샷을 적용한다. */
+/** SLF4J가 입력을 복사하므로 적용 전 별도 복사본을 만들지 않는다. */
 internal inline fun <T> withMdcSnapshot(context: Map<String, String>, block: () -> T): T {
     val previous = MDC.getCopyOfContextMap().orEmpty()
     return try {
