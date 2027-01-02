@@ -787,6 +787,7 @@ import io.bluetape4k.javatimes.*
 val duration = 5.days() + 3.hours() + 30.minutes() + 45.seconds()
 // 밀리초/나노초 Duration
 val shortDuration = 100.millis() + 500.nanos()
+// 한 주는 24시간씩 7일이며 Duration 범위를 넘으면 ArithmeticException이 발생합니다.
 val weekDuration = 2.weeks()
 
 // Period 생성
