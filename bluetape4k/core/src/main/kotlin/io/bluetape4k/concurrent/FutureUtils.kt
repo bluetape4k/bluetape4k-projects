@@ -193,8 +193,32 @@ object FutureUtils {
         executor: Executor = ForkJoinExecutor,
         op: (R, V) -> R,
     ): CompletableFuture<R> {
-        return if (!iterator.hasNext()) completableFutureOf(initial)
-        else iterator.next().flatMap(executor) { fold(iterator, op(initial, it), executor, op) }
+        if (!iterator.hasNext()) return completableFutureOf(initial)
+
+        val result = CompletableFuture<R>()
+        val pending = AtomicInteger()
+        var next = iterator.next()
+        var accumulator = initial
+
+        fun advance() {
+            // 즉시 실행되는 콜백은 다음 반복만 요청한다. 비동기 완료 시에는 콜백이 반복을 재개한다.
+            if (pending.getAndIncrement() != 0) return
+            do {
+                next.thenAcceptAsync({ value ->
+                    if (result.isDone) return@thenAcceptAsync
+                    accumulator = op(accumulator, value)
+                    if (result.isDone) return@thenAcceptAsync
+                    if (iterator.hasNext()) next = iterator.next()
+                    else result.complete(accumulator)
+                }, executor).whenComplete { _, error ->
+                    if (error != null) result.completeExceptionally(error)
+                    else if (!result.isDone) advance()
+                }
+            } while (pending.decrementAndGet() != 0)
+        }
+
+        advance()
+        return result
     }
 
     /**
