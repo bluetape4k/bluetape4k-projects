@@ -43,7 +43,7 @@ inline fun <T> withLoggingContext(
  *
  * ## 동작/계약
  * - `null`을 무시하고 같은 키의 마지막 유효 값을 적용합니다.
- * - 실제 적용은 `Map` 오버로드에 위임됩니다.
+ * - 중복 키를 먼저 정리한 후 마지막 유효 값만 문자열로 변환합니다.
  *
  * ```kotlin
  * withLoggingContext("traceId" to "t-1", "userId" to 10L) {
@@ -59,8 +59,17 @@ inline fun <T> withLoggingContext(
     vararg pairs: Pair<String, Any?>,
     restorePrevious: Boolean = true,
     block: () -> T,
-): T =
-    withLoggingContext(pairs.filter { it.second != null }.toMap(), restorePrevious, block)
+): T = when (pairs.size) {
+    0 -> block()
+    1 -> withMdcValue(pairs[0].first, pairs[0].second, restorePrevious, block)
+    else -> {
+        val values = LinkedHashMap<String, Any>()
+        for ((key, value) in pairs) {
+            if (value != null) values[key] = value
+        }
+        withLoggingContext(values, restorePrevious, block)
+    }
+}
 
 /**
  * 맵 형태 MDC 값을 적용한 범위 안에서 블록을 실행합니다.
@@ -68,7 +77,7 @@ inline fun <T> withLoggingContext(
  * ## 동작/계약
  * - `null` 값 항목은 적용하지 않습니다. 모든 값의 문자열 변환을 마친 뒤 MDC를 변경합니다.
  * - 블록 종료 시 각 키를 이전 값으로 복원하거나 제거합니다.
- * - 복원 콜백에서 발생한 예외는 `runCatching`으로 무시합니다.
+ * - 한 키의 복원이 실패해도 나머지 키를 계속 정리합니다.
  *
  * ```kotlin
  * withLoggingContext(mapOf("traceId" to "t-1")) {
@@ -84,28 +93,18 @@ inline fun <T> withLoggingContext(
     map: Map<String, Any?>,
     restorePrevious: Boolean = true,
     block: () -> T,
-): T {
-    val mdcMap = map.toMdcValues()
-    if (mdcMap.isEmpty()) {
-        return block()
+): T = when (map.size) {
+    0 -> block()
+    1 -> {
+        val (key, value) = map.entries.first()
+        withMdcValue(key, value, restorePrevious, block)
     }
-    val cleanupCallbacks: List<() -> Unit> = mdcMap.keys.map { key ->
-        val prevValue = MDC.get(key)
-        if (prevValue != null && restorePrevious) {
-            { MDC.put(key, prevValue) }
-        } else {
-            { MDC.remove(key) }
-        }
-    }
-
-    return try {
-        mdcMap.forEach { (key, value) ->
-            MDC.put(key, value)
-        }
-        block()
-    } finally {
-        cleanupCallbacks.forEach { callback ->
-            runCatching { callback() }
+    else -> {
+        val entries = applyMdcValues(map, restorePrevious)
+        try {
+            block()
+        } finally {
+            restoreMdcValues(entries)
         }
     }
 }
