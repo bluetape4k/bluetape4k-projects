@@ -3,6 +3,7 @@
 package io.bluetape4k.concurrent
 
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
@@ -318,7 +319,8 @@ inline fun <V> CompletableFuture<V>.recover(
 
 
 /**
- * 예외가 발생하면 보상하는 함수를 통한 결과 값을 반환하도록 합니다.
+ * 원본이 실패하거나 취소되면 [action]으로 복구합니다.
+ * 복구 함수가 던진 예외와 실행기의 작업 거부도 반환 Future에 전달합니다.
  *
  * ```kotlin
  * val future: CompletableFuture<Int> = futureOf { throw RuntimeException("error") }
@@ -339,15 +341,20 @@ inline fun <V> CompletableFuture<V>.recoverWith(
 ): CompletableFuture<V> {
     val promise = CompletableFuture<V>()
 
-    onComplete(
-        executor,
-        successHandler = { result -> promise.complete(result) },
-        failureHandler = {
-            action(it).onComplete(
-                executor,
-                successHandler = { result -> promise.complete(result) },
-                failureHandler = { error -> promise.completeExceptionally(error) })
-        })
+    // 원본과 복구 결과의 실패는 직접 처리하고, 콜백 자체의 실패와 실행 거부도 전달한다.
+    val failStage: (Throwable) -> Unit = { error ->
+        promise.completeExceptionally(if (error is CompletionException) error.cause ?: error else error)
+    }
+    handleAsync<Unit>({ value, error ->
+        if (error == null) {
+            promise.complete(value)
+        } else {
+            action(error.cause ?: error).handleAsync<Unit>({ recovered, failure ->
+                if (failure == null) promise.complete(recovered)
+                else promise.completeExceptionally(failure.cause ?: failure)
+            }, executor).exceptionally(failStage)
+        }
+    }, executor).exceptionally(failStage)
 
     return promise
 }
