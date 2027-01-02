@@ -127,6 +127,8 @@ fun processData(data: String) {
 
 ### 3. Lambda 기반 Lazy Logging
 
+메시지 평가나 문자열 변환 중 발생한 `CancellationException`, `VirtualMachineError`, `ThreadDeath`, `LinkageError`는 `logMessageSafe`가 그대로 전파합니다. `InterruptedException`은 인터럽트 상태를 복원한 뒤 전파합니다. 변경된 인라인 코드를 적용하려면 호출 코드를 다시 컴파일하세요.
+
 로그 메시지가 복잡하거나 계산 비용이 높을 때 유용합니다.
 
 ```kotlin
