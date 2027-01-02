@@ -64,6 +64,10 @@ inline fun Logger.trace(cause: Throwable?, msg: () -> Any?) {
     }
 }
 
+/** 원인 예외가 없을 때는 `trace(marker, null)` 대신 `trace(marker) { ... }`를 사용합니다. */
+inline fun Logger.trace(marker: Marker, msg: () -> Any?) =
+    trace(marker = marker, cause = null, msg = msg)
+
 /**
  * [marker]에 대해 TRACE 레벨이 활성화된 경우에만 메시지를 평가합니다.
  * [marker]가 null이면 일반 로그 레벨을 확인합니다.
@@ -104,6 +108,10 @@ inline fun Logger.debug(cause: Throwable?, msg: () -> Any?) {
         debug(logMessageSafe(msg = msg), cause)
     }
 }
+
+/** 원인 예외가 없을 때는 `debug(marker, null)` 대신 `debug(marker) { ... }`를 사용합니다. */
+inline fun Logger.debug(marker: Marker, msg: () -> Any?) =
+    debug(marker = marker, cause = null, msg = msg)
 
 /**
  * [marker]에 대해 DEBUG 레벨이 활성화된 경우에만 메시지를 평가합니다.
@@ -146,6 +154,10 @@ inline fun Logger.info(cause: Throwable?, msg: () -> Any?) {
     }
 }
 
+/** 원인 예외가 없을 때는 `info(marker, null)` 대신 `info(marker) { ... }`를 사용합니다. */
+inline fun Logger.info(marker: Marker, msg: () -> Any?) =
+    info(marker = marker, cause = null, msg = msg)
+
 /**
  * [marker]에 대해 INFO 레벨이 활성화된 경우에만 메시지를 평가합니다.
  * [marker]가 null이면 일반 로그 레벨을 확인합니다.
@@ -187,6 +199,10 @@ inline fun Logger.warn(cause: Throwable?, msg: () -> Any?) {
     }
 }
 
+/** 원인 예외가 없을 때는 `warn(marker, null)` 대신 `warn(marker) { ... }`를 사용합니다. */
+inline fun Logger.warn(marker: Marker, msg: () -> Any?) =
+    warn(marker = marker, cause = null, msg = msg)
+
 /**
  * [marker]에 대해 WARN 레벨이 활성화된 경우에만 메시지를 평가하고 [WARN_ERROR_PREFIX]를 붙입니다.
  * [marker]가 null이면 일반 로그 레벨을 확인합니다.
@@ -227,6 +243,10 @@ inline fun Logger.error(cause: Throwable?, msg: () -> Any?) {
         error(WARN_ERROR_PREFIX + logMessageSafe(msg = msg), cause)
     }
 }
+
+/** 원인 예외가 없을 때는 `error(marker, null)` 대신 `error(marker) { ... }`를 사용합니다. */
+inline fun Logger.error(marker: Marker, msg: () -> Any?) =
+    error(marker = marker, cause = null, msg = msg)
 
 /**
  * [marker]에 대해 ERROR 레벨이 활성화된 경우에만 메시지를 평가하고 [WARN_ERROR_PREFIX]를 붙입니다.
