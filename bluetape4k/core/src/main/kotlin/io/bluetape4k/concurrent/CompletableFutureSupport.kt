@@ -98,7 +98,7 @@ inline fun <V> futureWithTimeout(timeout: kotlin.time.Duration, crossinline bloc
  * ```
  */
 inline fun <V> futureWithTimeout(timeout: java.time.Duration, crossinline block: () -> V): CompletableFuture<V> =
-    futureWithTimeout(timeout.toMillis(), block)
+    futureWithTimeout(TimeUnit.MILLISECONDS.convert(timeout), block)
 
 
 /**
@@ -571,7 +571,7 @@ fun <V> CompletableFuture<V>.join(duration: kotlin.time.Duration): V {
  */
 fun <V> CompletableFuture<V>.join(duration: java.time.Duration): V {
     return try {
-        get(duration.toNanos(), TimeUnit.NANOSECONDS)
+        get(TimeUnit.NANOSECONDS.convert(duration), TimeUnit.NANOSECONDS)
     } catch (e: ExecutionException) {
         throw e.cause ?: e
     }
@@ -621,7 +621,7 @@ fun <V> CompletableFuture<V>.join(duration: kotlin.time.Duration, defaultValue: 
 @Suppress("SwallowedException")
 fun <V> CompletableFuture<V>.join(duration: java.time.Duration, defaultValue: V): V =
     try {
-        get(duration.toNanos(), TimeUnit.NANOSECONDS) ?: defaultValue
+        get(TimeUnit.NANOSECONDS.convert(duration), TimeUnit.NANOSECONDS) ?: defaultValue
     } catch (_: TimeoutException) {
         defaultValue
     } catch (e: ExecutionException) {
@@ -677,7 +677,7 @@ fun <V> CompletableFuture<V>.joinOrNull(duration: kotlin.time.Duration): V? =
 @Suppress("SwallowedException")
 fun <V> CompletableFuture<V>.joinOrNull(duration: java.time.Duration): V? =
     try {
-        get(duration.toNanos(), TimeUnit.NANOSECONDS)
+        get(TimeUnit.NANOSECONDS.convert(duration), TimeUnit.NANOSECONDS)
     } catch (_: TimeoutException) {
         null
     }
@@ -713,7 +713,7 @@ fun <V> CompletableFuture<V>.get(duration: kotlin.time.Duration): V =
  * @throws [InterruptedException] 대기 중인 스레드가 interrupt된 경우
  */
 fun <V> CompletableFuture<V>.get(duration: java.time.Duration): V =
-    get(duration.toNanos(), TimeUnit.NANOSECONDS)
+    get(TimeUnit.NANOSECONDS.convert(duration), TimeUnit.NANOSECONDS)
 
 
 /**

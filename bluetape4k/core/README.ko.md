@@ -49,6 +49,8 @@ dependencies {
 
 `futureWithTimeout`은 가상 스레드에서 작업을 실행하며 최소 제한 시간은 10ms입니다. 시간이 지나면 반환된 Future가 `TimeoutException`으로 실패하고 작업에 인터럽트를 요청합니다. 인터럽트를 무시하면 실행이 계속될 수 있지만 늦게 반환한 값은 반영되지 않습니다.
 
+래치, 세마포어, 잠금, 큐, 실행기와 Future의 Java `Duration` 대기 함수는 나노초로 변환한 값이 `Long` 범위를 넘으면 해당 방향의 경곗값을 사용합니다. `futureWithTimeout`은 밀리초 단위로 같은 규칙을 적용한 뒤 최소 10ms를 보장합니다.
+
 `withLatch`는 작업이 성공하고 래치가 열려야 결과를 반환합니다. 작업이 실패하면 래치가 열리기 전에도 `ExecutionException`으로 원인을 전달합니다. Java와 Kotlin의 `Duration`은 작업 완료와 래치 개방을 합친 전체 대기에 적용됩니다. 시간 초과 시 이미 실행 중인 작업이 계속될 수 있습니다.
 
 `CompletableFuture`는 예외를 던지는 `get`/`join`, 기본값 반환, nullable 반환 형태를 제공합니다. timeout은 future를 취소하지 않습니다. Duration 기반 `get` 계열과 `joinOrNull(Duration)`은 작업 실패를 `ExecutionException`으로 전달하고 원래 예외를 `cause`로 보존합니다. `join(Duration)`과 기본값을 받는 `join` 확장 함수는 원인을 unwrap합니다. `joinOrNull(Duration)`은 대기 timeout만 `null`로 바꾸며, 업무 예외가 `TimeoutException`이어도 예외 완료라면 `ExecutionException`에 담겨 전파됩니다. `get(duration, defaultValue)`는 대기 timeout에만 기본값을 쓰지만, `join(duration, defaultValue)`는 완료 결과가 `null`인 경우에도 기본값을 사용합니다. nullable 형태는 실제 결과가 `null`인 경우와 대기 timeout을 모두 `null`로 반환하므로 결과만으로 둘을 구분할 수 없습니다.
