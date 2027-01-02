@@ -19,6 +19,8 @@ const val WARN_ERROR_PREFIX = "🔥"
  *
  * ## 동작/계약
  * - 메시지 평가나 문자열 변환 중 일반 예외가 발생하면 대체 문구와 예외 설명을 반환합니다.
+ * - 예외 설명 생성도 일반 예외로 실패하면 [fallbackMessage]만 반환합니다.
+ * - 예외 설명 생성을 포함한 모든 단계에서 다음 전파 규칙을 적용합니다.
  * - [CancellationException], [VirtualMachineError], [ThreadDeath], [LinkageError]는 그대로 전파합니다.
  * - [InterruptedException]은 현재 스레드의 인터럽트 상태를 복원한 뒤 전파합니다.
  * - `msg()`가 `null`을 반환하면 문자열 `"null"`을 반환합니다.
@@ -44,7 +46,12 @@ inline fun logMessageSafe(fallbackMessage: String = LOG_FALLBACK_MSG, msg: () ->
 @JvmSynthetic
 internal fun logMessageFallback(fallbackMessage: String, failure: Throwable): String {
     failure.rethrowIfNecessary()
-    return "$fallbackMessage: $failure"
+    return try {
+        "$fallbackMessage: $failure"
+    } catch (descriptionFailure: Throwable) {
+        descriptionFailure.rethrowIfNecessary()
+        fallbackMessage
+    }
 }
 
 @Suppress("DEPRECATION")

@@ -129,6 +129,8 @@ fun processData(data: String) {
 
 If a message lambda or its string conversion throws `CancellationException`, `VirtualMachineError`, `ThreadDeath` or `LinkageError`, `logMessageSafe` propagates the original failure. It restores the interrupt flag before rethrowing `InterruptedException`. Recompile callers to pick up the changed inline code.
 
+For ordinary failures, the result includes the fallback message and exception description. If describing the exception also fails, the fallback message alone is returned. The same propagation rules apply while formatting exceptions. A null result becomes `"null"`.
+
 Especially useful when log messages are complex or expensive to construct.
 
 ```kotlin

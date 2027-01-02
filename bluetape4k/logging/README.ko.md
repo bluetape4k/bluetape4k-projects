@@ -129,6 +129,8 @@ fun processData(data: String) {
 
 메시지 평가나 문자열 변환 중 발생한 `CancellationException`, `VirtualMachineError`, `ThreadDeath`, `LinkageError`는 `logMessageSafe`가 그대로 전파합니다. `InterruptedException`은 인터럽트 상태를 복원한 뒤 전파합니다. 변경된 인라인 코드를 적용하려면 호출 코드를 다시 컴파일하세요.
 
+일반 예외가 발생하면 대체 문구와 예외 설명을 반환합니다. 예외 설명을 만드는 중에도 같은 전파 규칙을 적용하고, 일반 예외로 설명을 만들 수 없으면 대체 문구만 반환합니다. 메시지 결과가 null이면 문자열 `"null"`을 반환합니다.
+
 로그 메시지가 복잡하거나 계산 비용이 높을 때 유용합니다.
 
 ```kotlin
