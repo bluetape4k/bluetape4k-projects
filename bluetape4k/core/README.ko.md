@@ -855,6 +855,8 @@ val maxTime = earlier max later  // 더 늦은 시각
 // Epoch 변환
 now.toEpochMillis()     // Epoch 밀리초
 now.toEpochDay()        // Epoch 일 수
+// UTC 기준으로 epoch 이전의 날짜도 내림으로 계산합니다.
+val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 ```
 
 #### 현재 시각 생성
