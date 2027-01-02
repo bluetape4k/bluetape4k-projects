@@ -98,4 +98,4 @@ fun Lock.tryLock(timeout: kotlin.time.Duration): Boolean =
     tryLock(timeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
 
 fun Lock.tryLock(timeout: java.time.Duration): Boolean =
-    tryLock(timeout.toNanos(), TimeUnit.NANOSECONDS)
+    tryLock(TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS)

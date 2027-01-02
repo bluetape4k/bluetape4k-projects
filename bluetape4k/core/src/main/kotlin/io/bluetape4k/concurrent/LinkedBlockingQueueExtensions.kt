@@ -8,7 +8,7 @@ fun <E: Any> LinkedBlockingQueue<E>.offer(item: E, timeout: kotlin.time.Duration
     offer(item, timeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
 
 fun <E: Any> LinkedBlockingQueue<E>.offer(item: E, timeout: java.time.Duration): Boolean =
-    offer(item, timeout.toNanos(), TimeUnit.NANOSECONDS)
+    offer(item, TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS)
 
 
 fun <E: Any> LinkedBlockingQueue<E>.poll(timeout: kotlin.time.Duration): E? =
@@ -16,4 +16,4 @@ fun <E: Any> LinkedBlockingQueue<E>.poll(timeout: kotlin.time.Duration): E? =
 
 
 fun <E: Any> LinkedBlockingQueue<E>.poll(timeout: java.time.Duration): E? =
-    poll(timeout.toNanos(), TimeUnit.NANOSECONDS)
+    poll(TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS)

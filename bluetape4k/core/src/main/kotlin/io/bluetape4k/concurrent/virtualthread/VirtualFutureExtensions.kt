@@ -115,7 +115,7 @@ fun <T> virtualFutureAll(
     if (tasks.isEmpty()) {
         return VirtualFuture(completableFutureOf(emptyList()))
     }
-    val timeoutNanos = timeout.toNanos()
+    val timeoutNanos = TimeUnit.NANOSECONDS.convert(timeout)
     val futures = submitAll(tasks, executor)
     val combined = futures.sequence(executor).orTimeout(timeoutNanos, TimeUnit.NANOSECONDS)
 

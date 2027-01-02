@@ -45,7 +45,7 @@ fun <T> ExecutorService.invokeAll(
 ): List<Future<T>> =
     invokeAll(
         tasks.map { task -> Callable { task() } },
-        timeout.toNanos(),
+        TimeUnit.NANOSECONDS.convert(timeout),
         TimeUnit.NANOSECONDS
     )
 
@@ -90,7 +90,7 @@ fun <T> ExecutorService.invokeAny(
     timeout: java.time.Duration,
 ): T = invokeAny(
     tasks.map { task -> Callable { task() } },
-    timeout.toNanos(),
+    TimeUnit.NANOSECONDS.convert(timeout),
     TimeUnit.NANOSECONDS
 )
 
@@ -111,4 +111,4 @@ fun ExecutorService.awaitTermination(timeout: kotlin.time.Duration) =
  * @return 제한 시간 안에 executor가 종료되면 `true`입니다.
  */
 fun ExecutorService.awaitTermination(timeout: java.time.Duration) =
-    awaitTermination(timeout.toNanos(), TimeUnit.NANOSECONDS)
+    awaitTermination(TimeUnit.NANOSECONDS.convert(timeout), TimeUnit.NANOSECONDS)

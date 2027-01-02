@@ -8,4 +8,4 @@ fun CountDownLatch.await(duration: kotlin.time.Duration): Boolean =
 
 
 fun CountDownLatch.await(duration: java.time.Duration): Boolean =
-    await(duration.toNanos(), TimeUnit.NANOSECONDS)
+    await(TimeUnit.NANOSECONDS.convert(duration), TimeUnit.NANOSECONDS)
