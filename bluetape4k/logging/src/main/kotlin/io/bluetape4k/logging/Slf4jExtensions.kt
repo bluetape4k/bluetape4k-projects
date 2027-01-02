@@ -65,14 +65,16 @@ inline fun Logger.trace(cause: Throwable?, msg: () -> Any?) {
 }
 
 /**
- * TRACE 레벨이 활성화된 경우 marker/예외/메시지를 함께 기록합니다.
+ * [marker]에 대해 TRACE 레벨이 활성화된 경우에만 메시지를 평가합니다.
+ * [marker]가 null이면 일반 로그 레벨을 확인합니다.
  *
  * ```kotlin
  * logger.trace(marker, exception) { "마커 포함 TRACE 로그" }
  * ```
  */
 inline fun Logger.trace(marker: Marker?, cause: Throwable?, msg: () -> Any?) {
-    if (isTraceEnabled) {
+    if (marker == null) return trace(cause, msg)
+    if (isTraceEnabled(marker)) {
         trace(marker, logMessageSafe(msg = msg), cause)
     }
 }
@@ -104,14 +106,16 @@ inline fun Logger.debug(cause: Throwable?, msg: () -> Any?) {
 }
 
 /**
- * DEBUG 레벨이 활성화된 경우 marker/예외/메시지를 함께 기록합니다.
+ * [marker]에 대해 DEBUG 레벨이 활성화된 경우에만 메시지를 평가합니다.
+ * [marker]가 null이면 일반 로그 레벨을 확인합니다.
  *
  * ```kotlin
  * logger.debug(marker, exception) { "마커 포함 DEBUG 로그" }
  * ```
  */
 inline fun Logger.debug(marker: Marker?, cause: Throwable?, msg: () -> Any?) {
-    if (isDebugEnabled) {
+    if (marker == null) return debug(cause, msg)
+    if (isDebugEnabled(marker)) {
         debug(marker, logMessageSafe(msg = msg), cause)
     }
 }
@@ -143,14 +147,16 @@ inline fun Logger.info(cause: Throwable?, msg: () -> Any?) {
 }
 
 /**
- * INFO 레벨이 활성화된 경우 marker/예외/메시지를 함께 기록합니다.
+ * [marker]에 대해 INFO 레벨이 활성화된 경우에만 메시지를 평가합니다.
+ * [marker]가 null이면 일반 로그 레벨을 확인합니다.
  *
  * ```kotlin
  * logger.info(marker, exception) { "마커 포함 INFO 로그" }
  * ```
  */
 inline fun Logger.info(marker: Marker?, cause: Throwable?, msg: () -> Any?) {
-    if (isInfoEnabled) {
+    if (marker == null) return info(cause, msg)
+    if (isInfoEnabled(marker)) {
         info(marker, logMessageSafe(msg = msg), cause)
     }
 }
@@ -182,14 +188,16 @@ inline fun Logger.warn(cause: Throwable?, msg: () -> Any?) {
 }
 
 /**
- * WARN 레벨이 활성화된 경우 marker/예외/[WARN_ERROR_PREFIX] 접두 메시지를 기록합니다.
+ * [marker]에 대해 WARN 레벨이 활성화된 경우에만 메시지를 평가하고 [WARN_ERROR_PREFIX]를 붙입니다.
+ * [marker]가 null이면 일반 로그 레벨을 확인합니다.
  *
  * ```kotlin
  * logger.warn(marker, exception) { "마커 포함 WARN 로그" }
  * ```
  */
 inline fun Logger.warn(marker: Marker?, cause: Throwable?, msg: () -> Any?) {
-    if (isWarnEnabled) {
+    if (marker == null) return warn(cause, msg)
+    if (isWarnEnabled(marker)) {
         warn(marker, WARN_ERROR_PREFIX + logMessageSafe(msg = msg), cause)
     }
 }
@@ -221,14 +229,16 @@ inline fun Logger.error(cause: Throwable?, msg: () -> Any?) {
 }
 
 /**
- * ERROR 레벨이 활성화된 경우 marker/예외/[WARN_ERROR_PREFIX] 접두 메시지를 기록합니다.
+ * [marker]에 대해 ERROR 레벨이 활성화된 경우에만 메시지를 평가하고 [WARN_ERROR_PREFIX]를 붙입니다.
+ * [marker]가 null이면 일반 로그 레벨을 확인합니다.
  *
  * ```kotlin
  * logger.error(marker, exception) { "마커 포함 ERROR 로그" }
  * ```
  */
 inline fun Logger.error(marker: Marker?, cause: Throwable?, msg: () -> Any?) {
-    if (isErrorEnabled) {
+    if (marker == null) return error(cause, msg)
+    if (isErrorEnabled(marker)) {
         error(marker, WARN_ERROR_PREFIX + logMessageSafe(msg = msg), cause)
     }
 }
