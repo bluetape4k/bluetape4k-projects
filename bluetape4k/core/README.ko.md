@@ -833,6 +833,7 @@ now.subtract(1.monthPeriod())  // 1달 전
 now.startOfYear()       // 연초
 now.startOfMonth()      // 월초
 now.startOfWeek()       // 주 시작 (월요일)
+now.startOf(java.time.temporal.ChronoUnit.WEEKS)  // 월요일 하루 시작 시각 (Instant는 UTC 기준)
 now.startOfDay()        // 당일 자정
 now.startOfHour()       // 정시
 now.startOfMinute()     // 분 시작

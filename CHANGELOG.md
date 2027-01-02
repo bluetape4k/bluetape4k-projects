@@ -87,6 +87,7 @@
 
 ### 버그 수정
 
+- Core의 `startOf(WEEKS)`가 월요일의 하루 시작을 반환하고 `Instant`는 UTC를 기준으로 계산한다. ([#2098](https://github.com/bluetape4k/bluetape4k-projects/issues/2098))
 - Core의 `offsetDateTimeOf`가 기본 오프셋에 대상 날짜의 서머타임을 반영한다. 중복 시각에는 전환 전 오프셋을 사용하며 존재하지 않는 시각은 거부한다. ([#2100](https://github.com/bluetape4k/bluetape4k-projects/issues/2100))
 - Core의 `toEpochMillis`가 비 ISO 달력의 시간대와 오프셋을 반영한다. ([#2099](https://github.com/bluetape4k/bluetape4k-projects/issues/2099))
 - Core의 `Instant.toEpochDay()`가 1970년 이전의 UTC 날짜와 `Instant.MIN`·`MAX`를 올바르게 계산한다. ([#2097](https://github.com/bluetape4k/bluetape4k-projects/issues/2097))
