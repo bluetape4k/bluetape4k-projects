@@ -184,4 +184,32 @@ class MdcSupportTest {
             MDC.get("spanId") shouldBeEqualTo "keep"
         }
     }
+
+    @Test
+    fun `블록에서 입력 맵을 바꿔도 처음 적용한 키만 정리한다`() {
+        for (restore in listOf(true, false)) {
+            for (size in 1..2) {
+                MDC.put("traceId", "outer")
+                val input = mutableMapOf("traceId" to "inner")
+                if (size == 2) input["spanId"] = "span"
+                withLoggingContext(input, restore) {
+                    input.clear()
+                    MDC.get("traceId") shouldBeEqualTo "inner"
+                }
+                if (restore) MDC.get("traceId") shouldBeEqualTo "outer" else MDC.get("traceId").shouldBeNull()
+                MDC.get("spanId").shouldBeNull()
+            }
+        }
+    }
+
+    @Test
+    fun `중복 키에서 덮어쓴 값은 문자열로 변환하지 않는다`() {
+        val unused = object {
+            override fun toString(): String = error("unused")
+        }
+        withLoggingContext("traceId" to unused, "traceId" to "last", "traceId" to null) {
+            MDC.get("traceId") shouldBeEqualTo "last"
+        }
+        MDC.get("traceId").shouldBeNull()
+    }
 }
