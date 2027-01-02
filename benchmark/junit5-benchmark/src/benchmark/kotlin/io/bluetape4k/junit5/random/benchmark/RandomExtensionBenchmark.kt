@@ -9,8 +9,16 @@ import kotlinx.benchmark.Mode
 import kotlinx.benchmark.OutputTimeUnit
 import kotlinx.benchmark.Scope
 import kotlinx.benchmark.State
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.api.extension.AfterEachCallback
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.ExtensionContext
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
 import org.junit.platform.launcher.Launcher
 import org.junit.platform.launcher.LauncherDiscoveryRequest
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
@@ -44,7 +52,7 @@ class RandomExtensionBenchmark {
     fun parameterList10(blackhole: Blackhole) = execute(List10ParameterFixture::class.java, blackhole)
 
     @Benchmark
-    fun perClassFieldRefresh(blackhole: Blackhole) = execute(PerClassParameterFixture::class.java, blackhole)
+    fun perClassFieldRefresh(blackhole: Blackhole) = execute(PerClassFieldFixture::class.java, blackhole)
 
     @Benchmark
     fun perMethodLauncher(blackhole: Blackhole) = execute(PerMethodFixture::class.java, blackhole)
@@ -105,13 +113,41 @@ class List10ParameterFixture {
     }
 }
 
+private const val FIELD_INVOCATIONS = 2
+
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@RandomizedTest
+@Execution(ExecutionMode.SAME_THREAD)
+@ExtendWith(PerClassFieldFixture.VerifyRestoration::class)
 @RandomSeed(42L)
-class PerClassParameterFixture {
-    @Test
-    fun parameter(@RandomValue value: BenchmarkRecord) {
-        check(value.name.isNotBlank() || value.age != 0 || value.active)
+class PerClassFieldFixture {
+    @field:RandomValue
+    private lateinit var value: BenchmarkRecord
+    private lateinit var initial: BenchmarkRecord
+    private var invocations = 0
+
+    @BeforeAll
+    fun captureInitialValue() {
+        initial = value
+    }
+
+    @RepeatedTest(FIELD_INVOCATIONS)
+    fun refresh() {
+        // 고정 seed에서는 값이 같을 수 있으므로 주입된 객체의 참조를 확인한다.
+        check(value !== initial) { "RandomValue field was not refreshed" }
+        invocations++
+    }
+
+    @AfterAll
+    fun verifyReuse() {
+        check(invocations == FIELD_INVOCATIONS) { "Expected $FIELD_INVOCATIONS calls on the same instance" }
+    }
+
+    // 먼저 등록된 확장의 afterEach는 RandomExtension의 복원이 끝난 뒤 실행된다.
+    class VerifyRestoration: AfterEachCallback {
+        override fun afterEach(context: ExtensionContext) {
+            val fixture = context.requiredTestInstance as PerClassFieldFixture
+            check(fixture.value === fixture.initial) { "RandomValue field was not restored" }
+        }
     }
 }
 
