@@ -4,10 +4,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.locks.Lock
+import kotlin.time.TimeSource
+import kotlin.time.toKotlinDuration
 
 
 /**
- * [CountDownLatch]를 이용하여 `operation`을 수행하고, 대기합니다.
+ * 작업이 성공하고 [CountDownLatch]가 열리면 결과를 반환합니다.
+ * 작업이 실패하면 래치가 열리기를 기다리지 않고 [java.util.concurrent.ExecutionException]을 던집니다.
  *
  * ```kotlin
  * val result = withLatch {
@@ -23,16 +26,17 @@ import java.util.concurrent.locks.Lock
  */
 inline fun <T> withLatch(count: Int = 1, crossinline operation: CountDownLatch.() -> T): T {
     val latch = CountDownLatch(count)
-    val result = futureOf { operation(latch) }
+    val result = futureOf { operation(latch) }.get()
     latch.await()
-    return result.get()
+    return result
 }
 
 /**
- * [CountDownLatch]를 이용하여 `operation`을 수행하고, 대기합니다.
+ * 작업이 성공하고 [CountDownLatch]가 열리면 결과를 반환합니다.
+ * 작업이 실패하면 래치가 열리기를 기다리지 않고 [java.util.concurrent.ExecutionException]을 던집니다.
  *
  * ```kotlin
- * val result = withLatch(5.seconds) {
+ * val result = withLatch(timeout = 5.seconds) {
  *    // do something
  *    countDown()
  *    42
@@ -41,7 +45,8 @@ inline fun <T> withLatch(count: Int = 1, crossinline operation: CountDownLatch.(
  * ```
  *
  * @param count 대기할 CountDownLatch의 count
- * @param timeout 대기 시간
+ * @param timeout 작업 완료와 래치 개방을 합친 전체 대기 시간
+ * @throws TimeoutException 제한 시간을 넘긴 경우. 이미 시작한 작업의 중단은 보장하지 않습니다.
  * @param operation [@kotlin.ExtensionFunctionType] Function1<CountDownLatch, T>
  * @return T
  */
@@ -51,21 +56,25 @@ inline fun <T> withLatch(
     crossinline operation: CountDownLatch.() -> T,
 ): T {
     val latch = CountDownLatch(count)
+    val start = TimeSource.Monotonic.markNow()
     val result = futureOf { operation(latch) }
-
-    return if (latch.await(timeout)) result.get()
-    else {
+    val value = try {
+        result.get(timeout - start.elapsedNow())
+    } catch (e: TimeoutException) {
         result.cancel(true)
-        throw TimeoutException("operation is timeout")
+        throw e
     }
+    if (!latch.await(timeout - start.elapsedNow())) throw TimeoutException("operation is timeout")
+    return value
 }
 
 
 /**
- * [CountDownLatch]를 이용하여 `operation`을 수행하고, 대기합니다.
+ * 작업이 성공하고 [CountDownLatch]가 열리면 결과를 반환합니다.
+ * 작업이 실패하면 래치가 열리기를 기다리지 않고 [java.util.concurrent.ExecutionException]을 던집니다.
  *
  * ```kotlin
- * val result = withLatch(5.seconds) {
+ * val result = withLatch(timeout = java.time.Duration.ofSeconds(5)) {
  *    // do something
  *    countDown()
  *    42
@@ -74,7 +83,8 @@ inline fun <T> withLatch(
  * ```
  *
  * @param count 대기할 CountDownLatch의 count
- * @param timeout 대기 시간
+ * @param timeout 작업 완료와 래치 개방을 합친 전체 대기 시간
+ * @throws TimeoutException 제한 시간을 넘긴 경우. 이미 시작한 작업의 중단은 보장하지 않습니다.
  * @param operation [@kotlin.ExtensionFunctionType] Function1<CountDownLatch, T>
  * @return T
  */
@@ -82,16 +92,7 @@ inline fun <T> withLatch(
     count: Int = 1,
     timeout: java.time.Duration,
     crossinline operation: CountDownLatch.() -> T,
-): T {
-    val latch = CountDownLatch(count)
-    val result = futureOf { operation(latch) }
-
-    return if (latch.await(timeout)) result.get()
-    else {
-        result.cancel(true)
-        throw TimeoutException("operation is timeout")
-    }
-}
+): T = withLatch(count, timeout.toKotlinDuration(), operation)
 
 fun Lock.tryLock(timeout: kotlin.time.Duration): Boolean =
     tryLock(timeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
