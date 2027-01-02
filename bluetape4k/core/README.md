@@ -879,7 +879,7 @@ val zonedDateTime = nowZonedDateTime()
 val utcInstant = nowInstantUtc()
 val utcDateTime = nowLocalDateTimeUtc()
 
-// Today (midnight)
+// Start of the local day, or the first valid time if midnight is skipped
 val todayInstant = todayInstant()
 val todayLocalDate = todayLocalDate()
 val todayLocalDateTime = todayLocalDateTime()
