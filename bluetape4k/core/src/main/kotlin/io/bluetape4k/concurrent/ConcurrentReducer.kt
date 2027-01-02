@@ -180,11 +180,18 @@ class ConcurrentReducer<T> internal constructor(
                 complete(job, error = NullPointerException("task result is null."))
             } else {
                 job.stage = future
-                future.whenComplete { result, error ->
-                    complete(job, result, error)
+                try {
+                    future.whenComplete { result, error ->
+                        complete(job, result, error)
 
-                    // whenComplete()는 현재 스레드에서 실행될 수 있으므로 coalesced pump를 executor에 위임한다.
-                    if (!closed.value) schedulePump()
+                        // whenComplete()는 현재 스레드에서 실행될 수 있으므로 coalesced pump를 executor에 위임한다.
+                        if (!closed.value) schedulePump()
+                    }
+                } catch (e: Throwable) {
+                    // 일부 CompletionStage 구현은 콜백 등록 자체를 거부할 수 있습니다.
+                    // 콜백이 이미 실행된 뒤 예외를 던지는 구현도 complete()의 상태 전이로 중복 해제를 막습니다.
+                    complete(job, error = e)
+                    log.warn(e) { "completion callback registration failed. job=$job" }
                 }
                 if (job.isCancellationRequested) {
                     cancelStage(job)
