@@ -872,7 +872,7 @@ val zonedDateTime = nowZonedDateTime()
 val utcInstant = nowInstantUtc()
 val utcDateTime = nowLocalDateTimeUtc()
 
-// 오늘 (자정)
+// 해당 시간대의 하루 시작. 자정이 없으면 첫 유효 시각을 사용합니다.
 val todayInstant = todayInstant()
 val todayLocalDate = todayLocalDate()
 val todayLocalDateTime = todayLocalDateTime()

@@ -3,15 +3,20 @@ package io.bluetape4k.javatimes
 import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
 import io.bluetape4k.assertions.shouldBeFalse
+import io.bluetape4k.assertions.shouldBeIn
 import io.bluetape4k.assertions.shouldBeLessThan
 import io.bluetape4k.assertions.shouldBeTrue
 import io.bluetape4k.logging.KLogging
 import org.junit.jupiter.api.Test
+import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
 import java.time.Month
 import java.time.Period
 import java.time.Year
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -20,6 +25,25 @@ import java.time.ZoneOffset
 class NumberExtensionsTest {
 
     companion object: KLogging()
+
+    @Test
+    fun `todayInstant는 지정한 시간대에서 오늘의 시작을 반환한다`() {
+        listOf(ZoneOffset.UTC, ZoneId.of("Asia/Seoul"), ZoneOffset.ofHours(-7)).forEach { zone ->
+            val before = LocalDate.now(zone)
+            val actual = todayInstant(zone)
+            val after = LocalDate.now(zone)
+            // 호출 중 날짜가 바뀌어도 두 날짜 중 하나의 시작이어야 한다.
+            actual shouldBeIn listOf(before, after).map { it.atStartOfDay(zone).toInstant() }
+        }
+    }
+
+    @Test
+    fun `자정이 없는 상파울루의 하루는 현지 시각 01시에 시작한다`() {
+        val zone = ZoneId.of("America/Sao_Paulo")
+        val clock = Clock.fixed(Instant.parse("2018-11-04T12:00:00Z"), zone)
+
+        clock.startOfToday() shouldBeEqualTo Instant.parse("2018-11-04T03:00:00Z")
+    }
 
     @Test
     fun `UTC now 함수들은 UTC 기준으로 동작한다`() {

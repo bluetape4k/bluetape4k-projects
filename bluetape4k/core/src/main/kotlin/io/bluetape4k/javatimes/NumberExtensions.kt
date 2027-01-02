@@ -133,15 +133,17 @@ fun nowZonedDateTime(zoneId: ZoneId = SystemZoneId): ZonedDateTime = ZonedDateTi
 fun nowZonedDateTimeUtc(): ZonedDateTime = nowZonedDateTime(ZoneOffset.UTC)
 
 /**
- * 오늘을 [Instant]로 반환합니다.
+ * [zonedId]에서 오늘이 시작하는 첫 유효 시각을 [Instant]로 반환합니다.
+ * 시간대 전환으로 자정이 없으면 공백이 끝나는 시각을 사용합니다.
  *
+ * ```kotlin
+ * val start = todayInstant(ZoneId.of("Asia/Seoul"))
  * ```
- * val today = todayInstant()  // 오늘
- * ```
- *
- * @return zoneId 시간대 (기본값: [SystemZoneId])
  */
-fun todayInstant(zonedId: ZoneId = SystemZoneId): Instant = nowInstant(zonedId).truncatedTo(ChronoUnit.DAYS)
+fun todayInstant(zonedId: ZoneId = SystemZoneId): Instant = Clock.system(zonedId).startOfToday()
+
+@JvmSynthetic
+internal fun Clock.startOfToday(): Instant = LocalDate.now(this).atStartOfDay(zone).toInstant()
 
 /**
  * 오늘을 UTC 기준의 [Instant]로 반환합니다.
