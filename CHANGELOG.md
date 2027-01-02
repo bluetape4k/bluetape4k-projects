@@ -87,6 +87,8 @@
 
 ### 버그 수정
 
+- Core의 `futureWithTimeout`이 시간 초과 시 실행 중인 작업에 인터럽트를 요청한다. 인터럽트를 무시하는 작업은 계속될 수 있다. ([#2085](https://github.com/bluetape4k/bluetape4k-projects/issues/2085))
+
 - `SuspendNearJCache`가 키 지정 일괄 조회에서 전면에 없는 키를 후면에서도 찾도록 했다 (#2407).
 - Hazelcast 동기·suspend Near Cache가 쓰기 실패 후 미저장 값을 반환하지 않도록 했다 (#2409).
 
