@@ -261,19 +261,17 @@ fun <T: Temporal> T.toEpochMillis(zoneId: ZoneId = ZoneOffset.UTC): Long = when 
 }
 
 /**
- * [Temporal] 을 Epoch 이후의 day 단위로 표현한 값 (기존 Date#time, Timestamp 와 같은 값을 나타낸다)
+ * 1970년 1월 1일을 0으로 하는 날짜 번호를 반환합니다.
+ * [Instant]는 UTC 날짜를 사용하고, 날짜가 있는 다른 타입은 해당 지역 날짜를 사용합니다.
+ * 나머지 [Temporal]은 [ChronoField.EPOCH_DAY]를 지원해야 합니다.
  *
- * [Instant], [LocalDate], [LocalDateTime], [OffsetDateTime], [ZonedDateTime]는 `toEpochDay()` 함수를 제공한다.
- * 나머지 [Temporal] 은 [ChronoField.EPOCH_DAY] 를 지원하는 경우에만 사용 가능하다.
- *
- * ```
- * val instant = Instant.now()
- * val epochMillis = instant.toEpochDay()
+ * ```kotlin
+ * val day = Instant.EPOCH.minusNanos(1).toEpochDay() // -1
  * ```
  */
 fun <T: Temporal> T.toEpochDay(): Long {
     return when (this) {
-        is Instant -> toEpochMilli() / MillisPerDay
+        is Instant        -> epochSecond.floorDiv(ChronoUnit.DAYS.duration.seconds)
         is LocalDate      -> toEpochDay()
         is LocalDateTime  -> toLocalDate().toEpochDay()
         is OffsetDateTime -> toLocalDate().toEpochDay()
@@ -285,7 +283,6 @@ fun <T: Temporal> T.toEpochDay(): Long {
                 error("Not supported class [${this.javaClass}]")
             }
     }
-    // return toEpochMillis() / (24 * 60 * 60 * 1000)
 }
 
 /**

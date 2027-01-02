@@ -862,6 +862,8 @@ val maxTime = earlier max later  // the later instant
 // Epoch conversion
 now.toEpochMillis()     // epoch milliseconds
 now.toEpochDay()        // epoch days
+// UTC dates before the epoch round down
+val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 ```
 
 #### Current Time Constructors

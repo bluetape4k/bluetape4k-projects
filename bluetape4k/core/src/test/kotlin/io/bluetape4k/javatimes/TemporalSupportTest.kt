@@ -23,6 +23,25 @@ class TemporalSupportTest {
     companion object: KLogging()
 
     @Test
+    fun `Instant의 UTC 날짜는 epoch 이전에도 내림으로 계산한다`() {
+        val previousDay = Instant.parse("1969-12-31T00:00:00Z")
+        previousDay.minusNanos(1).toEpochDay() shouldBeEqualTo -2L
+        previousDay.toEpochDay() shouldBeEqualTo -1L
+        previousDay.plusNanos(1).toEpochDay() shouldBeEqualTo -1L
+        Instant.ofEpochMilli(-1).toEpochDay() shouldBeEqualTo -1L
+        Instant.EPOCH.minusNanos(1).toEpochDay() shouldBeEqualTo -1L
+        Instant.EPOCH.toEpochDay() shouldBeEqualTo 0L
+        Instant.EPOCH.plusNanos(1).toEpochDay() shouldBeEqualTo 0L
+    }
+
+    @Test
+    fun `Instant 양 끝의 날짜도 밀리초 변환 없이 계산한다`() {
+        // Instant는 LocalDate보다 양쪽으로 1년씩 넓으며 양 끝의 연도는 모두 윤년이다.
+        Instant.MIN.toEpochDay() shouldBeEqualTo LocalDate.MIN.toEpochDay() - 366L
+        Instant.MAX.toEpochDay() shouldBeEqualTo LocalDate.MAX.toEpochDay() + 366L
+    }
+
+    @Test
     fun `get startOfYear from Temporal`() {
         nowInstant().startOfYear().toZonedDateTime().dayOfYear shouldBeEqualTo 1
         nowLocalDate().startOfYear().dayOfYear shouldBeEqualTo 1

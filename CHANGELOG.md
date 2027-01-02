@@ -87,6 +87,7 @@
 
 ### 버그 수정
 
+- Core의 `Instant.toEpochDay()`가 1970년 이전의 UTC 날짜와 `Instant.MIN`·`MAX`를 올바르게 계산한다. ([#2097](https://github.com/bluetape4k/bluetape4k-projects/issues/2097))
 - Core의 `todayInstant(zonedId)`가 지정한 시간대에서 오늘의 첫 유효 시각을 반환한다. ([#2096](https://github.com/bluetape4k/bluetape4k-projects/issues/2096))
 - Core의 동시성 대기 함수에서 Java `Duration` 변환 시 범위를 벗어난 값은 `Long` 경곗값으로 제한한다. ([#2091](https://github.com/bluetape4k/bluetape4k-projects/issues/2091))
 - Core의 `futureWithTimeout`이 시간 초과 시 실행 중인 작업에 인터럽트를 요청한다. 인터럽트를 무시하는 작업은 계속될 수 있다. ([#2085](https://github.com/bluetape4k/bluetape4k-projects/issues/2085))
