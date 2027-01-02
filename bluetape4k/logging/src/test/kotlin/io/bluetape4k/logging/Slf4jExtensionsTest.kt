@@ -21,7 +21,8 @@ class Slf4jExtensionsTest {
         val value = object {
             override fun toString(): String = throw cancellation
         }
-        assertFailsWith<CancellationException> { logMessageSafe { throw cancellation } } shouldBeSameInstanceAs cancellation
+        val actual = assertFailsWith<CancellationException> { logMessageSafe { throw cancellation } }
+        actual shouldBeSameInstanceAs cancellation
         assertFailsWith<CancellationException> { logMessageSafe { value } } shouldBeSameInstanceAs cancellation
     }
 
@@ -41,11 +42,10 @@ class Slf4jExtensionsTest {
     @Test
     fun `치명적 오류를 문자열로 바꾸지 않는다`() {
         val vmError = object: VirtualMachineError() {}
-        val death = ThreadDeath()
-        val linkage = LinkageError()
-        assertFailsWith<VirtualMachineError> { logMessageSafe { throw vmError } } shouldBeSameInstanceAs vmError
-        assertFailsWith<ThreadDeath> { logMessageSafe { throw death } } shouldBeSameInstanceAs death
-        assertFailsWith<LinkageError> { logMessageSafe { throw linkage } } shouldBeSameInstanceAs linkage
+        listOf(vmError, ThreadDeath(), LinkageError()).forEach { failure ->
+            val actual = assertFailsWith<Error> { logMessageSafe { throw failure } }
+            actual shouldBeSameInstanceAs failure
+        }
     }
 
     @Test
