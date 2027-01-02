@@ -859,6 +859,8 @@ now.toEpochDay()        // Epoch 일 수
 val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 ```
 
+비 ISO 달력에서도 `toEpochMillis(zoneId)`는 지역 일시에 지정한 시간대를 적용하고 시간대가 있는 일시의 원래 시점을 유지합니다.
+
 #### 현재 시각 생성
 
 ```kotlin

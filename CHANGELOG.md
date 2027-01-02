@@ -87,6 +87,7 @@
 
 ### 버그 수정
 
+- Core의 `toEpochMillis`가 비 ISO 달력의 시간대와 오프셋을 반영한다. ([#2099](https://github.com/bluetape4k/bluetape4k-projects/issues/2099))
 - Core의 `Instant.toEpochDay()`가 1970년 이전의 UTC 날짜와 `Instant.MIN`·`MAX`를 올바르게 계산한다. ([#2097](https://github.com/bluetape4k/bluetape4k-projects/issues/2097))
 - Core의 `todayInstant(zonedId)`가 지정한 시간대에서 오늘의 첫 유효 시각을 반환한다. ([#2096](https://github.com/bluetape4k/bluetape4k-projects/issues/2096))
 - Core의 동시성 대기 함수에서 Java `Duration` 변환 시 범위를 벗어난 값은 `Long` 경곗값으로 제한한다. ([#2091](https://github.com/bluetape4k/bluetape4k-projects/issues/2091))
