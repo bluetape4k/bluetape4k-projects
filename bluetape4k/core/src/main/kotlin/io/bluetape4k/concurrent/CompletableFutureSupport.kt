@@ -77,63 +77,53 @@ inline fun <V> failedCompletableFutureOf(cause: Throwable): CompletableFuture<V>
     CompletableFuture.failedFuture(cause)
 
 /**
- * 비동기 작업 수행에 timeout 을 적용합니다.
+ * 가상 스레드에서 [block]을 실행하고, [timeout]을 밀리초로 환산해 최소 10ms를 적용합니다.
+ * 시간 초과 시 반환된 Future는 [TimeoutException]으로 실패하고 작업에 인터럽트를 요청합니다.
+ * 인터럽트를 무시하는 작업은 계속 실행될 수 있지만 늦은 결과는 반영되지 않습니다.
  *
  * ```kotlin
- * val future:CompletableFuture<Unit> = futureWithTimeout(1.seconds) {
- *   // 1초 이내에 종료되지 않으면 실패로 간주하고, 작업을 중단합니다.
- *   // coroutines task()
- * }
+ * val result = futureWithTimeout(1.seconds) { 42 }.get()
  * ```
- *
- * @param V 결과값 수형
- * @param timeout 최대 수행 시간
- * @param block 수행할 코드 블럭
- * @return [block]의 실행 결과, [timeout] 시간 내에 종료되지 않으면 null 을 반환하는 [CompletableFuture] 인스턴스
  */
 inline fun <V> futureWithTimeout(timeout: kotlin.time.Duration, crossinline block: () -> V): CompletableFuture<V> =
     futureWithTimeout(timeout.inWholeMilliseconds, block)
 
 /**
- * 비동기 작업 수행에 timeout 을 적용합니다.
+ * 가상 스레드에서 [block]을 실행하고, [timeout]을 밀리초로 환산해 최소 10ms를 적용합니다.
+ * 시간 초과 시 반환된 Future는 [TimeoutException]으로 실패하고 작업에 인터럽트를 요청합니다.
+ * 인터럽트를 무시하는 작업은 계속 실행될 수 있지만 늦은 결과는 반영되지 않습니다.
  *
  * ```kotlin
- * val future:CompletableFuture<Unit> = futureWithTimeout(Duration.ofSeconds(1)) {
- *   // 1초 이내에 종료되지 않으면 실패로 간주하고, 작업을 중단합니다.
- *   // coroutines task()
- * }
+ * val result = futureWithTimeout(java.time.Duration.ofSeconds(1)) { 42 }.get()
  * ```
- *
- * @param V 결과값 수형
- * @param timeout 최대 수행 시간
- * @param block 수행할 코드 블럭
- * @return [block]의 실행 결과, [timeout] 시간 내에 종료되지 않으면 null 을 반환하는 [CompletableFuture] 인스턴스
  */
 inline fun <V> futureWithTimeout(timeout: java.time.Duration, crossinline block: () -> V): CompletableFuture<V> =
     futureWithTimeout(timeout.toMillis(), block)
 
 
 /**
- * 비동기 작업 수행에 timeout 을 적용합니다.
+ * 가상 스레드에서 [block]을 실행하고, [timeoutMillis]을 밀리초로 환산해 최소 10ms를 적용합니다.
+ * 시간 초과 시 반환된 Future는 [TimeoutException]으로 실패하고 작업에 인터럽트를 요청합니다.
+ * 인터럽트를 무시하는 작업은 계속 실행될 수 있지만 늦은 결과는 반영되지 않습니다.
  *
  * ```kotlin
- * val future:CompletableFuture<Unit> = futureWithTimeout(1000L) {
- *   // 1초 이내에 종료되지 않으면 실패로 간주하고, 작업을 중단합니다.
- *   // coroutines task()
- * }
+ * val result = futureWithTimeout(1000L) { 42 }.get()
  * ```
- *
- * @param V
- * @param timeoutMillis 최대 수행 시간 (밀리초)
- * @param block 수행할 코드 블럭
- * @return [block]의 실행 결과, [timeoutMillis] 시간 내에 종료되지 않으면 실패했음을 나타내는 [CompletableFuture] 인스턴스
  */
 inline fun <V> futureWithTimeout(
     timeoutMillis: Long = 1000L,
     crossinline block: () -> V,
-): CompletableFuture<V> =
-    futureOf(virtualThreadExecutor) { block() }
-        .orTimeout(timeoutMillis.coerceAtLeast(10L), TimeUnit.MILLISECONDS)
+): CompletableFuture<V> {
+    val result = CompletableFuture<V>()
+    // completeAsync가 작업 예외를 래핑하므로 블록이 직접 던진 TimeoutException과 구분된다.
+    result.completeAsync({ block() }) { command ->
+        val task = virtualThreadExecutor.submit(command)
+        result.whenComplete { _, error ->
+            if (error is TimeoutException) task.cancel(true)
+        }
+    }
+    return result.orTimeout(timeoutMillis.coerceAtLeast(10L), TimeUnit.MILLISECONDS)
+}
 
 
 /**

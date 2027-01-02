@@ -50,6 +50,8 @@ dependencies {
 
 ## CompletableFuture and Executor Timeouts
 
+`futureWithTimeout` runs the block on a virtual thread with a minimum timeout of 10 ms. On timeout the returned future fails with `TimeoutException` and requests interruption of the task. A task that ignores interruption may continue, but its late result cannot replace the failure.
+
 `withLatch` returns after the operation succeeds and the latch opens. A failed operation raises `ExecutionException` even if the latch remains closed. Both Java and Kotlin `Duration` overloads use one timeout for the entire wait. A running operation may continue after timeout.
 
 `CompletableFuture` offers throwing (`get` / `join`), fallback, and nullable timeout forms. A timeout does not cancel the future. The Duration-based `get` extensions and `joinOrNull(Duration)` preserve `ExecutionException` and its original cause; `join(Duration)` and the fallback `join` extension unwrap the cause. `joinOrNull(Duration)` converts only a wait timeout to `null`; if the task fails with `TimeoutException`, it is carried as the cause of `ExecutionException`. `get(duration, defaultValue)` uses its default only on timeout, while `join(duration, defaultValue)` also uses it when the completed result is `null`. The nullable forms return `null` both for a timed-out wait and for a future whose actual result is `null`.
