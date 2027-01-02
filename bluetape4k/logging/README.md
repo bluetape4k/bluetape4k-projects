@@ -145,6 +145,27 @@ log.debug("Heavy computation: " + expensiveCalculation())  // always executes
 log.debug { "Heavy computation: ${expensiveCalculation()}" }  // never executes!
 ```
 
+#### Markers and optional causes
+
+Kotlin can resolve `log.info(null) { ... }` and `log.debug(marker, null) { ... }` to Java members of SLF4J. In that case the message lambda never runs. Omit the cause when absent, or pass `cause = null` or a variable of type `Throwable?`.
+
+From TRACE through ERROR, each extension checks whether logging is enabled for the supplied marker. A null marker uses the ordinary level check. Recompile existing callers to pick up the updated inline functions.
+
+```kotlin
+import io.bluetape4k.logging.debug
+import io.bluetape4k.logging.info
+import org.slf4j.Logger
+import org.slf4j.Marker
+
+fun audit(log: Logger, marker: Marker, cause: Throwable?) {
+    log.info { "ready" }
+    log.info(cause = null) { "started" }
+    log.debug(marker) { "accepted" }
+    log.debug(marker = marker, cause = null) { "pending" }
+    log.debug(marker, cause) { "finished" }
+}
+```
+
 ### 4. MDC (Mapped Diagnostic Context)
 
 Include distributed tracing IDs, request IDs, user IDs, and more in every log entry.

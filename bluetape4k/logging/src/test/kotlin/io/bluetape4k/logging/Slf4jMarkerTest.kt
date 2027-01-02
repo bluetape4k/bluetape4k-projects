@@ -9,6 +9,7 @@ import ch.qos.logback.core.read.ListAppender
 import ch.qos.logback.core.spi.FilterReply
 import io.bluetape4k.assertions.shouldBeEmpty
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeNull
 import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldContentEqual
 import org.junit.jupiter.api.AfterEach
@@ -100,5 +101,58 @@ class Slf4jMarkerTest {
 
         logAll(null).single() shouldBeEqualTo Level.ERROR
         appender.list.single().level shouldBeEqualTo Level.ERROR
+    }
+
+    @Test
+    fun `위치 인자 null은 SLF4J 멤버가 선택되어 메시지 람다를 실행하지 않는다`() {
+        backend.level = Level.TRACE
+        var calls = 0
+        logger.info(null) { "literal".also { calls++ } }
+        logger.debug(marker, null) { "literal marker".also { calls++ } }
+
+        calls shouldBeEqualTo 0
+        appender.list.map { it.message } shouldContentEqual listOf(null, null)
+    }
+
+    @Test
+    fun `이름 있는 인자와 타입이 지정된 원인은 메시지 람다를 정확히 한 번 평가한다`() {
+        backend.level = Level.TRACE
+        val cause: Throwable? = null
+        var calls = 0
+        logger.info { "plain".also { calls++ } }
+        logger.info(cause = null) { "named".also { calls++ } }
+        logger.info(cause) { "typed".also { calls++ } }
+        logger.debug(marker = marker, cause = null) { "named marker".also { calls++ } }
+        logger.debug(marker, cause) { "typed marker".also { calls++ } }
+        logger.debug(marker = marker) { "marker only".also { calls++ } }
+
+        calls shouldBeEqualTo 6
+        appender.list.map { it.message } shouldContentEqual listOf(
+            "plain", "named", "typed", "named marker", "typed marker", "marker only",
+        )
+        appender.list.forEach { it.throwableProxy.shouldBeNull() }
+        appender.list.takeLast(3).forEach { it.markerList.single() shouldBeSameInstanceAs marker }
+    }
+
+    @Test
+    fun `원인 없는 Marker 오버로드도 다섯 레벨 모두 필터를 적용한다`() {
+        backend.level = Level.OFF
+        filterMarkers(FilterReply.ACCEPT)
+        val ignored = MarkerFactory.getDetachedMarker("ignored")
+        var calls = 0
+        for (tag in listOf(marker, ignored)) {
+            logger.trace(tag) { "trace".also { calls++ } }
+            logger.debug(tag) { "debug".also { calls++ } }
+            logger.info(tag) { "info".also { calls++ } }
+            logger.warn(tag) { "warn".also { calls++ } }
+            logger.error(tag) { "error".also { calls++ } }
+        }
+
+        calls shouldBeEqualTo 5
+        appender.list.map { it.level } shouldContentEqual levels
+        appender.list.forEach {
+            it.markerList.single() shouldBeSameInstanceAs marker
+            it.throwableProxy.shouldBeNull()
+        }
     }
 }

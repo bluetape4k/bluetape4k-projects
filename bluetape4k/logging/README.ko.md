@@ -145,6 +145,27 @@ log.debug("Heavy computation: " + expensiveCalculation())  // 항상 실행됨
 log.debug { "Heavy computation: ${expensiveCalculation()}" }  // 실행되지 않음!
 ```
 
+#### Marker와 원인 예외
+
+`log.info(null) { ... }`과 `log.debug(marker, null) { ... }`은 SLF4J의 Java 멤버 함수를 호출할 수 있습니다. 이 경우 람다가 메시지로 평가되지 않습니다. 원인이 없으면 인자를 생략하고, 명시해야 한다면 `cause = null` 또는 `Throwable?` 타입의 변수를 사용하세요.
+
+TRACE부터 ERROR까지 Marker가 있으면 해당 Marker의 활성화 조건을 확인합니다. Marker가 null이면 일반 레벨 설정을 따릅니다. 기존 호출부에 인라인된 코드에 변경을 반영하려면 다시 컴파일하세요.
+
+```kotlin
+import io.bluetape4k.logging.debug
+import io.bluetape4k.logging.info
+import org.slf4j.Logger
+import org.slf4j.Marker
+
+fun audit(log: Logger, marker: Marker, cause: Throwable?) {
+    log.info { "ready" }
+    log.info(cause = null) { "started" }
+    log.debug(marker) { "accepted" }
+    log.debug(marker = marker, cause = null) { "pending" }
+    log.debug(marker, cause) { "finished" }
+}
+```
+
 ### 4. MDC (Mapped Diagnostic Context) 사용하기
 
 분산 추적, 요청 ID, 사용자 ID 등을 로그에 포함시킬 수 있습니다.
