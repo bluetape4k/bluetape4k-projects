@@ -14,6 +14,8 @@ import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.chrono.ChronoLocalDateTime
+import java.time.chrono.ChronoZonedDateTime
 import java.time.temporal.ChronoField
 import java.time.temporal.ChronoUnit
 import java.time.temporal.Temporal
@@ -234,10 +236,10 @@ fun <T: TemporalAccessor> T.toInstant(): Instant =
     Instant.from(this)
 
 /**
- * [Temporal] 을 Epoch 이후의 milli seconds 단위로 표현한 값 (기존 Date#time, Timestamp 와 같은 값을 나타낸다)
- *
- * [Instant], [LocalDate], [LocalDateTime], [OffsetDateTime], [ZonedDateTime]는 `toEpochMilli()` 함수를 제공한다.
- * 나머지 [Temporal] 은 [ChronoField.EPOCH_DAY] 와 [ChronoField.MILLI_OF_DAY] 를 지원하는 경우에만 사용 가능하다.
+ * UTC 기준 1970년 1월 1일 자정부터 경과한 밀리초를 반환합니다.
+ * [LocalDate]와 [ChronoLocalDateTime]에는 [zoneId]를 적용합니다.
+ * [Instant], [OffsetDateTime], [ChronoZonedDateTime]은 자체 시점을 유지합니다.
+ * 그 밖의 타입은 [ChronoField.EPOCH_DAY]와 [ChronoField.MILLI_OF_DAY]를 UTC 기준으로 합산합니다.
  *
  * ```
  * val instant = Instant.now()
@@ -247,9 +249,9 @@ fun <T: TemporalAccessor> T.toInstant(): Instant =
 fun <T: Temporal> T.toEpochMillis(zoneId: ZoneId = ZoneOffset.UTC): Long = when (this) {
     is Instant        -> toEpochMilli()
     is LocalDate      -> atStartOfDay(zoneId).toInstant().toEpochMilli()
-    is LocalDateTime  -> atZone(zoneId).toInstant().toEpochMilli()
+    is ChronoLocalDateTime<*> -> atZone(zoneId).toInstant().toEpochMilli()
     is OffsetDateTime -> toInstant().toEpochMilli()
-    is ZonedDateTime  -> toInstant().toEpochMilli()
+    is ChronoZonedDateTime<*> -> toInstant().toEpochMilli()
     else              ->
         if (isSupported(ChronoField.EPOCH_DAY) && isSupported(ChronoField.MILLI_OF_DAY)) {
             val days = getLong(ChronoField.EPOCH_DAY)

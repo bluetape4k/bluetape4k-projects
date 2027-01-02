@@ -15,12 +15,35 @@ import java.time.OffsetTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.time.chrono.JapaneseDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.Temporal
 
 class TemporalSupportTest {
 
     companion object: KLogging()
+
+    @Test
+    fun `비 ISO 지역 일시는 전달한 시간대를 적용한다`() {
+        val date = LocalDate.of(2024, 1, 1)
+        val local = JapaneseDate.from(date).atTime(LocalTime.NOON)
+        listOf(ZoneOffset.UTC, ZoneId.of("Asia/Seoul"), ZoneOffset.ofHours(-7)).forEach { zone ->
+            val expected = date.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()
+            local.toEpochMillis(zone) shouldBeEqualTo expected
+            date.atTime(LocalTime.NOON).toEpochMillis(zone) shouldBeEqualTo expected
+        }
+    }
+
+    @Test
+    fun `비 ISO 시간대 일시는 전달한 시간대와 무관하게 중복 시각의 오프셋을 보존한다`() {
+        val local = JapaneseDate.from(LocalDate.of(2026, 11, 1)).atTime(LocalTime.of(1, 30))
+        val first = local.atZone(ZoneId.of("America/New_York"))
+        listOf(first, first.withLaterOffsetAtOverlap()).forEach { zoned ->
+            val expected = zoned.toInstant().toEpochMilli()
+            zoned.toEpochMillis() shouldBeEqualTo expected
+            zoned.toEpochMillis(ZoneId.of("Asia/Seoul")) shouldBeEqualTo expected
+        }
+    }
 
     @Test
     fun `Instant의 UTC 날짜는 epoch 이전에도 내림으로 계산한다`() {

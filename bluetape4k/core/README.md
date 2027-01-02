@@ -866,6 +866,8 @@ now.toEpochDay()        // epoch days
 val previousDay = java.time.Instant.EPOCH.minusNanos(1).toEpochDay()  // -1
 ```
 
+For non-ISO calendars, `toEpochMillis(zoneId)` applies the supplied zone to a local date-time and preserves the instant of a zoned date-time.
+
 #### Current Time Constructors
 
 ```kotlin
