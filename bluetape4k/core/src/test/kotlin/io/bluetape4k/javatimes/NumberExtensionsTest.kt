@@ -27,6 +27,37 @@ class NumberExtensionsTest {
     companion object: KLogging()
 
     @Test
+    fun `Int 주 단위 변환은 일수가 Int 범위를 넘더라도 정확하다`() {
+        val limit = Int.MAX_VALUE / DaysPerWeek
+        listOf(Int.MIN_VALUE, -limit - 1, -limit, -1, 0, 1, limit, limit + 1, Int.MAX_VALUE).forEach { weeks ->
+            val expected = Duration.ofDays(7L * weeks)
+            weeks.weeks() shouldBeEqualTo expected
+            durationOfWeek(weeks) shouldBeEqualTo expected
+            weeks.toLong().weeks() shouldBeEqualTo expected
+        }
+    }
+
+    @Test
+    fun `Long 주 단위 변환은 Duration의 양쪽 경계에서 초 단위 오버플로를 거부한다`() {
+        val secondsPerWeek = Duration.ofDays(7).seconds
+        val max = Long.MAX_VALUE / secondsPerWeek
+        val min = Long.MIN_VALUE / secondsPerWeek
+
+        max.weeks() shouldBeEqualTo Duration.ofSeconds(max * secondsPerWeek)
+        min.weeks() shouldBeEqualTo Duration.ofSeconds(min * secondsPerWeek)
+        assertFailsWith<ArithmeticException> { (max + 1).weeks() }
+        assertFailsWith<ArithmeticException> { (min - 1).weeks() }
+    }
+
+    @Test
+    fun `Long 곱셈이 작은 일수로 순환하는 경우에도 예외를 던진다`() {
+        val wrapped = 2_635_249_153_387_078_803L
+        listOf(wrapped, -wrapped, Long.MIN_VALUE, Long.MAX_VALUE).forEach { weeks ->
+            assertFailsWith<ArithmeticException> { weeks.weeks() }
+        }
+    }
+
+    @Test
     fun `todayInstant는 지정한 시간대에서 오늘의 시작을 반환한다`() {
         listOf(ZoneOffset.UTC, ZoneId.of("Asia/Seoul"), ZoneOffset.ofHours(-7)).forEach { zone ->
             val before = LocalDate.now(zone)

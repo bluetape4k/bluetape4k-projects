@@ -237,8 +237,7 @@ fun durationOfMonth(year: Int, monthOfYear: Int): Duration {
  * // d.toDays() == 21
  * ```
  */
-fun durationOfWeek(week: Int): Duration =
-    if (week == 0) Duration.ZERO else durationOfDay(week * DaysPerWeek)
+fun durationOfWeek(week: Int): Duration = week.weeks()
 
 /**
  * 일/시/분/초/나노초 단위를 조합해 [Duration]을 생성합니다.

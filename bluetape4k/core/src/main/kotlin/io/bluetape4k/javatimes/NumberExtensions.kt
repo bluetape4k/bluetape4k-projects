@@ -290,7 +290,7 @@ fun Int.days(): Duration = Duration.ofDays(this.toLong())
  * val d = 2.weeks()  // Duration.ofDays(14)
  * ```
  */
-fun Int.weeks(): Duration = (this * DaysPerWeek).days()
+fun Int.weeks(): Duration = toLong().weeks()
 
 /**
  * [Int] 값을 일 단위의 [Period]로 변환합니다.
@@ -491,8 +491,10 @@ fun Long.days(): Duration = Duration.ofDays(this)
  * ```kotlin
  * val d = 2L.weeks()  // Duration.ofDays(14)
  * ```
+ *
+ * @throws ArithmeticException 주 수를 일수 또는 초로 변환할 때 Long 범위를 벗어나는 경우
  */
-fun Long.weeks(): Duration = (this * DaysPerWeek).days()
+fun Long.weeks(): Duration = Math.multiplyExact(this, DaysPerWeek.toLong()).days()
 
 /**
  * [Long] 값을 일 단위의 [Period]로 변환합니다.

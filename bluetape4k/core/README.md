@@ -794,6 +794,7 @@ import io.bluetape4k.javatimes.*
 val duration = 5.days() + 3.hours() + 30.minutes() + 45.seconds()
 // Millisecond/nanosecond Duration
 val shortDuration = 100.millis() + 500.nanos()
+// One week is seven 24-hour days. Overflow throws ArithmeticException.
 val weekDuration = 2.weeks()
 
 // Period construction
