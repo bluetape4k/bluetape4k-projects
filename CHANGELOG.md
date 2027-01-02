@@ -87,6 +87,7 @@
 
 ### 버그 수정
 
+- Logging의 `logMessageSafe`가 취소와 치명적 오류를 전파하고 인터럽트 상태를 복원한다. ([#2175](https://github.com/bluetape4k/bluetape4k-projects/issues/2175))
 - Core의 `weeks()`와 `durationOfWeek()`에서 정수 오버플로를 방지하고 표현할 수 없는 기간은 `ArithmeticException`으로 거부한다. ([#2101](https://github.com/bluetape4k/bluetape4k-projects/issues/2101))
 - Core의 `startOf(WEEKS)`가 월요일의 하루 시작을 반환하고 `Instant`는 UTC를 기준으로 계산한다. ([#2098](https://github.com/bluetape4k/bluetape4k-projects/issues/2098))
 - Core의 `offsetDateTimeOf`가 기본 오프셋에 대상 날짜의 서머타임을 반영한다. 중복 시각에는 전환 전 오프셋을 사용하며 존재하지 않는 시각은 거부한다. ([#2100](https://github.com/bluetape4k/bluetape4k-projects/issues/2100))

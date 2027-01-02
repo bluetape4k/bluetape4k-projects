@@ -2,6 +2,7 @@ package io.bluetape4k.logging
 
 import org.slf4j.Logger
 import org.slf4j.Marker
+import java.util.concurrent.CancellationException
 
 /**
  * 메시지 람다 실패 시 사용할 기본 fallback 문구입니다.
@@ -17,10 +18,11 @@ const val WARN_ERROR_PREFIX = "🔥"
  * 로그 메시지 람다를 안전하게 문자열로 변환합니다.
  *
  * ## 동작/계약
- * - `msg()` 평가 중 예외가 나면 예외를 다시 던지지 않고 fallback 문자열을 반환합니다.
+ * - 메시지 평가나 문자열 변환 중 일반 예외가 발생하면 대체 문구와 예외 설명을 반환합니다.
+ * - [CancellationException], [VirtualMachineError], [ThreadDeath], [LinkageError]는 그대로 전파합니다.
+ * - [InterruptedException]은 현재 스레드의 인터럽트 상태를 복원한 뒤 전파합니다.
  * - `msg()`가 `null`을 반환하면 문자열 `"null"`을 반환합니다.
  * - 정상 경로에서는 `msg()?.toString()` 결과를 반환합니다.
- * - 예외 삼킴 동작이므로 메시지 생성 실패가 로깅 호출을 중단시키지 않습니다.
  *
  * ```kotlin
  * val text = logMessageSafe { "ok" }
@@ -34,7 +36,25 @@ inline fun logMessageSafe(fallbackMessage: String = LOG_FALLBACK_MSG, msg: () ->
     return try {
         msg()?.toString() ?: "null"
     } catch (e: Throwable) {
-        "$fallbackMessage: $e"
+        logMessageFallback(fallbackMessage, e)
+    }
+}
+
+@PublishedApi
+@JvmSynthetic
+internal fun logMessageFallback(fallbackMessage: String, failure: Throwable): String {
+    failure.rethrowIfNecessary()
+    return "$fallbackMessage: $failure"
+}
+
+@Suppress("DEPRECATION")
+private fun Throwable.rethrowIfNecessary() {
+    when (this) {
+        is InterruptedException -> {
+            Thread.currentThread().interrupt()
+            throw this
+        }
+        is CancellationException, is VirtualMachineError, is ThreadDeath, is LinkageError -> throw this
     }
 }
 

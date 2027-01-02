@@ -1,17 +1,52 @@
 package io.bluetape4k.logging
 
+import io.bluetape4k.assertions.assertFailsWith
 import io.bluetape4k.assertions.shouldBeEqualTo
+import io.bluetape4k.assertions.shouldBeSameInstanceAs
 import io.bluetape4k.assertions.shouldBeTrue
-import io.bluetape4k.assertions.shouldStartWith
 import org.junit.jupiter.api.Test
 import org.slf4j.Marker
 import org.slf4j.MarkerFactory
+import java.util.concurrent.CancellationException
 
 class Slf4jExtensionsTest {
 
     companion object: KLogging()
 
     private val error = RuntimeException("Boom!")
+
+    @Test
+    fun `메시지 평가와 문자열 변환 중 발생한 취소를 그대로 전파한다`() {
+        val cancellation = CancellationException("cancel")
+        val value = object {
+            override fun toString(): String = throw cancellation
+        }
+        assertFailsWith<CancellationException> { logMessageSafe { throw cancellation } } shouldBeSameInstanceAs cancellation
+        assertFailsWith<CancellationException> { logMessageSafe { value } } shouldBeSameInstanceAs cancellation
+    }
+
+    @Test
+    fun `인터럽트 상태를 복원하고 원본 예외를 전파한다`() {
+        val interrupted = InterruptedException("stop")
+        try {
+            val actual = assertFailsWith<InterruptedException> { logMessageSafe { throw interrupted } }
+            actual shouldBeSameInstanceAs interrupted
+            Thread.currentThread().isInterrupted.shouldBeTrue()
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `치명적 오류를 문자열로 바꾸지 않는다`() {
+        val vmError = object: VirtualMachineError() {}
+        val death = ThreadDeath()
+        val linkage = LinkageError()
+        assertFailsWith<VirtualMachineError> { logMessageSafe { throw vmError } } shouldBeSameInstanceAs vmError
+        assertFailsWith<ThreadDeath> { logMessageSafe { throw death } } shouldBeSameInstanceAs death
+        assertFailsWith<LinkageError> { logMessageSafe { throw linkage } } shouldBeSameInstanceAs linkage
+    }
 
     @Test
     fun `logMessageSafe는 메시지를 안전하게 생성한다`() {
@@ -27,7 +62,7 @@ class Slf4jExtensionsTest {
                 msg = { error("boom") },
             )
 
-        message.startsWith("fallback:").shouldBeTrue()
+        message shouldBeEqualTo "fallback: java.lang.IllegalStateException: boom"
     }
 
     @Test
@@ -39,7 +74,7 @@ class Slf4jExtensionsTest {
     @Test
     fun `logMessageSafe는 기본 fallback 문구를 사용한다`() {
         val message = logMessageSafe { error("boom") }
-        message shouldStartWith LOG_FALLBACK_MSG
+        message shouldBeEqualTo "$LOG_FALLBACK_MSG: java.lang.IllegalStateException: boom"
     }
 
     @Test

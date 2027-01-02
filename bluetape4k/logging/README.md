@@ -127,6 +127,8 @@ fun processData(data: String) {
 
 ### 3. Lambda-based Lazy Logging
 
+If a message lambda or its string conversion throws `CancellationException`, `VirtualMachineError`, `ThreadDeath` or `LinkageError`, `logMessageSafe` propagates the original failure. It restores the interrupt flag before rethrowing `InterruptedException`. Recompile callers to pick up the changed inline code.
+
 Especially useful when log messages are complex or expensive to construct.
 
 ```kotlin
